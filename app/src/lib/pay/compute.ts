@@ -15,6 +15,9 @@ export interface PayPlan {
   collectsOwn: boolean;
   /** Hourly rate (hourly and hourly + commission). */
   hourlyCents: number;
+  /** Booth rent: weekday (weekly) or day of month (monthly) it's due, and the first day it's owed. */
+  rentDueDay?: number | null;
+  rentSince?: string | null;
 }
 
 export interface PayInput {

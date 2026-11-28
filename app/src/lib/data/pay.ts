@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadHours } from "../clock/server";
+import { rentStatuses } from "../pay/rent-server";
 import { computePay, type PayLine, type PayPlan } from "../pay/compute";
 import { rangeFor } from "../reports/build";
 import { addDays, isDateStr, zonedToUtc } from "../time/zone";
@@ -20,12 +21,14 @@ export function payRange(sp: { range?: string; from?: string; to?: string }, tod
 export interface PayData {
   lines: PayLine[];
   plans: PayPlan[];
+  /** Booth renters' running balance and next due date (those with a start date). */
+  standing?: Record<string, { balance: number; nextDue: string; daysLate: number }>;
   rent: { id: string; staffId: string; cents: number; method: string; paidOn: string; note: string | null }[];
 }
 
-export const PLAN_COLS = "id,display_name,role,active,pay_type,service_commission_pct,retail_commission_pct,booth_rent_cents,booth_rent_period,booth_collects_own,hourly_rate_cents";
+export const PLAN_COLS = "id,display_name,role,active,pay_type,service_commission_pct,retail_commission_pct,booth_rent_cents,booth_rent_period,booth_collects_own,hourly_rate_cents,booth_rent_due_day,booth_rent_since";
 
-type StaffRow = { id: string; display_name: string; role: string; active: boolean; pay_type: PayPlan["payType"]; service_commission_pct: number; retail_commission_pct: number; booth_rent_cents: number; booth_rent_period: "week" | "month"; booth_collects_own: boolean; hourly_rate_cents?: number };
+type StaffRow = { id: string; display_name: string; role: string; active: boolean; pay_type: PayPlan["payType"]; service_commission_pct: number; retail_commission_pct: number; booth_rent_cents: number; booth_rent_period: "week" | "month"; booth_collects_own: boolean; hourly_rate_cents?: number; booth_rent_due_day?: number | null; booth_rent_since?: string | null };
 
 export const toPlan = (s: StaffRow): PayPlan => ({
   staffId: s.id,
@@ -37,6 +40,8 @@ export const toPlan = (s: StaffRow): PayPlan => ({
   rentPeriod: s.booth_rent_period,
   collectsOwn: s.booth_collects_own,
   hourlyCents: s.hourly_rate_cents ?? 0,
+  rentDueDay: s.booth_rent_due_day ?? null,
+  rentSince: s.booth_rent_since ?? null,
 });
 
 /** Everything the Pay page needs for [from, to] (salon dates), optionally for one person only. */
@@ -88,5 +93,6 @@ export async function loadPay(db: SupabaseClient, businessId: string, tz: string
     tips,
     rentPaid: rent.map((r) => ({ staffId: r.staffId, cents: r.cents })),
   });
-  return { lines, plans, rent };
+  const standing = Object.fromEntries(Object.entries(await rentStatuses(db, businessId, tz, onlyStaff)).map(([id, x]) => [id, { balance: x.balance, nextDue: x.nextDue, daysLate: x.daysLate }]));
+  return { lines, plans, rent, standing };
 }

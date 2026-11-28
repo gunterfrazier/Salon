@@ -82,7 +82,7 @@ Who keeps the clients when someone leaves: built (Team → When someone leaves).
    - Staff schedule (shifts by week), timesheets with edits logged, overtime.
    - Pay types: commission (existing), hourly, hourly + commission, booth rent. Earnings to date for the salon and the employee.
    - **Later, with the native Android app:** flag anyone who leaves the premises during a shift without clocking out (needs background location, which a web app can't do). Kept on the list for the native app.
-6. **Booth rent payments.**
+6. **Booth rent payments (reminders and balances built; in-app payments wait on Stripe).**
    - Now: due dates, reminders before the due date and when past due (text/email/push), and the salon logs payments received in person (existing).
    - With Stripe: pay rent in the app and set up autopay.
 7. **Accounting and payroll.** Exports ready for QuickBooks (and Gusto/ADP/other payroll) of pay, hours, rent and sales; a direct QuickBooks Online connection after that.
