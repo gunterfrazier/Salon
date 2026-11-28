@@ -206,9 +206,23 @@ Use a second email address (a Gmail you control) as a pretend client, and a thir
 - [ ] Book online with **☾ Quiet visit** ticked: the Quiet visit tag shows on Today and the calendar.
 - [ ] When testing is done: **Clients → Clean up** removes the practice clients and their bookings.
 
+### Team, locations and pay (Nov 28)
+- [ ] **Account → Your name**: each of you sets the name you show as. Today stops asking once it's set; the calendar shows the new names.
+- [ ] Booth renter: give a test team member the **Booth renter** role (or Booth rent pay). Signed in as them, **Account → Your calendar at…**: set "Only the front desk, managers and the owner" and untick online booking. As a stylist without front-desk access they disappear from the calendar; on the booking page they're not offered.
+- [ ] **Settings → Policies → Who these policies apply to**: set sick-day substitutes to "Commission and hourly only". Mark the booth renter out sick: their client's link only offers times with them.
+- [ ] Stylist at two salons: join a second test salon with a join code (one login, two teams). Book them at salon A, then try the same time at salon B: B sees it as busy.
+- [ ] **Locations**: name the group, **Add a location** (it starts with your menu and settings), switch to it and back. The switcher shows the group.
+- [ ] **Pay → Change pay plan**: set a test employee to Hourly ($15). **Time clock → Time clock settings**: turn it on (needs the salon's street address and ZIP in Settings → Salon). Clock in at the salon on your phone, then try from home: it asks for a manager.
+- [ ] **Staff schedule**: add a shift for the test employee; it shows on their Time clock. **Copy to next week**.
+- [ ] **Time clock → Timesheets**: fix an entry (reason required, shows "edited"); **Download timesheets (CSV)**. **Pay** shows hours, overtime and wages.
+- [ ] Booth rent: set rent, **Due on** and **Renting since**; Pay shows what's owed and **Send reminder**. Turn on **Rent reminders**.
+- [ ] **Reports → QuickBooks account names**, then **Download → QuickBooks journal**; in QuickBooks Online: Settings → Import data → Journal entries.
+
 ## Part 3: Known gaps (not built yet)
 - Texts don't send until Twilio is set up; email needs Cloudflare Workers Paid (or a Brevo key) to reach clients.
 - Clients without an email can't sign in (text-message sign-in can come with Twilio).
-- Card payments / Tap to Pay (Stripe) aren't set up.
+- Card payments / Tap to Pay (Stripe) aren't set up; booth rent in the app and autopay wait on it.
+- Flagging someone who leaves during a shift waits for the native Android app (needs background location).
+- Locations: combined reports across locations, and a direct QuickBooks connection, are still to do.
 - Automatic ordering with SalonCentric needs a SalonInteractive partner agreement.
 - Before the Play Store: Android app packaging, salon subscriptions (check Google Play billing rules), and open self-serve salon sign-up.
