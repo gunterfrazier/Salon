@@ -7,6 +7,8 @@ import { whoAmI } from "@/lib/auth/whoami";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { signOutEverywhere } from "./actions";
 import PasswordForm from "./PasswordForm";
+import NameForm from "./NameForm";
+import { needsDisplayName } from "@/lib/staff/names";
 import AlertContact from "@/app/app/settings/notifications/AlertContact";
 import PushSetup from "@/app/app/settings/notifications/PushSetup";
 import EmailTest from "@/app/app/settings/notifications/EmailTest";
@@ -14,17 +16,20 @@ import EmailTest from "@/app/app/settings/notifications/EmailTest";
 export const metadata = { title: "Account" };
 export const dynamic = "force-dynamic";
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ reset?: string }> }) {
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ reset?: string; name?: string }> }) {
+  const sp = await searchParams;
   const who = await whoAmI();
   if (who.kind === "signed_out") redirect("/app/login");
   const user = who.user;
   const hasPassword = user.user_metadata?.has_password === true;
   let businessName = "";
+  let myName: string | null = null;
   let alerts: { devices: { endpoint: string; device: string | null; lastOk: string | null }[]; phone: string; email: string } | null = null;
   if (who.kind === "staff") {
     const admin = createAdminClient();
-    const { data: me } = await admin.from("staff").select("id,phone,email").eq("auth_user_id", user.id).eq("active", true).single();
+    const { data: me } = await admin.from("staff").select("id,phone,email,display_name").eq("auth_user_id", user.id).eq("active", true).order("created_at").limit(1).maybeSingle();
     if (me) {
+      myName = (me.display_name as string | null) ?? "";
       const { data: devices } = await admin.from("push_subscriptions").select("endpoint,device,last_ok_at").eq("staff_id", me.id);
       alerts = { devices: (devices ?? []).map((d) => ({ endpoint: d.endpoint, device: d.device, lastOk: d.last_ok_at })), phone: me.phone ?? "", email: me.email ?? "" };
     }
@@ -49,8 +54,13 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <h1 className="text-2xl font-semibold">Account</h1>
           <p className="text-sm text-muted">Signed in as {user.email}</p>
         </div>
+        {myName !== null && (
+          <section className="rounded-xl border border-line bg-surface p-4">
+            <NameForm name={myName} needed={needsDisplayName(myName, user.email)} autoFocus={sp.name === "1"} />
+          </section>
+        )}
         <section className="rounded-xl border border-line bg-surface p-4">
-          <PasswordForm hasPassword={hasPassword} reset={(await searchParams).reset === "1"} />
+          <PasswordForm hasPassword={hasPassword} reset={sp.reset === "1"} />
         </section>
         {who.kind === "staff" && alerts && (
           <div className="-mx-4 space-y-4">

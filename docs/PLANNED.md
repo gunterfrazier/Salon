@@ -69,3 +69,20 @@ Who keeps the clients when someone leaves: built (Team → When someone leaves).
   - **Anyone** shows the shortest wait;
   - estimates show as ranges ("about 20–30 min") on the booking page and the waiting-area TV;
   - optional "you're almost up" text (needs Twilio).
+
+## 6. Team, locations and pay (decided Nov 28; building in this order)
+1. **Display names.** Each person sets the name the calendar, booking page and texts show, on their Account page. New accounts no longer use the first part of the email; anyone whose name still looks like an email is asked for one.
+2. **Booth renters and policy scope.**
+   - A booth renter decides who at the salon can see their calendar (just them, or the front desk too) and who can book for them (just them, the front desk, or anyone with booking access), and whether clients can book them online.
+   - Salon policies that differ by stylist type say which they apply to: **commission**, **booth rent**, or **both**. This covers sick days and substitutes, own prices and times, walk-ins, and who keeps the clients.
+3. **Stylists at several salons.** Hours, services and availability are kept per salon. Each salon's calendar and booking page shows that stylist only for the days and hours they work there.
+4. **Several locations, one owner.** Locations are linked in a group at the top (switch between them, see them side by side in reports) and stay separate for everyday use: their own calendar, team, clients, hours and settings.
+5. **Time clock, schedules and hourly pay.**
+   - Clock in and out in the app, allowed only on-site: the phone's location is checked at the moment of clocking in or out (salon address + radius set by the salon), with a manager override and a note.
+   - Staff schedule (shifts by week), timesheets with edits logged, overtime.
+   - Pay types: commission (existing), hourly, hourly + commission, booth rent. Earnings to date for the salon and the employee.
+   - **Later, with the native Android app:** flag anyone who leaves the premises during a shift without clocking out (needs background location, which a web app can't do). Kept on the list for the native app.
+6. **Booth rent payments.**
+   - Now: due dates, reminders before the due date and when past due (text/email/push), and the salon logs payments received in person (existing).
+   - With Stripe: pay rent in the app and set up autopay.
+7. **Accounting and payroll.** Exports ready for QuickBooks (and Gusto/ADP/other payroll) of pay, hours, rent and sales; a direct QuickBooks Online connection after that.

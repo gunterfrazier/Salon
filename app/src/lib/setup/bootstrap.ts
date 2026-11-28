@@ -2,6 +2,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { isOwnerEmail } from "@/lib/auth/owners";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { startingName } from "@/lib/staff/names";
 import { businessRow, categoryRows, serviceRows } from "./seed";
 
 /** Which business a login with several is working in (set by Switch). */
@@ -37,7 +38,7 @@ const DEFAULT_NAME = process.env.BUSINESS_NAME ?? "Intensity Salon";
  * owners join that same business. Returns the business id, or null if the
  * user isn't an owner.
  */
-export async function ensureBusinessFor(user: { id: string; email?: string | null }): Promise<string | null> {
+export async function ensureBusinessFor(user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> | null }): Promise<string | null> {
   const admin = createAdminClient();
 
   // Invited team member (any salon) signing in for the first time: link their login by email.
@@ -80,7 +81,7 @@ export async function ensureBusinessFor(user: { id: string; email?: string | nul
     business_id: businessId,
     auth_user_id: user.id,
     role: "owner",
-    display_name: user.email.split("@")[0],
+    display_name: startingName(user),
     email: user.email,
   });
   if (staffErr) throw new Error(`create owner failed: ${staffErr.message}`);

@@ -6,6 +6,8 @@ import { closureForDate } from "@/lib/schedule/holidays";
 import { buildAgenda } from "@/lib/today/agenda";
 import { hoursFor } from "@/lib/staff/stylists";
 import { isDateStr, todayIn } from "@/lib/time/zone";
+import Link from "next/link";
+import { needsDisplayName } from "@/lib/staff/names";
 import TodayView from "./TodayView";
 
 export const metadata = { title: "Today" };
@@ -39,6 +41,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <AppNav current="/app/today" businessName={ctx.business.name} />
+      {needsDisplayName(ctx.staff.display_name, ctx.user.email) && (
+        <p role="status" className="mx-auto mt-4 max-w-3xl rounded-xl border border-foreground bg-surface px-4 py-3 text-sm">
+          You show up on the calendar as &ldquo;{ctx.staff.display_name}&rdquo;.{" "}
+          <Link href="/app/account?name=1#name" className="font-semibold underline">Add your name</Link> so clients and coworkers know who you are.
+        </p>
+      )}
       {sp.denied && (
         <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-xl border border-line bg-surface px-4 py-3 text-sm">
           That page isn&apos;t available for your role. Ask the salon owner if you need it.
