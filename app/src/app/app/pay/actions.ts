@@ -8,26 +8,30 @@ type Result = { ok: true } | { ok: false; error: string };
 const METHODS = new Set(["cash", "venmo_direct", "cash_app_direct", "zelle", "paypal_me", "apple_cash", "other"]);
 
 export interface PlanSave {
-  payType: "none" | "commission" | "booth_rent";
+  payType: "none" | "commission" | "booth_rent" | "hourly" | "hourly_commission";
   servicePct: number;
   retailPct: number;
   rentCents: number;
   rentPeriod: "week" | "month";
   collectsOwn: boolean;
+  hourlyCents?: number;
 }
 
 export async function savePayPlan(staffId: string, p: PlanSave): Promise<Result> {
   const ctx = await getContext();
   const no = denied(ctx, "team.manage");
   if (no) return no;
-  if (!["none", "commission", "booth_rent"].includes(p.payType)) return { ok: false, error: "Pick how they're paid." };
+  if (!["none", "commission", "booth_rent", "hourly", "hourly_commission"].includes(p.payType)) return { ok: false, error: "Pick how they're paid." };
+  const hourly = p.hourlyCents ?? 0;
+  if (!Number.isInteger(hourly) || hourly < 0 || hourly > 100_000) return { ok: false, error: "Check the hourly rate." };
+  if ((p.payType === "hourly" || p.payType === "hourly_commission") && hourly === 0) return { ok: false, error: "Enter their hourly rate." };
   const pct = (n: number) => Number.isFinite(n) && n >= 0 && n <= 100;
   if (!pct(p.servicePct) || !pct(p.retailPct)) return { ok: false, error: "Commission is a percent from 0 to 100." };
   if (!Number.isInteger(p.rentCents) || p.rentCents < 0 || p.rentCents > 10_000_000) return { ok: false, error: "Check the rent amount." };
   if (!["week", "month"].includes(p.rentPeriod)) return { ok: false, error: "Rent is per week or per month." };
   const { error } = await ctx.supabase
     .from("staff")
-    .update({ pay_type: p.payType, service_commission_pct: Math.round(p.servicePct * 100) / 100, retail_commission_pct: Math.round(p.retailPct * 100) / 100, booth_rent_cents: p.rentCents, booth_rent_period: p.rentPeriod, booth_collects_own: !!p.collectsOwn })
+    .update({ pay_type: p.payType, service_commission_pct: Math.round(p.servicePct * 100) / 100, retail_commission_pct: Math.round(p.retailPct * 100) / 100, booth_rent_cents: p.rentCents, booth_rent_period: p.rentPeriod, booth_collects_own: !!p.collectsOwn, hourly_rate_cents: hourly })
     .eq("id", staffId)
     .eq("business_id", ctx.business.id);
   if (error) return { ok: false, error: "Couldn't save." };

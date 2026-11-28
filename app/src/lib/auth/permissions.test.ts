@@ -49,7 +49,10 @@ describe("permissions", () => {
 
   it("shows only allowed menu items", () => {
     const labels = navFor(permissionsFor("stylist", {})).map((n) => n.label);
-    expect(labels).toEqual(["Today", "Calendar", "Waitlist", "Clients", "Front desk", "Walk-ins", "Inventory", "Sell", "Pay", "Licenses", "Out sick", "Color chart"]);
+    expect(labels).toEqual(["Today", "Calendar", "Waitlist", "Clients", "Front desk", "Walk-ins", "Inventory", "Sell", "Pay", "Time clock", "Staff schedule", "Licenses", "Out sick", "Color chart"]);
     expect(navFor(permissionsFor("owner", {})).map((n) => n.label)).toContain("Team");
+    expect(navFor(permissionsFor("owner", {})).map((n) => n.label)).toContain("Locations");
+    expect(permissionsFor("manager", {}).has("time.manage")).toBe(true);
+    expect(permissionsFor("stylist", {}).has("time.manage")).toBe(false);
   });
 });

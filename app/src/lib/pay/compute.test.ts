@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computePay, rentForRange, type PayPlan } from "./compute";
 
-const plan = (x: Partial<PayPlan>): PayPlan => ({ staffId: "s", name: "S", payType: "none", servicePct: 0, retailPct: 0, rentCents: 0, rentPeriod: "week", collectsOwn: true, ...x });
+const plan = (x: Partial<PayPlan>): PayPlan => ({ staffId: "s", name: "S", payType: "none", servicePct: 0, retailPct: 0, rentCents: 0, rentPeriod: "week", collectsOwn: true, hourlyCents: 0, ...x });
 
 describe("rentForRange", () => {
   it("prorates weekly rent by days", () => {
@@ -45,5 +45,26 @@ describe("computePay", () => {
   it("no plan pays nothing but still shows tips", () => {
     const [r] = computePay({ ...base, plans: [plan({ staffId: "a" })], services: [{ staffId: "a", cents: 5000 }], retail: [], tips: [{ staffId: "a", cents: 700 }] });
     expect(r).toMatchObject({ payout: 0, tips: 700, commission: 0 });
+  });
+});
+
+describe("hourly pay", () => {
+  const base = { from: "2026-11-30", to: "2026-12-06", services: [{ staffId: "s", cents: 10000 }], retail: [], tips: [{ staffId: "s", cents: 2000 }], rentPaid: [] };
+  it("pays clocked hours with overtime, plus tips", () => {
+    const [l] = computePay({ ...base, plans: [plan({ payType: "hourly", hourlyCents: 1500 })], hours: [{ staffId: "s", minutes: 45 * 60, overtimeMinutes: 5 * 60 }], overtimeRate: 1.5 });
+    expect(l.wages).toBe(71250);
+    expect(l.commission).toBe(0);
+    expect(l.payout).toBe(71250 + 2000);
+  });
+  it("hourly + commission adds both", () => {
+    const [l] = computePay({ ...base, plans: [plan({ payType: "hourly_commission", hourlyCents: 1000, servicePct: 10 })], hours: [{ staffId: "s", minutes: 600, overtimeMinutes: 0 }] });
+    expect(l.wages).toBe(10000);
+    expect(l.commission).toBe(1000);
+    expect(l.payout).toBe(10000 + 1000 + 2000);
+  });
+  it("no hours, no wages", () => {
+    const [l] = computePay({ ...base, plans: [plan({ payType: "hourly", hourlyCents: 1500 })] });
+    expect(l.wages).toBe(0);
+    expect(l.minutes).toBe(0);
   });
 });

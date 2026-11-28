@@ -16,7 +16,8 @@ const RANGES: [PayRangeKey, string][] = [
   ["month", "This month"],
   ["last_month", "Last month"],
 ];
-const PAY_LABEL: Record<PayPlan["payType"], string> = { none: "Not set (owner or salaried)", commission: "Commission", booth_rent: "Booth rent" };
+const PAY_LABEL: Record<PayPlan["payType"], string> = { none: "Not set (owner or salaried)", commission: "Commission", hourly: "Hourly", hourly_commission: "Hourly + commission", booth_rent: "Booth rent" };
+const hours = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 
 export default function PayView({ data, range, today, manage, methods }: { data: PayData; range: { key: PayRangeKey; from: string; to: string }; today: string; manage: boolean; methods: { key: string; label: string }[] }) {
   const [from, setFrom] = useState(range.from);
@@ -24,7 +25,7 @@ export default function PayView({ data, range, today, manage, methods }: { data:
   const totalPayout = data.lines.reduce((n, l) => n + l.payout, 0);
   const rentOwed = data.lines.reduce((n, l) => n + l.rentOwed, 0);
   const csv = () => {
-    const rows = [["Name", "Pay", "Visits", "Services", "Retail", "Tips", "Commission", "Rent due", "Rent paid", "Rent owed", "Pay out"], ...data.lines.map((l) => [l.name, PAY_LABEL[l.payType], l.visits, ...[l.services, l.retail, l.tips, l.commission, l.rentDue, l.rentPaid, l.rentOwed, l.payout].map((c) => (c / 100).toFixed(2))])];
+    const rows = [["Name", "Pay", "Visits", "Hours", "Overtime hours", "Services", "Retail", "Tips", "Wages", "Commission", "Rent due", "Rent paid", "Rent owed", "Pay out"], ...data.lines.map((l) => [l.name, PAY_LABEL[l.payType], l.visits, (l.minutes / 60).toFixed(2), (l.overtimeMinutes / 60).toFixed(2), ...[l.services, l.retail, l.tips, l.wages, l.commission, l.rentDue, l.rentPaid, l.rentOwed, l.payout].map((c) => (c / 100).toFixed(2))])];
     const text = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -36,7 +37,7 @@ export default function PayView({ data, range, today, manage, methods }: { data:
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
       <header>
         <h1 className="text-2xl font-bold">Pay</h1>
-        <p className="text-sm text-muted">{manage ? "Commission, tips and booth rent for each person, from completed visits." : "Your commission, tips and booth rent from completed visits."}</p>
+        <p className="text-sm text-muted">{manage ? "Wages, commission, tips and booth rent for each person, from clocked hours and completed visits." : "Your wages, commission, tips and booth rent from clocked hours and completed visits."}</p>
       </header>
 
       <nav className="flex flex-wrap items-center gap-2" aria-label="Dates">
@@ -97,7 +98,14 @@ function Person({ l, plan, rent, manage, today, methods }: { l: PayLine; plan: P
         {row("Services", l.services)}
         {l.retail > 0 && row("Retail with visits", l.retail)}
         {row("Tips", l.tips)}
-        {l.payType === "commission" && row("Commission", l.commission)}
+        {(l.payType === "hourly" || l.payType === "hourly_commission" || l.minutes > 0) && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-muted">Hours clocked{l.overtimeMinutes ? ` (${hours(l.overtimeMinutes)} overtime)` : ""}</dt>
+            <dd className="tabular-nums">{hours(l.minutes)}</dd>
+          </div>
+        )}
+        {(l.payType === "hourly" || l.payType === "hourly_commission") && row("Wages", l.wages)}
+        {(l.payType === "commission" || l.payType === "hourly_commission") && row("Commission", l.commission)}
         {l.payType === "booth_rent" && (
           <>
             {row("Booth rent for these dates", l.rentDue)}
@@ -132,6 +140,7 @@ function PlanForm({ plan, onClose }: { plan: PayPlan; onClose: () => void }) {
   const [rent, setRent] = useState(plan.rentCents ? (plan.rentCents / 100).toFixed(2) : "");
   const [period, setPeriod] = useState(plan.rentPeriod);
   const [collectsOwn, setCollectsOwn] = useState(plan.collectsOwn);
+  const [rate, setRate] = useState(plan.hourlyCents ? (plan.hourlyCents / 100).toFixed(2) : "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -142,7 +151,14 @@ function PlanForm({ plan, onClose }: { plan: PayPlan; onClose: () => void }) {
           {(Object.keys(PAY_LABEL) as PayPlan["payType"][]).map((k) => <option key={k} value={k}>{PAY_LABEL[k]}</option>)}
         </select>
       </label>
-      {payType === "commission" && (
+      {(payType === "hourly" || payType === "hourly_commission") && (
+        <label className="block text-sm font-medium">
+          Hourly rate ($)
+          <input type="number" inputMode="decimal" min={0} step="0.01" className={`${input} mt-1`} value={rate} onChange={(e) => setRate(e.target.value)} placeholder="15.00" />
+          <span className="mt-1 block text-xs font-normal text-muted">Paid for hours on the time clock, with the salon&apos;s overtime rule (Time clock → Settings).</span>
+        </label>
+      )}
+      {(payType === "commission" || payType === "hourly_commission") && (
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium">
             % of services
@@ -190,7 +206,7 @@ function PlanForm({ plan, onClose }: { plan: PayPlan; onClose: () => void }) {
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const r = await savePayPlan(plan.staffId, { payType, servicePct: Number(servicePct || 0), retailPct: Number(retailPct || 0), rentCents: Math.round(Number(rent || 0) * 100), rentPeriod: period, collectsOwn });
+              const r = await savePayPlan(plan.staffId, { payType, servicePct: Number(servicePct || 0), retailPct: Number(retailPct || 0), rentCents: Math.round(Number(rent || 0) * 100), rentPeriod: period, collectsOwn, hourlyCents: Math.round(Number(rate || 0) * 100) });
               if (r.ok) onClose();
               else setError(r.error);
             })

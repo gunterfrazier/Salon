@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadHours } from "../clock/server";
 import { computePay, type PayLine, type PayPlan } from "../pay/compute";
 import { rangeFor } from "../reports/build";
 import { addDays, isDateStr, zonedToUtc } from "../time/zone";
@@ -22,9 +23,9 @@ export interface PayData {
   rent: { id: string; staffId: string; cents: number; method: string; paidOn: string; note: string | null }[];
 }
 
-export const PLAN_COLS = "id,display_name,role,active,pay_type,service_commission_pct,retail_commission_pct,booth_rent_cents,booth_rent_period,booth_collects_own";
+export const PLAN_COLS = "id,display_name,role,active,pay_type,service_commission_pct,retail_commission_pct,booth_rent_cents,booth_rent_period,booth_collects_own,hourly_rate_cents";
 
-type StaffRow = { id: string; display_name: string; role: string; active: boolean; pay_type: PayPlan["payType"]; service_commission_pct: number; retail_commission_pct: number; booth_rent_cents: number; booth_rent_period: "week" | "month"; booth_collects_own: boolean };
+type StaffRow = { id: string; display_name: string; role: string; active: boolean; pay_type: PayPlan["payType"]; service_commission_pct: number; retail_commission_pct: number; booth_rent_cents: number; booth_rent_period: "week" | "month"; booth_collects_own: boolean; hourly_rate_cents?: number };
 
 export const toPlan = (s: StaffRow): PayPlan => ({
   staffId: s.id,
@@ -35,6 +36,7 @@ export const toPlan = (s: StaffRow): PayPlan => ({
   rentCents: s.booth_rent_cents,
   rentPeriod: s.booth_rent_period,
   collectsOwn: s.booth_collects_own,
+  hourlyCents: s.hourly_rate_cents ?? 0,
 });
 
 /** Everything the Pay page needs for [from, to] (salon dates), optionally for one person only. */
@@ -74,10 +76,13 @@ export async function loadPay(db: SupabaseClient, businessId: string, tz: string
   const { data: rentRows } = await rq;
   const rent = (rentRows ?? []).map((r) => ({ id: r.id, staffId: r.staff_id, cents: r.amount_cents, method: r.method, paidOn: r.paid_on, note: r.note }));
 
+  const { hours, settings: clock } = await loadHours(db, businessId, tz, from, to, onlyStaff);
   const lines = computePay({
     plans,
     from,
     to,
+    hours,
+    overtimeRate: clock.overtimeRate,
     services: appts.map((a) => ({ staffId: a.staff_id, cents: a.appointment_services.reduce((n, l) => n + l.price_quoted_cents, 0) })),
     retail,
     tips,

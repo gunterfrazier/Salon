@@ -77,7 +77,7 @@ Who keeps the clients when someone leaves: built (Team → When someone leaves).
    - Salon policies that differ by stylist type say which they apply to: **commission**, **booth rent**, or **both**. This covers sick days and substitutes, own prices and times, walk-ins, and who keeps the clients.
 3. **Stylists at several salons (built).** One login can now be on several teams (the first schema allowed only one). Booked time at their other salons blocks the same time everywhere, shown as plain busy time. Hours, services and availability are kept per salon. Each salon's calendar and booking page shows that stylist only for the days and hours they work there.
 4. **Several locations, one owner (built: Locations page; combined reports still to do).** Locations are linked in a group at the top (switch between them, see them side by side in reports) and stay separate for everyday use: their own calendar, team, clients, hours and settings.
-5. **Time clock, schedules and hourly pay.**
+5. **Time clock, schedules and hourly pay (built: Time clock, Staff schedule, Pay).**
    - Clock in and out in the app, allowed only on-site: the phone's location is checked at the moment of clocking in or out (salon address + radius set by the salon), with a manager override and a note.
    - Staff schedule (shifts by week), timesheets with edits logged, overtime.
    - Pay types: commission (existing), hourly, hourly + commission, booth rent. Earnings to date for the salon and the employee.
