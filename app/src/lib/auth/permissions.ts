@@ -137,6 +137,7 @@ export const NAV: { href: string; label: string; need?: Permission | Permission[
   { href: "/app/marketing", label: "Marketing", need: "settings.salon" },
   { href: "/app/screens", label: "Screens", need: "settings.salon" },
   { href: "/app/team", label: "Team", need: "team.manage" },
+  { href: "/app/locations", label: "Locations", need: "team.manage" },
   { href: "/app/pay", label: "Pay" },
   { href: "/app/licenses", label: "Licenses" },
   { href: "/app/out-sick", label: "Out sick" },

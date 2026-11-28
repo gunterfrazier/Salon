@@ -18,16 +18,16 @@ async function chosenBusiness(): Promise<string | null> {
 }
 
 /** Every business this login can work in: active, not suspended. */
-export async function membershipsOf(userId: string): Promise<{ businessId: string; name: string; kind: "salon" | "solo"; role: string; status: string }[]> {
+export async function membershipsOf(userId: string): Promise<{ businessId: string; name: string; kind: "salon" | "solo"; role: string; status: string; group: string | null }[]> {
   const { data } = await createAdminClient()
     .from("staff")
-    .select("business_id,role,created_at,businesses!business_id(name,kind,status)")
+    .select("business_id,role,created_at,businesses!business_id(name,kind,status,salon_groups(name))")
     .eq("auth_user_id", userId)
     .eq("active", true)
     .is("suspended_at", null)
     .order("created_at");
-  type Row = { business_id: string; role: string; businesses: { name: string; kind: string; status: string } | null };
-  return ((data ?? []) as unknown as Row[]).map((r) => ({ businessId: r.business_id, name: r.businesses?.name ?? "Salon", kind: r.businesses?.kind === "solo" ? "solo" : "salon", role: r.role, status: r.businesses?.status ?? "approved" }));
+  type Row = { business_id: string; role: string; businesses: { name: string; kind: string; status: string; salon_groups: { name: string } | null } | null };
+  return ((data ?? []) as unknown as Row[]).map((r) => ({ businessId: r.business_id, name: r.businesses?.name ?? "Salon", kind: r.businesses?.kind === "solo" ? "solo" : "salon", role: r.role, status: r.businesses?.status ?? "approved", group: r.businesses?.salon_groups?.name ?? null }));
 }
 
 const DEFAULT_NAME = process.env.BUSINESS_NAME ?? "Intensity Salon";

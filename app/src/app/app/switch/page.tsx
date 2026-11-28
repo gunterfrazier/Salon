@@ -20,7 +20,9 @@ export default async function SwitchPage() {
         <p className="text-sm text-muted">One sign-in for every place you work. Each keeps its own clients, calendar and money.</p>
         <SwitchList
           current={ctx.business.id}
-          items={mine.map((m) => ({ id: m.businessId, name: m.name, detail: `${m.kind === "solo" ? "Your own business" : roleLabel(m.role)}${m.status === "pending" ? " · online booking not open yet" : ""}` }))}
+          items={[...mine]
+            .sort((a, b) => (a.group ?? a.name).localeCompare(b.group ?? b.name) || a.name.localeCompare(b.name))
+            .map((m) => ({ id: m.businessId, name: m.name, detail: `${m.group && m.group !== m.name ? `${m.group} · ` : ""}${m.kind === "solo" ? "Your own business" : roleLabel(m.role)}${m.status === "pending" ? " · online booking not open yet" : ""}` }))}
         />
         <p className="text-sm text-muted">Work at another salon on Chairvana? <Link href="/app/join-salon" className="underline">Join a salon</Link> with their code, or ask them to add you.</p>
       </main>
