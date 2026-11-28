@@ -8,6 +8,7 @@ import { loadClientStates } from "./clients";
 import { mergeHolidays } from "../schedule/holidays";
 import { loadDaysOff } from "./schedule";
 import { visibleClientIds } from "./client-scope";
+import { canSee, sharingFor } from "../staff/sharing";
 import { STAFF_COLS, toStylists, type StaffRow } from "../staff/stylists";
 
 type Ctx = Awaited<ReturnType<typeof getContext>>;
@@ -43,7 +44,7 @@ type ApptRow = {
 export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" | "week" | "month"; staff?: string | null }): Promise<CalendarData> {
   // Without "see everyone's appointments", a team member only sees their own book.
   const all = ctx.can("calendar.all");
-  const viewStaff = all ? (opts.staff ?? null) : ctx.staff.id;
+  const viewer = { staffId: ctx.staff.id, role: ctx.staff.role, all };
   const { supabase, business } = ctx;
   const tz = business.timezone;
   const days = opts.view === "month" ? 42 : opts.view === "week" ? 7 : 1;
@@ -52,9 +53,11 @@ export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" |
 
   const { data: staffData, error: staffErr } = await supabase.from("staff").select(STAFF_COLS).eq("business_id", business.id);
   if (staffErr) throw new Error(staffErr.message);
-  const staffRows = (staffData ?? []) as StaffRow[];
+  // Booth renters can keep their book to themselves (or the front desk); everyone else follows "everyone's appointments".
+  const staffRows = ((staffData ?? []) as StaffRow[]).filter((r) => canSee(viewer, { id: r.id, sharing: sharingFor(r) }));
   const stylists = toStylists(staffRows);
   const allStaffIds = staffRows.map((r) => r.id);
+  const viewStaff = all && opts.staff && allStaffIds.includes(opts.staff) ? opts.staff : all ? null : ctx.staff.id;
 
   const [appts, services, clients] = await Promise.all([
     supabase

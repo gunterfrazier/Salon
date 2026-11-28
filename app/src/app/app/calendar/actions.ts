@@ -21,6 +21,7 @@ import { menu } from "@/lib/menu";
 import { suggestOrder } from "@/lib/schedule/plan";
 import { notifyAppointment } from "@/lib/notify/events";
 import { moveStarts } from "@/lib/booking/move";
+import { canBookFor, sharingFor } from "@/lib/staff/sharing";
 import { asDoneBy, hoursFor, offersAll, STAFF_COLS, toStylists, type StaffRow, type Stylist } from "@/lib/staff/stylists";
 import { parseRange } from "@/lib/data/calendar";
 import { loadProducts, supplyWarnings } from "@/lib/data/inventory";
@@ -58,12 +59,22 @@ async function pickStylist(ctx: Ctx, staffId: string | null | undefined): Promis
   const s = list.find((x) => x.id === id);
   if (!s) return { error: list.length ? "Pick a stylist." : "No one on the team takes appointments yet. Turn it on in Team." };
   if (s.id !== ctx.staff.id && !ctx.can("calendar.all")) return { error: "You can only book your own appointments." };
+  if (!canBookFor(viewerOf(ctx), s)) return { error: `${s.name} books their own appointments.` };
   return s;
 }
 
-/** Someone without "everyone's appointments" may only act on their own. */
-function notMine(ctx: Ctx, apptStaffId: string): { ok: false; error: string } | null {
-  return apptStaffId === ctx.staff.id || ctx.can("calendar.all") ? null : { ok: false, error: "That's another stylist's appointment." };
+const viewerOf = (ctx: Ctx) => ({ staffId: ctx.staff.id, role: ctx.staff.role, all: ctx.can("calendar.all") });
+
+/**
+ * Someone without "everyone's appointments" may only act on their own; a booth
+ * renter may also keep their appointments to themselves or the front desk.
+ */
+async function notMine(ctx: Ctx, apptStaffId: string): Promise<{ ok: false; error: string } | null> {
+  if (apptStaffId === ctx.staff.id) return null;
+  if (!ctx.can("calendar.all")) return { ok: false, error: "That's another stylist's appointment." };
+  const { data: row } = await ctx.supabase.from("staff").select("id,role,pay_type,calendar_sharing").eq("business_id", ctx.business.id).eq("id", apptStaffId).maybeSingle();
+  if (row && !canBookFor(viewerOf(ctx), { id: row.id as string, sharing: sharingFor(row) })) return { ok: false, error: "That stylist handles their own appointments." };
+  return null;
 }
 
 export interface BookingRequest {
@@ -307,7 +318,7 @@ export async function closeAppointment(req: CloseRequest): Promise<{ ok: true } 
   const policy = ctx.business.policy_settings;
   const a = await loadForClose(ctx, req.appointmentId);
   if (!a) return { ok: false, error: "Appointment not found." };
-  const mine = notMine(ctx, a.staffId);
+  const mine = await notMine(ctx, a.staffId);
   if (mine) return mine;
   if (!OPEN.has(a.status)) return { ok: false, error: "This appointment is already closed." };
   if (req.collect && !METHODS.has(req.collect.method)) return { ok: false, error: "Pick how the client paid." };
@@ -406,7 +417,7 @@ export async function checkoutAppointment(req: CheckoutRequest): Promise<{ ok: t
   if (no) return no;
   const a = await loadForClose(ctx, req.appointmentId);
   if (!a) return { ok: false, error: "Appointment not found." };
-  const mine = notMine(ctx, a.staffId);
+  const mine = await notMine(ctx, a.staffId);
   if (mine) return mine;
   if (!OPEN.has(a.status)) return { ok: false, error: "This appointment is already closed." };
   if (req.paidCents > 0 && !METHODS.has(req.method)) return { ok: false, error: "Pick how the client paid." };
@@ -495,7 +506,7 @@ export async function markDepositReceived(appointmentId: string, amountCents: nu
   if (no) return no;
   const a = await loadForClose(ctx, appointmentId);
   if (!a) return { ok: false, error: "Appointment not found." };
-  const mine = notMine(ctx, a.staffId);
+  const mine = await notMine(ctx, a.staffId);
   if (mine) return mine;
   if (!OPEN.has(a.status)) return { ok: false, error: "This appointment is closed." };
   if (a.depositPaid + amountCents > a.fullPrice) return { ok: false, error: "That's more than the appointment total." };
@@ -586,7 +597,7 @@ export async function moveTimes(appointmentId: string, date: string): Promise<{ 
   if (no) return no;
   const appt = await loadForMove(ctx, appointmentId);
   if (!appt) return { ok: false, error: "Appointment not found." };
-  const mine = notMine(ctx, appt.staffId);
+  const mine = await notMine(ctx, appt.staffId);
   if (mine) return mine;
   if (!MOVABLE.has(appt.status)) return { ok: false, error: "Only upcoming appointments can be moved." };
   const tz = ctx.business.timezone;
@@ -621,7 +632,7 @@ export async function moveAppointment(req: MoveRequest): Promise<BookingResponse
   const tz = ctx.business.timezone;
   const appt = await loadForMove(ctx, req.appointmentId);
   if (!appt) return { ok: false, error: "Appointment not found." };
-  const mine = notMine(ctx, appt.staffId);
+  const mine = await notMine(ctx, appt.staffId);
   if (mine) return mine;
   if (!MOVABLE.has(appt.status)) return { ok: false, error: "Only upcoming appointments can be moved." };
   const newStart = zonedToUtc(req.date, minutes, tz);

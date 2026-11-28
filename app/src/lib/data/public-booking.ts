@@ -6,7 +6,7 @@ import type { PolicySettings } from "../policy/types";
 import type { BundleRule } from "../pricing/discounts";
 import { isClosedDay, mergeHolidays, type DayOff, type HolidayRule } from "../schedule/holidays";
 import { loadBusyRange, loadDaysOff } from "./schedule";
-import { STAFF_COLS, toStylists, type StaffRow, type Stylist } from "../staff/stylists";
+import { STAFF_COLS, onlineBookable, toStylists, type StaffRow, type Stylist } from "../staff/stylists";
 import { createAdminClient } from "../supabase/admin";
 import { addDays, zonedToUtc } from "../time/zone";
 
@@ -48,7 +48,9 @@ export async function loadPublicBusiness(sel: { slug?: string | null; id?: strin
   if (!rows?.length || (!sel.id && !sel.slug && rows.length > 1)) return null;
   const b = rows[0];
   const { data: staff } = await admin.from("staff").select(STAFF_COLS).eq("business_id", b.id).order("created_at");
-  const stylists = toStylists((staff ?? []) as StaffRow[]);
+  // Public pages list only stylists clients may book online; a client's own link (anyStatus) keeps their stylist.
+  const all = toStylists((staff ?? []) as StaffRow[]);
+  const stylists = sel.anyStatus ? all : onlineBookable(all);
   if (!stylists.length) return null;
   return {
     id: b.id,

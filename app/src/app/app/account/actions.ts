@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { getContext } from "@/lib/context";
 import { cleanDisplayName } from "@/lib/staff/names";
+import { cleanSharing, kindOf } from "@/lib/staff/sharing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -47,4 +49,18 @@ export async function signOutEverywhere() {
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "global" });
   redirect("/app/login");
+}
+
+export type SharingState = { status: "idle" | "saved" | "error"; message?: string };
+
+/** A booth renter's own calendar: who at the salon sees it and books it, and online booking. */
+export async function setMySharing(_: SharingState, form: FormData): Promise<SharingState> {
+  const ctx = await getContext();
+  const { data: me } = await ctx.supabase.from("staff").select("id,role,pay_type").eq("id", ctx.staff.id).single();
+  if (!me || kindOf(me) !== "booth") return { status: "error", message: "Only booth renters set this. Your salon's owner decides who sees the calendar." };
+  const sharing = cleanSharing({ see: form.get("see"), book: form.get("book"), online: form.get("online") === "on" });
+  const { error } = await createAdminClient().from("staff").update({ calendar_sharing: sharing }).eq("id", me.id).eq("business_id", ctx.business.id);
+  if (error) return { status: "error", message: error.message };
+  revalidatePath("/app", "layout");
+  return { status: "saved" };
 }

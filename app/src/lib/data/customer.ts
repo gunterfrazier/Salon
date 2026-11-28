@@ -1,6 +1,6 @@
 import "server-only";
 import { createAdminClient } from "../supabase/admin";
-import { STAFF_COLS, toStylists, type StaffRow } from "../staff/stylists";
+import { STAFF_COLS, onlineBookable, toStylists, type StaffRow } from "../staff/stylists";
 
 export interface CustomerHome {
   id: string;
@@ -29,7 +29,7 @@ export async function loadCustomerHome(customerId: string, linkedBusinessIds: st
   const pb = (biz ?? []).find((b) => b.id === c.preferred_business_id);
   if (pb) {
     const { data: staff } = await db.from("staff").select(STAFF_COLS).eq("business_id", pb.id);
-    preferredSalon = { ...pb, stylists: toStylists((staff ?? []) as StaffRow[]).map((s) => ({ id: s.id, name: s.name, title: s.title })) };
+    preferredSalon = { ...pb, stylists: onlineBookable(toStylists((staff ?? []) as StaffRow[])).map((s) => ({ id: s.id, name: s.name, title: s.title })) };
   }
   return {
     id: c.id,

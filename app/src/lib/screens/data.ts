@@ -13,6 +13,7 @@ import { openTimes } from "../booking/overrides";
 import { promoLabel } from "../promo/promo";
 import { PROMO_COLS, toPromo } from "../promo/server";
 import { closureForDate, mergeHolidays, type DayOff } from "../schedule/holidays";
+import { sharingFor } from "../staff/sharing";
 import { hoursFor, STAFF_COLS, toStylists, type StaffRow, type Stylist } from "../staff/stylists";
 import { addDays, formatDay, todayIn, wallParts, weekday, zonedToUtc, type DateStr } from "../time/zone";
 import type { Hours } from "../booking/availability";
@@ -80,8 +81,10 @@ export async function loadScreenData(db: SupabaseClient, businessId: string, sli
   const salonHours = (b.business_hours ?? {}) as Hours;
   const rules = mergeHolidays(b.holidays);
 
-  const { data: staffRows } = await db.from("staff").select(STAFF_COLS).eq("business_id", businessId);
-  const stylists = toStylists((staffRows ?? []) as StaffRow[]);
+  // Booth renters who keep their book to themselves aren't shown on the salon's screens.
+  const { data: allStaff } = await db.from("staff").select(STAFF_COLS).eq("business_id", businessId);
+  const staffRows = ((allStaff ?? []) as StaffRow[]).filter((r) => sharingFor(r).see !== "me");
+  const stylists = toStylists(staffRows);
 
   const out: ScreenData = {
     salon: { name: b.name, logoUrl: mediaUrl(look.logoPath), logoLook: { logoStyle: look.logoStyle, logoTint: look.logoTint }, accent: look.accent ?? null, bookUrl: `${site}/s/${b.slug}/book`, shortUrl: `${site.replace(/^https?:\/\//, "")}/${b.slug}`, tz, today },

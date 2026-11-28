@@ -8,6 +8,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { signOutEverywhere } from "./actions";
 import PasswordForm from "./PasswordForm";
 import NameForm from "./NameForm";
+import SharingForm from "./SharingForm";
+import { cleanSharing, kindOf, type Sharing } from "@/lib/staff/sharing";
 import { needsDisplayName } from "@/lib/staff/names";
 import AlertContact from "@/app/app/settings/notifications/AlertContact";
 import PushSetup from "@/app/app/settings/notifications/PushSetup";
@@ -24,6 +26,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const hasPassword = user.user_metadata?.has_password === true;
   let businessName = "";
   let myName: string | null = null;
+  let sharing: Sharing | null = null;
   let alerts: { devices: { endpoint: string; device: string | null; lastOk: string | null }[]; phone: string; email: string } | null = null;
   if (who.kind === "staff") {
     const admin = createAdminClient();
@@ -33,8 +36,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
       const { data: devices } = await admin.from("push_subscriptions").select("endpoint,device,last_ok_at").eq("staff_id", me.id);
       alerts = { devices: (devices ?? []).map((d) => ({ endpoint: d.endpoint, device: d.device, lastOk: d.last_ok_at })), phone: me.phone ?? "", email: me.email ?? "" };
     }
-    const { data: b } = await createAdminClient().from("businesses").select("name").eq("id", who.businessId).single();
+    const [{ data: b }, { data: here }] = await Promise.all([
+      admin.from("businesses").select("name").eq("id", who.businessId).single(),
+      admin.from("staff").select("role,pay_type,calendar_sharing").eq("business_id", who.businessId).eq("auth_user_id", user.id).eq("active", true).maybeSingle(),
+    ]);
     businessName = b?.name ?? "";
+    if (here && kindOf(here) === "booth") sharing = cleanSharing(here.calendar_sharing);
   }
   return (
     <>
@@ -57,6 +64,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         {myName !== null && (
           <section className="rounded-xl border border-line bg-surface p-4">
             <NameForm name={myName} needed={needsDisplayName(myName, user.email)} autoFocus={sp.name === "1"} />
+          </section>
+        )}
+        {sharing && (
+          <section className="rounded-xl border border-line bg-surface p-4">
+            <SharingForm initial={sharing} salon={businessName} />
           </section>
         )}
         <section className="rounded-xl border border-line bg-surface p-4">

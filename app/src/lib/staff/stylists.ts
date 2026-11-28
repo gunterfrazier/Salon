@@ -1,4 +1,5 @@
 import type { Hours } from "../context";
+import { applies, cleanPolicyScope, kindOf, sharingFor, type Sharing, type StylistKind } from "./sharing";
 
 /** A team member who can take appointments. */
 export interface Stylist {
@@ -15,6 +16,10 @@ export interface Stylist {
   title: string | null;
   /** Their own price (cents) and working time (minutes) per service id, when the salon allows it. */
   own: OwnPrices;
+  /** Booth rent or commission/hourly (decides which salon policies apply). */
+  kind: StylistKind;
+  /** Who sees and books their calendar (booth renters choose; everyone else: the salon's rules). */
+  sharing: Sharing;
 }
 
 export type OwnPrices = Record<string, { price?: number; active?: number }>;
@@ -38,11 +43,13 @@ export interface StaffRow {
   suspended_at?: string | null;
   /** Latest expiry among their practicing licenses (null: none on file). */
   license_expires_on?: string | null;
-  /** Salon switches joined in STAFF_COLS: own prices, and not booking expired licenses. */
-  businesses?: { stylist_pricing?: boolean; block_expired_license?: boolean } | null;
+  pay_type?: string | null;
+  calendar_sharing?: unknown;
+  /** Salon switches joined in STAFF_COLS: own prices (and who they apply to), and not booking expired licenses. */
+  businesses?: { stylist_pricing?: boolean; block_expired_license?: boolean; policy_scope?: unknown } | null;
 }
 
-export const STAFF_COLS = "id,display_name,role,color,hours,service_ids,bookable,title,sort,active,suspended_at,license_expires_on,service_prices,businesses!business_id(stylist_pricing,block_expired_license)";
+export const STAFF_COLS = "id,display_name,role,color,hours,service_ids,bookable,title,sort,active,suspended_at,license_expires_on,service_prices,pay_type,calendar_sharing,businesses!business_id(stylist_pricing,block_expired_license,policy_scope)";
 
 /** Stored own prices, cleaned: whole cents up to $100,000 and 1–720 minutes; anything else is dropped. */
 export function cleanOwnPrices(raw: unknown): OwnPrices {
@@ -63,6 +70,9 @@ function licenseLapsed(r: StaffRow): boolean {
   return !!r.businesses?.block_expired_license && !!r.license_expires_on && r.license_expires_on < new Date().toISOString().slice(0, 10);
 }
 
+/** Stylists clients can book online (booth renters can turn this off for themselves). */
+export const onlineBookable = (list: Stylist[]) => list.filter((s) => s.sharing.online);
+
 /** Rows → stylists, in display order, with colors filled in by position. */
 export function toStylists(rows: StaffRow[], opts: { includeUnbookable?: boolean } = {}): Stylist[] {
   return rows
@@ -77,7 +87,9 @@ export function toStylists(rows: StaffRow[], opts: { includeUnbookable?: boolean
       serviceIds: r.service_ids && r.service_ids.length ? r.service_ids : null,
       bookable: r.bookable,
       title: r.title,
-      own: r.businesses?.stylist_pricing ? cleanOwnPrices(r.service_prices) : {},
+      own: r.businesses?.stylist_pricing && applies(cleanPolicyScope(r.businesses.policy_scope).ownPrices, kindOf(r)) ? cleanOwnPrices(r.service_prices) : {},
+      kind: kindOf(r),
+      sharing: sharingFor(r),
     }));
 }
 

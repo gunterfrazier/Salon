@@ -3,7 +3,7 @@ import { branding, type Branding } from "../branding";
 import { mediaUrl } from "../media";
 import type { Hours } from "../context";
 import { createAdminClient } from "../supabase/admin";
-import { STAFF_COLS, toStylists, type StaffRow } from "../staff/stylists";
+import { STAFF_COLS, onlineBookable, toStylists, type StaffRow } from "../staff/stylists";
 import { loadPublicServices, type PublicService } from "./public-booking";
 
 export interface SalonProfile {
@@ -42,7 +42,7 @@ export async function loadSalonProfile(slug: string): Promise<SalonProfile | nul
   const [{ data: staff }, services, { data: photoRows }] = await Promise.all([db.from("staff").select(`${STAFF_COLS},bio`).eq("business_id", b.id), loadPublicServices(b.id), db.from("salon_photos").select("id,path,caption,staff_id").eq("business_id", b.id).order("sort").order("created_at", { ascending: false }).limit(48)]);
   const look = branding(b.branding);
   const rows = (staff ?? []) as unknown as (StaffRow & { bio: string | null })[];
-  const stylists = toStylists(rows).map((s) => ({ id: s.id, name: s.name, title: s.title, bio: rows.find((r) => r.id === s.id)?.bio ?? null, serviceIds: s.serviceIds }));
+  const stylists = onlineBookable(toStylists(rows)).map((s) => ({ id: s.id, name: s.name, title: s.title, bio: rows.find((r) => r.id === s.id)?.bio ?? null, serviceIds: s.serviceIds }));
   return {
     id: b.id, slug: b.slug, name: b.name, timezone: b.timezone, hours: b.business_hours as Hours,
     street: b.street, city: b.city, state: b.state, zip: b.zip, phone: b.phone, about: b.about, social: (b.social ?? {}) as Record<string, string>, branding: look, logoUrl: mediaUrl(look.logoPath), coverUrl: mediaUrl(look.coverPath), photos: (photoRows ?? []).map((p) => ({ id: p.id, url: mediaUrl(p.path)!, caption: p.caption, staffId: p.staff_id })), lat: b.lat, lng: b.lng,

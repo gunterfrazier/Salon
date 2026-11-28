@@ -8,11 +8,20 @@ import { loadBusy, loadClosedChecker, loadPublicBusiness, type PublicBusiness } 
 import { loadBusyRange } from "../data/schedule";
 import { notifyAppointment, notifySickOffer, notifyStaff } from "../notify/events";
 import type { ClientPolicyState } from "../policy/types";
+import { applies, cleanPolicyScope, kindOf, type StylistKind } from "../staff/sharing";
 import { asDoneBy, hoursFor, whoOffers, type Stylist } from "../staff/stylists";
 import { createAdminClient } from "../supabase/admin";
 import { addDays, formatDay, formatTime, todayIn, wallParts, zonedToUtc, type DateStr } from "../time/zone";
 import { NEW_CLIENT_STATE } from "../ui/standing";
 import { applySickDiscount, classify, cleanSickSettings, optionAllowed, optionBadge, sickDiscount, type PricedLine, type SickOptionKey, type SickSettings } from "./rules";
+
+/**
+ * The salon's sick-day steps for this stylist: when the salon's substitutes and
+ * discounts don't cover their kind (e.g. booth renters), clients just rebook with them.
+ */
+function scopedSick(settings: SickSettings, rawScope: unknown, kind: StylistKind): SickSettings {
+  return applies(cleanPolicyScope(rawScope).sick, kind) ? settings : { ...settings, substitutes: false, discounts: false };
+}
 
 const site = () => (process.env.SITE_URL ?? "https://chairvana.app").replace(/\/$/, "");
 export const offerLink = (token: string) => `${site()}/o/${token}`;
@@ -43,7 +52,7 @@ export async function loadOffer(token: string): Promise<OfferContext | null> {
   if (!o) return null;
   const [b, { data: biz }, { data: a }, { data: sd }] = await Promise.all([
     loadPublicBusiness({ id: o.business_id as string, anyStatus: true }),
-    db.from("businesses").select("sick_settings").eq("id", o.business_id).single(),
+    db.from("businesses").select("sick_settings,policy_scope").eq("id", o.business_id).single(),
     db.from("appointments").select("id,staff_id,start_at,status,deposit_required_cents,clients(first_name),appointment_services(service_id,sort,discounts)").eq("id", o.appointment_id).single(),
     db.from("sick_days").select("staff_id,starts_on,ends_on,staff:staff!sick_days_staff_id_fkey(display_name)").eq("id", o.sick_day_id).single(),
   ]);
@@ -61,7 +70,7 @@ export async function loadOffer(token: string): Promise<OfferContext | null> {
   return {
     offer: { id: o.id as string, status, expiresAt, appointmentId: a.id as string, clientId: o.client_id as string, sickDayId: o.sick_day_id as string },
     b,
-    settings: cleanSickSettings(biz?.sick_settings),
+    settings: scopedSick(cleanSickSettings(biz?.sick_settings), biz?.policy_scope, b.stylists.find((x) => x.id === sd.staff_id)?.kind ?? "commission"),
     appt: { id: a.id as string, staffId: a.staff_id as string, start: new Date(a.start_at as string), status: a.status as string, depositRequired: a.deposit_required_cents as number, lines },
     services: lines.map((l) => toBookable(byId.get(l.service_id)!)),
     client: states[o.client_id as string] ? reviveClientState(states[o.client_id as string]) : NEW_CLIENT_STATE,
@@ -210,8 +219,11 @@ export async function markOutSick(db: SupabaseClient, i: { businessId: string; s
   const { data: sd, error: sdErr } = await db.from("sick_days").insert({ business_id: i.businessId, staff_id: i.staffId, starts_on: i.from, ends_on: i.to, reason: i.reason, time_off_id: off.id, created_by: i.by }).select("id").single();
   if (sdErr) throw new Error(sdErr.message);
 
-  const { data: biz } = await db.from("businesses").select("sick_settings").eq("id", i.businessId).single();
-  const settings = cleanSickSettings(biz?.sick_settings);
+  const [{ data: biz }, { data: who }] = await Promise.all([
+    db.from("businesses").select("sick_settings,policy_scope").eq("id", i.businessId).single(),
+    db.from("staff").select("role,pay_type").eq("id", i.staffId).single(),
+  ]);
+  const settings = scopedSick(cleanSickSettings(biz?.sick_settings), biz?.policy_scope, kindOf(who ?? {}));
   const { data: appts } = await db
     .from("appointments")
     .select("id,client_id,start_at")
