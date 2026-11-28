@@ -19,7 +19,7 @@ export async function loadDaysOff(supabase: SupabaseClient, businessId: string, 
 
 /** A stylist's busy time over a range: hands-on blocks, their own time off, and salon-wide blocked time. */
 export async function loadBusyRange(supabase: SupabaseClient, businessId: string, staffId: string, from: Date, to: Date): Promise<{ start: Date; end: Date }[]> {
-  const [blocks, off] = await Promise.all([
+  const [blocks, off, elsewhere] = await Promise.all([
     supabase.from("staff_busy_blocks").select("during").eq("business_id", businessId).eq("staff_id", staffId).overlaps("during", `[${from.toISOString()},${to.toISOString()})`),
     supabase
       .from("time_off")
@@ -28,10 +28,14 @@ export async function loadBusyRange(supabase: SupabaseClient, businessId: string
       .or(`staff_id.eq.${staffId},salon_wide.eq.true`)
       .lt("start_at", to.toISOString())
       .gt("end_at", from.toISOString()),
+    // Booked at their other salons (times only), so no one books them twice.
+    supabase.rpc("other_salon_busy", { p_staff: staffId, p_from: from.toISOString(), p_to: to.toISOString() }),
   ]);
   if (blocks.error) throw new Error(blocks.error.message);
   if (off.error) throw new Error(off.error.message);
+  const other = elsewhere.error ? [] : ((elsewhere.data ?? []) as { start_at: string; end_at: string }[]);
   return [
+    ...other.map((t) => ({ start: new Date(t.start_at), end: new Date(t.end_at) })),
     ...(blocks.data ?? []).map((x) => {
       const r = parseRange(x.during as string);
       return { start: new Date(r.start), end: new Date(r.end) };

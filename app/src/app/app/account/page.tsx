@@ -30,7 +30,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   let alerts: { devices: { endpoint: string; device: string | null; lastOk: string | null }[]; phone: string; email: string } | null = null;
   if (who.kind === "staff") {
     const admin = createAdminClient();
-    const { data: me } = await admin.from("staff").select("id,phone,email,display_name").eq("auth_user_id", user.id).eq("active", true).order("created_at").limit(1).maybeSingle();
+    const { data: me } = await admin.from("staff").select("id,phone,email,display_name").eq("business_id", who.businessId).eq("auth_user_id", user.id).eq("active", true).maybeSingle();
     if (me) {
       myName = (me.display_name as string | null) ?? "";
       const { data: devices } = await admin.from("push_subscriptions").select("endpoint,device,last_ok_at").eq("staff_id", me.id);
