@@ -42,7 +42,7 @@ export interface StaffRow {
   businesses?: { stylist_pricing?: boolean; block_expired_license?: boolean } | null;
 }
 
-export const STAFF_COLS = "id,display_name,role,color,hours,service_ids,bookable,title,sort,active,suspended_at,license_expires_on,service_prices,businesses(stylist_pricing,block_expired_license)";
+export const STAFF_COLS = "id,display_name,role,color,hours,service_ids,bookable,title,sort,active,suspended_at,license_expires_on,service_prices,businesses!business_id(stylist_pricing,block_expired_license)";
 
 /** Stored own prices, cleaned: whole cents up to $100,000 and 1–720 minutes; anything else is dropped. */
 export function cleanOwnPrices(raw: unknown): OwnPrices {

@@ -55,7 +55,7 @@ export async function copyClientsToOwnBusiness(db: SupabaseClient, fromBusinessI
 /** The team member's own business (a stylist's solo business they own), if they have one. */
 export async function ownBusinessOf(db: SupabaseClient, authUserId: string | null): Promise<{ id: string; name: string } | null> {
   if (!authUserId) return null;
-  const { data } = await db.from("staff").select("business_id,businesses(name,kind)").eq("auth_user_id", authUserId).eq("role", "owner").eq("active", true);
+  const { data } = await db.from("staff").select("business_id,businesses!business_id(name,kind)").eq("auth_user_id", authUserId).eq("role", "owner").eq("active", true);
   const solo = ((data ?? []) as unknown as { business_id: string; businesses: { name: string; kind: string } | null }[]).find((r) => r.businesses?.kind === "solo");
   return solo ? { id: solo.business_id, name: solo.businesses!.name } : null;
 }

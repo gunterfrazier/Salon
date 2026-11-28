@@ -20,7 +20,7 @@ async function chosenBusiness(): Promise<string | null> {
 export async function membershipsOf(userId: string): Promise<{ businessId: string; name: string; kind: "salon" | "solo"; role: string; status: string }[]> {
   const { data } = await createAdminClient()
     .from("staff")
-    .select("business_id,role,created_at,businesses(name,kind,status)")
+    .select("business_id,role,created_at,businesses!business_id(name,kind,status)")
     .eq("auth_user_id", userId)
     .eq("active", true)
     .is("suspended_at", null)

@@ -33,7 +33,7 @@ export async function runLicenseReminders(db: SupabaseClient, now: Date): Promis
       sent++;
       continue;
     }
-    const { data: rows } = await db.from("staff").select("id,business_id,role,display_name,businesses(kind)").eq("auth_user_id", l.auth_user_id).eq("active", true).is("suspended_at", null).order("created_at");
+    const { data: rows } = await db.from("staff").select("id,business_id,role,display_name,businesses!business_id(kind)").eq("auth_user_id", l.auth_user_id).eq("active", true).is("suspended_at", null).order("created_at");
     const teams = (rows ?? []) as unknown as Membership[];
     if (!teams.length) continue;
     // The holder: once, through their own business if they have one.
