@@ -69,9 +69,9 @@ const STAFF_ONLY: SlideType[] = ["today", "week", "month", "inventory", "colorwh
  * onlyStaffId: a team member who can't see everyone's book gets only their own
  * appointments on staff screens.
  */
-export async function loadScreenData(db: SupabaseClient, businessId: string, slides: Slide[], audience: Audience, opts: { now?: Date; onlyStaffId?: string | null; extraMedia?: (string | undefined)[] } = {}): Promise<ScreenData> {
+export async function loadScreenData(db: SupabaseClient, businessId: string, slides: Slide[], audience: Audience, opts: { now?: Date; onlyStaffId?: string | null; extraMedia?: (string | undefined)[]; extraTypes?: Slide["type"][] } = {}): Promise<ScreenData> {
   const now = opts.now ?? new Date();
-  const need = new Set(slides.map((s) => s.type).filter((t) => audience === "staff" || !STAFF_ONLY.includes(t)));
+  const need = new Set([...slides.map((s) => s.type), ...(opts.extraTypes ?? [])].filter((t) => audience === "staff" || !STAFF_ONLY.includes(t)));
   const { data: b, error } = await db.from("businesses").select("id,name,slug,timezone,business_hours,holidays,branding,booking_settings").eq("id", businessId).single();
   if (error || !b) throw new Error("Salon not found.");
   const tz = b.timezone as string;

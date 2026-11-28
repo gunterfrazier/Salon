@@ -7,7 +7,7 @@ import { addDays, todayIn, wallParts, weekday, zonedToUtc } from "../time/zone";
 import { loadScreenData, type ScreenData } from "./data";
 import { cleanControl, playlistSource, type Control, type Source } from "./playback";
 import { openStatus } from "./schedule";
-import { cleanPlaylist, cleanSettings, liveSlides, type Audience, type ScreenSettings, type Slide } from "./slides";
+import { cleanPlaylist, cleanSettings, liveSlides, stageNeeds, type Audience, type ScreenSettings, type Slide } from "./slides";
 
 export interface Resolved {
   screenId: string;
@@ -35,7 +35,7 @@ export async function resolveScreen(db: SupabaseClient, businessId: string, scre
   const p = await resolvePlaylist(db, businessId, screenId, now);
   if (!p) return null;
   // The screen's own background picture or video too.
-  const data = await loadScreenData(db, businessId, p.slides, p.audience, { now, onlyStaffId: opts.onlyStaffId, extraMedia: [p.settings.look?.mediaId] });
+  const data = await loadScreenData(db, businessId, p.slides, p.audience, { now, onlyStaffId: opts.onlyStaffId, extraMedia: [p.settings.look?.mediaId], extraTypes: p.settings.stage ? stageNeeds(p.settings.stage) : [] });
   return { ...p, data };
 }
 

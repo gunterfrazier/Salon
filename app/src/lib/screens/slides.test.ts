@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanPlaylist, cleanSettings, fromTemplate, liveSlides, SLIDES, TEMPLATES } from "./slides";
+import { cleanPlaylist, cleanSettings, cleanStage, fromTemplate, liveSlides, SLIDES, stageNeeds, TEMPLATES } from "./slides";
 
 describe("screen playlists", () => {
   it("templates only use slides their audience may see", () => {
@@ -50,8 +50,18 @@ describe("screen playlists", () => {
 
   it("reads settings", () => {
     expect(cleanSettings({ touch: true })).toMatchObject({ touch: true, header: true, theme: "dark", rotate: 0, look: { theme: "midnight" } });
-    expect(cleanSettings(null)).toEqual({ touch: false, header: true, theme: "dark", rotate: 0, look: { theme: "midnight", accent: "#b9dcf2", background: "plain", dim: 55 } });
+    expect(cleanSettings(null)).toEqual({ touch: false, header: true, theme: "dark", rotate: 0, look: { theme: "midnight", accent: "#b9dcf2", background: "plain", dim: 55 }, stage: { layout: "full", side: "walkins", ticker: [], tickerSpecials: true, transition: "fade", motion: true } });
     expect(cleanSettings({ theme: "brand", rotate: 90 })).toMatchObject({ theme: "brand", rotate: 90 });
     expect(cleanSettings({ theme: "neon", rotate: 45 })).toMatchObject({ theme: "dark", rotate: 0 });
+  });
+});
+
+describe("layout and motion", () => {
+  it("cleans the stage and says what extra data it needs", () => {
+    const st = cleanStage({ layout: "side-ticker", side: "openings", ticker: ["  Closed  Dec 25 ", "", 5], transition: "spin", motion: false });
+    expect(st).toEqual({ layout: "side-ticker", side: "openings", ticker: ["Closed Dec 25"], tickerSpecials: true, transition: "fade", motion: false });
+    expect(stageNeeds(st)).toEqual(["openings", "specials"]);
+    expect(stageNeeds(cleanStage({ layout: "full" }))).toEqual([]);
+    expect(stageNeeds(cleanStage({ layout: "ticker", tickerSpecials: false }))).toEqual([]);
   });
 });

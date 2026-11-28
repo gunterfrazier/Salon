@@ -7,7 +7,7 @@ import QRCode from "@/components/QRCode";
 import { money } from "@/lib/format";
 import type { ScreenData } from "@/lib/screens/data";
 import { jumpControl, NO_CONTROL, pauseControl, playControl, playPosition, type Control } from "@/lib/screens/playback";
-import { SLIDES, type ScreenSettings, type Slide } from "@/lib/screens/slides";
+import { DEFAULT_STAGE, SLIDES, type ScreenSettings, type SidePanel, type Slide } from "@/lib/screens/slides";
 import { themeFontVars } from "@/lib/screens/fonts";
 import { backgroundCss, cleanLook, themeByKey, themeVars } from "@/lib/screens/themes";
 import { formatDay, formatTime, type DateStr } from "@/lib/time/zone";
@@ -152,12 +152,16 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
   const vars = { ...themeVars(look, data.salon.accent), background: backgroundCss(look) } as React.CSSProperties;
   const backdrop = look.background === "media" && look.mediaId ? data.media?.[look.mediaId] : undefined;
   const rotate = settings.rotate ?? 0;
+  // Layout and motion: a side panel that stays up, a ticker along the bottom, how slides change.
+  const stage = settings.stage ?? DEFAULT_STAGE;
+  const hasSide = stage.layout === "side" || stage.layout === "side-ticker";
+  const tickerItems = stage.layout === "ticker" || stage.layout === "side-ticker" ? [...stage.ticker, ...(stage.tickerSpecials ? (data.specials ?? []).map((x) => `${x.text}: code ${x.code}`) : [])] : [];
   const rotated: React.CSSProperties | undefined = rotate
     ? { position: "fixed", top: 0, left: 0, width: "100vh", height: "100vw", transformOrigin: "top left", transform: rotate === 90 ? "rotate(90deg) translateY(-100%)" : "rotate(-90deg) translateX(-100%)", overflow: "hidden" }
     : undefined;
   return (
     <div
-      className={`tv-focus ${themeFontVars} relative isolate flex min-h-dvh flex-col gap-4 p-4 text-foreground sm:p-6 lg:p-10 ${theme.caps ? "[&_.font-display]:uppercase [&_.font-display]:tracking-wide" : ""} ${rotate ? "min-h-0" : ""}`}
+      className={`tv-focus ${themeFontVars} ${stage.motion ? "cv-motion" : ""} relative isolate flex min-h-dvh flex-col gap-4 p-4 text-foreground sm:p-6 lg:p-10 ${theme.caps ? "[&_.font-display]:uppercase [&_.font-display]:tracking-wide" : ""} ${rotate ? "min-h-0" : ""}`}
       style={{ ...vars, ...rotated }}
     >
       {backdrop && (
@@ -165,7 +169,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
           {backdrop.kind === "video" ? (
             <video src={backdrop.url} autoPlay muted loop playsInline className="size-full object-cover" />
           ) : (
-            <img src={backdrop.url} alt="" className="size-full object-cover" />
+            <img src={backdrop.url} alt="" className="cv-photo size-full object-cover" />
           )}
           {/* Darkened on dark themes, washed light on light ones, so the words stay readable. */}
           <div className="absolute inset-0" style={{ background: theme.dark ? "#000" : theme.colors.background, opacity: look.dim / 100 }} />
@@ -195,21 +199,40 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
         </header>
       )}
 
-      <main className={`relative flex flex-1 flex-col overflow-hidden rounded-3xl border border-line p-5 sm:p-8 ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
+      <div className={`flex min-h-0 flex-1 gap-4 ${rotate ? "flex-col" : "flex-row"}`}>
+      <main className={`relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-line p-5 sm:p-8 ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
         {current?.bgMediaId && data.media?.[current.bgMediaId]?.kind === "image" && (
           <>
-            <img src={data.media[current.bgMediaId].url} alt="" className="absolute inset-0 size-full object-cover" />
+            <img src={data.media[current.bgMediaId].url} alt="" className="cv-photo absolute inset-0 size-full object-cover" />
             <div className="absolute inset-0 bg-[#0f0f11]/70" aria-hidden="true" />
           </>
         )}
         {current ? (
-          <div key={`${current.id}-${cycle}`} className={`relative flex flex-1 flex-col justify-center motion-safe:animate-[screenIn_.7s_ease] ${current.bgMediaId ? "text-[#f5efe6]" : ""}`}>
+          <div key={`${current.id}-${cycle}`} className={`cv-in-${stage.transition} relative flex flex-1 flex-col justify-center ${current.bgMediaId ? "text-[#f5efe6]" : ""}`}>
             <SlideView slide={current} data={data} cycle={cycle} now={now} clientCard={clientCard} onBusy={setBusy} />
           </div>
         ) : (
           <p className="m-auto text-center text-xl text-muted">This screen has no slides yet. Add some under Screens in the app.</p>
         )}
       </main>
+      {hasSide && (
+        <aside className={`flex shrink-0 flex-col justify-center overflow-hidden rounded-3xl border border-line p-5 sm:p-6 ${rotate ? "w-full" : "w-[27%] min-w-56"} ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
+          <SideView kind={stage.side} data={data} tz={tz} />
+        </aside>
+      )}
+      </div>
+      {tickerItems.length > 0 && (
+        <div className={`overflow-hidden rounded-2xl border border-line py-2.5 ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`} aria-hidden="true">
+          <div className="cv-ticker flex w-max whitespace-nowrap text-xl sm:text-2xl" style={{ animationDuration: `${Math.max(24, tickerItems.join("").length * 0.3)}s` }}>
+            {[...tickerItems, ...tickerItems].map((t, i) => (
+              <span key={i} className="flex items-center">
+                <span className="px-8">{t}</span>
+                <span className="text-accent">✦</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {settings.touch && slides.length > 1 ? (
         <nav aria-label={`${name} views`} className="flex flex-wrap items-center gap-2">
@@ -230,9 +253,89 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       {offline && <p className="fixed bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-line bg-surface px-4 py-1.5 text-sm text-muted">No internet: playing saved content</p>}
       {device && <DeviceLock api={device} />}
       <p className="pointer-events-none absolute bottom-2 left-3 text-[10px] tracking-wide text-muted opacity-80" aria-hidden="true">A Chairvana.app Studio Design · {theme.name}</p>
-      <style>{`@keyframes screenIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }`}</style>
+      <style>{MOTION_CSS}</style>
     </div>
   );
+}
+
+/**
+ * How slides come in (fade, slide across, zoom, cut), photos that slowly zoom,
+ * headlines that rise in, and the ticker. Nothing moves for anyone whose device
+ * asks for less motion.
+ */
+const MOTION_CSS = `
+@keyframes cvFade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes cvSlide { from { opacity: 0; transform: translateX(48px) } to { opacity: 1; transform: none } }
+@keyframes cvZoom { from { opacity: 0; transform: scale(.94) } to { opacity: 1; transform: none } }
+@keyframes cvRise { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+@keyframes cvKen { from { transform: scale(1) } to { transform: scale(1.08) translate(-1%, -1%) } }
+@keyframes cvTicker { from { transform: translateX(0) } to { transform: translateX(-50%) } }
+.cv-ticker { animation: cvTicker 30s linear infinite }
+@media (prefers-reduced-motion: no-preference) {
+  .cv-in-fade { animation: cvFade .7s ease both }
+  .cv-in-slide { animation: cvSlide .7s cubic-bezier(.2,.7,.2,1) both }
+  .cv-in-zoom { animation: cvZoom .8s ease both }
+  .cv-motion [class*="cv-in-"] .font-display { animation: cvRise .9s .15s ease both }
+  .cv-motion .cv-photo { animation: cvKen 24s ease-in-out infinite alternate }
+}
+@media (prefers-reduced-motion: reduce) { .cv-ticker { animation: none } }
+`;
+
+/** The panel that stays up beside the slides. */
+function SideView({ kind, data, tz }: { kind: SidePanel; data: ScreenData; tz: string }) {
+  switch (kind) {
+    case "walkins": {
+      const w = data.walkins;
+      if (!w?.on) return <p className="text-xl text-muted">Walk-ins are by appointment today.</p>;
+      return (
+        <div className="space-y-2 text-center">
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-muted">Walk-in wait</p>
+          <p className="font-display text-5xl leading-tight">{w.anyone}</p>
+          <p className="text-lg text-muted">{w.inLine ? `${w.inLine} ${w.inLine === 1 ? "person" : "people"} in line` : "No one in line"}</p>
+          {w.joinUrl && <div className="mx-auto mt-3 w-fit rounded-2xl bg-white p-3"><QRCode text={w.joinUrl} className="size-32" label="Join the line" /></div>}
+          {w.joinUrl && <p className="text-base">Scan to join the line</p>}
+        </div>
+      );
+    }
+    case "book":
+      return (
+        <div className="space-y-3 text-center">
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-muted">Book online</p>
+          <div className="mx-auto w-fit rounded-2xl bg-white p-3"><QRCode text={data.salon.bookUrl} className="size-40" label="Scan to book" /></div>
+          <p className="font-mono text-sm [overflow-wrap:anywhere]">{data.salon.shortUrl}</p>
+        </div>
+      );
+    case "openings": {
+      const list = (data.openings ?? []).slice(0, 4);
+      return (
+        <div className="space-y-3">
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-muted">Open today</p>
+          {list.length ? (
+            <ul className="space-y-2 text-xl">
+              {list.map((o) => (
+                <li key={`${o.stylist}${o.start}`} className="flex justify-between gap-3 border-b border-line pb-1.5">
+                  <span className="truncate">{o.stylist}</span>
+                  <span className="font-mono">{time(o.start, tz)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-lg text-muted">Fully booked today.</p>
+          )}
+        </div>
+      );
+    }
+    case "hours": {
+      const h = data.hours;
+      if (!h) return null;
+      return (
+        <div className="space-y-3 text-center">
+          <p className={`mx-auto w-fit rounded-2xl px-6 py-2 font-display text-5xl tracking-wide ${h.status.open ? "bg-accent text-on-accent" : "border-2 border-line"}`}>{h.status.open ? "OPEN" : "CLOSED"}</p>
+          <p className="text-xl">{h.status.line}</p>
+        </div>
+      );
+    }
+  }
 }
 
 function pick<T>(list: T[], cycle: number, n: number): T[] {
@@ -323,7 +426,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy }: { slide: Sli
           <div className="grid gap-4 md:grid-cols-3">
             {list.map((p) => (
               <figure key={p.url} className="overflow-hidden rounded-2xl border border-line">
-                <img src={p.url} alt={p.caption ?? ""} className="aspect-[4/5] w-full object-cover" />
+                <img src={p.url} alt={p.caption ?? ""} className="cv-photo aspect-[4/5] w-full object-cover" />
                 {p.caption && <figcaption className="p-3 text-lg">{p.caption}</figcaption>}
               </figure>
             ))}

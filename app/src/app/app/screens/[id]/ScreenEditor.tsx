@@ -5,9 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ScheduleRule } from "@/lib/screens/playback";
-import { newSlide, SLIDE_TYPES, SLIDES, type ScreenSettings, type Slide, type SlideType } from "@/lib/screens/slides";
+import { DEFAULT_STAGE, newSlide, SLIDE_TYPES, SLIDES, type ScreenSettings, type Slide, type SlideType } from "@/lib/screens/slides";
 import { cleanLook } from "@/lib/screens/themes";
 import ThemePicker from "./ThemePicker";
+import StagePicker from "./StagePicker";
 import { deleteScreen, moveTv, newScreenLink, pairTv, removeTv, saveScreen } from "../actions";
 
 type Media = { id: string; url: string; title: string | null; kind?: "image" | "video" };
@@ -102,6 +103,11 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
       <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
         <h2 className="font-semibold">Look</h2>
         <ThemePicker look={settings.look ?? cleanLook(null, settings.theme)} onChange={(look) => setSettings({ ...settings, look })} media={media} brandAccent={brandAccent} fonts={fonts} />
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+        <h2 className="font-semibold">Layout and motion</h2>
+        <StagePicker stage={settings.stage ?? DEFAULT_STAGE} onChange={(stage) => setSettings({ ...settings, stage })} />
       </section>
 
       <section className="space-y-2 rounded-2xl border border-line bg-surface p-4">

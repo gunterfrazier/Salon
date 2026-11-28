@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import ScreenPlayer from "@/components/screens/ScreenPlayer";
 import type { ScreenData } from "@/lib/screens/data";
 import { nextAppointmentLine, openStatus, weekHours } from "@/lib/screens/schedule";
-import { fromTemplate, TEMPLATES, type Slide } from "@/lib/screens/slides";
+import { cleanStage, fromTemplate, TEMPLATES, type Slide } from "@/lib/screens/slides";
 import { cleanLook } from "@/lib/screens/themes";
 import { addDays, parseHHMM, weekday, zonedToUtc } from "@/lib/time/zone";
 import type { Hours } from "@/lib/booking/availability";
@@ -11,7 +11,7 @@ import menuJson from "../../../../seed/service-menu.json";
 /** Development-only preview of the screen player with sample data (404 in production). ?t=window|lobby|station|desk|colorbar&s=slide index */
 export const dynamic = "force-dynamic";
 
-export default async function DevScreen({ searchParams }: { searchParams: Promise<{ t?: string; s?: string; theme?: string; r?: string; bg?: string; look?: string; accent?: string; back?: string; dim?: string }> }) {
+export default async function DevScreen({ searchParams }: { searchParams: Promise<{ t?: string; s?: string; theme?: string; r?: string; bg?: string; look?: string; accent?: string; back?: string; dim?: string; layout?: string; side?: string; tick?: string; tr?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const sp = await searchParams;
   const tpl = TEMPLATES.find((x) => x.key === sp.t) ?? TEMPLATES[0];
@@ -38,6 +38,7 @@ export default async function DevScreen({ searchParams }: { searchParams: Promis
     today: { appts: [appt("1", "15:30", "17:00", "Jamie Rivers", ["All Over Color", "Women's Cut"], "in_service", "Wants it a little lighter"), appt("2", "17:00", "17:45", "Morgan Tate", ["Women's Cut"]), appt("3", "18:00", "18:45", "Riley Park", ["Blowout"], "checked_in")], next: null },
     week: days(7, today).map((d, i) => ({ date: d, label: i === 0 ? "Today" : new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }), load: load(d), booked: load(d) === "closed" ? 0 : 3, freeMinutes: load(d) === "open" ? 150 : load(d) === "busy" ? 75 : 0, closedReason: closedOn(d) })),
     month: { first: "2026-12-01", days: days(42, "2026-11-29").map((d) => ({ date: d, label: d, load: load(d), booked: load(d) === "closed" ? 0 : 3, freeMinutes: 60, closedReason: closedOn(d) })) },
+    walkins: { on: true, anyone: "about 20 min", stylists: [{ name: "Karissa", wait: "about 20 min" }], inLine: 3, joinUrl: "https://chairvana.app/s/intensity-salon/line" },
     inventory: [{ name: "Shades EQ Gloss 09V", level: "out", onHand: 0, vendor: "saloncentric" }, { name: "Kenra Color 6N", level: "low", onHand: 1, vendor: "saloncentric" }],
   };
   data.days = {
@@ -55,5 +56,7 @@ export default async function DevScreen({ searchParams }: { searchParams: Promis
   // ?look=midnight|linen|blush|barber|sage&accent=%23hex|brand&back=plain|glow|…|media&dim=55
   const look = cleanLook({ theme: sp.look, accent: sp.accent, background: sp.back, mediaId: sp.back === "media" ? "00000000-0000-0000-0000-00000000bac0" : undefined, dim: sp.dim ? Number(sp.dim) : undefined }, theme);
   if (look.background === "media") data.media = { ...data.media, [look.mediaId!]: data.media!.back };
-  return <ScreenPlayer name={tpl.name} slides={slides} settings={{ touch: tpl.touch, header: true, theme, look, rotate }} data={data} />;
+  // ?layout=side|ticker|side-ticker&side=walkins|book|openings|hours&tick=Line one|Line two&tr=fade|slide|zoom|cut
+  const stage = cleanStage({ layout: sp.layout, side: sp.side, ticker: sp.tick ? sp.tick.split("|") : [], transition: sp.tr });
+  return <ScreenPlayer name={tpl.name} slides={slides} settings={{ touch: tpl.touch, header: true, theme, look, stage, rotate }} data={data} />;
 }

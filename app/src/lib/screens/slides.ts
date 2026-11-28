@@ -61,6 +61,55 @@ export interface Slide {
   until?: string;
 }
 
+/** What stays up beside the slides in a split layout. */
+export type SidePanel = "walkins" | "book" | "openings" | "hours";
+export const SIDE_PANELS: { key: SidePanel; label: string; hint: string }[] = [
+  { key: "walkins", label: "Walk-in wait", hint: "The current wait and the join-the-line code." },
+  { key: "book", label: "Booking code", hint: "A QR code to book online." },
+  { key: "openings", label: "Open times today", hint: "The next few open times." },
+  { key: "hours", label: "Open or closed", hint: "Open now and today's hours." },
+];
+export const TRANSITIONS = [
+  { key: "fade", label: "Fade" },
+  { key: "slide", label: "Slide across" },
+  { key: "zoom", label: "Zoom in" },
+  { key: "cut", label: "Cut (no animation)" },
+] as const;
+export type Transition = (typeof TRANSITIONS)[number]["key"];
+
+/** Layout and motion around the playlist. */
+export interface Stage {
+  /** full = slides only; side = a panel that stays up; ticker = a line running along the bottom. */
+  layout: "full" | "side" | "ticker" | "side-ticker";
+  side: SidePanel;
+  /** The salon's own ticker lines (holiday hours, a welcome). */
+  ticker: string[];
+  /** Run active specials along the ticker too. */
+  tickerSpecials: boolean;
+  transition: Transition;
+  /** Slow zoom on photos and headlines that rise in. Off = less motion. */
+  motion: boolean;
+}
+
+export const DEFAULT_STAGE: Stage = { layout: "full", side: "walkins", ticker: [], tickerSpecials: true, transition: "fade", motion: true };
+
+export function cleanStage(raw: unknown): Stage {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const layout = r.layout === "side" || r.layout === "ticker" || r.layout === "side-ticker" ? r.layout : "full";
+  const side = SIDE_PANELS.some((p) => p.key === r.side) ? (r.side as SidePanel) : DEFAULT_STAGE.side;
+  const ticker = Array.isArray(r.ticker) ? r.ticker.map((t) => (typeof t === "string" ? t.replace(/\s+/g, " ").trim().slice(0, 120) : "")).filter(Boolean).slice(0, 6) : [];
+  const transition = TRANSITIONS.some((t) => t.key === r.transition) ? (r.transition as Transition) : DEFAULT_STAGE.transition;
+  return { layout, side, ticker, tickerSpecials: r.tickerSpecials !== false, transition, motion: r.motion !== false };
+}
+
+/** Slide data a layout needs beyond the playlist's own (its side panel, the ticker's specials). */
+export function stageNeeds(st: Stage): SlideType[] {
+  const out: SlideType[] = [];
+  if (st.layout === "side" || st.layout === "side-ticker") out.push(st.side === "book" ? "book" : st.side);
+  if ((st.layout === "ticker" || st.layout === "side-ticker") && st.tickerSpecials) out.push("specials");
+  return out;
+}
+
 export interface ScreenSettings {
   /** Tabs to switch slides, pause button, client lookup. */
   touch: boolean;
@@ -70,6 +119,8 @@ export interface ScreenSettings {
   theme?: "dark" | "light" | "brand";
   /** Studio theme, accent, background and dimming. */
   look?: Look;
+  /** Layout (side panel, ticker), transitions and motion. */
+  stage?: Stage;
   /** Turn the picture for a TV mounted on its side (when the TV can't rotate it itself). */
   rotate?: 0 | 90 | 270;
   /** 4–6 digits needed to unpair a TV from the screen itself. Never sent to the screen. */
@@ -154,12 +205,13 @@ export function cleanSettings(raw: unknown): ScreenSettings {
   const theme = r.theme === "light" || r.theme === "brand" ? r.theme : "dark";
   const rotate = r.rotate === 90 || r.rotate === 270 ? r.rotate : 0;
   const look = cleanLook(r.look, r.theme);
-  return { touch: r.touch === true, header: r.header !== false, theme, look, rotate, ...(pin ? { exitPin: pin } : {}), ...(schedule.length ? { schedule } : {}), ...(whenClosed ? { whenClosed } : {}) };
+  const stage = cleanStage(r.stage);
+  return { touch: r.touch === true, header: r.header !== false, theme, look, stage, rotate, ...(pin ? { exitPin: pin } : {}), ...(schedule.length ? { schedule } : {}), ...(whenClosed ? { whenClosed } : {}) };
 }
 
 /** Settings safe to hand to the screen itself (no PIN). */
 export function playerSettings(s: ScreenSettings): ScreenSettings {
-  return { touch: s.touch, header: s.header, theme: s.theme ?? "dark", look: s.look ?? cleanLook(null, s.theme), rotate: s.rotate ?? 0 };
+  return { touch: s.touch, header: s.header, theme: s.theme ?? "dark", look: s.look ?? cleanLook(null, s.theme), stage: s.stage ?? DEFAULT_STAGE, rotate: s.rotate ?? 0 };
 }
 
 /** Slides still running today (an "until" date in the past drops out). */
