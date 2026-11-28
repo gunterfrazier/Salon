@@ -225,7 +225,9 @@ export default function ReportView({ r, prev, range, zone, basePath = "/app/repo
           <a href={csv("appointments")} className="rounded-lg border border-line px-3 py-2">Appointments</a>
           <a href={csv("payments")} className="rounded-lg border border-line px-3 py-2">Payments</a>
           <a href={csv("services")} className="rounded-lg border border-line px-3 py-2">Services sold</a>
+          <a href={csv("quickbooks")} className="rounded-lg border border-line px-3 py-2">QuickBooks journal</a>
         </div>
+        <p className="mt-2 text-xs text-muted">QuickBooks journal: one balanced entry per day (money received, service income, retail, tips owed to the team, gift cards). In QuickBooks Online: Settings → Import data → Journal entries. The account names must match your chart of accounts.</p>
       </section>
     </main>
   );

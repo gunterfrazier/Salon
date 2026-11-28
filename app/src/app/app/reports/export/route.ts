@@ -4,6 +4,7 @@ import { loadReportRows } from "@/lib/data/reports";
 import { HOLD_RELEASED, toCsv } from "@/lib/reports/build";
 import { todayIn, tzAbbrev, wallParts } from "@/lib/time/zone";
 import { parseRange } from "../range";
+import { cleanAccounts, journalTable, salesJournal } from "@/lib/reports/journal";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
   const tz = ctx.business.timezone;
   const sp = Object.fromEntries(req.nextUrl.searchParams);
   const r = parseRange({ range: "custom", from: sp.from, to: sp.to }, todayIn(tz));
-  const type = ["appointments", "payments", "services"].includes(sp.type) ? sp.type : "appointments";
+  const type = ["appointments", "payments", "services", "quickbooks"].includes(sp.type) ? sp.type : "appointments";
   const rows = await loadReportRows(ctx.supabase, ctx.business, r.from, r.to);
   const when = (d: Date) => {
     const w = wallParts(d, tz);
@@ -26,7 +27,11 @@ export async function GET(req: NextRequest) {
   };
 
   let table: (string | number | null)[][];
-  if (type === "payments") {
+  if (type === "quickbooks") {
+    // QuickBooks Online: Settings → Import data → Journal entries. One balanced entry per day.
+    const { data: b } = await ctx.supabase.from("businesses").select("accounting").eq("id", ctx.business.id).single();
+    table = journalTable(salesJournal(rows.payments, tz, cleanAccounts(b?.accounting as Record<string, unknown> | null)));
+  } else if (type === "payments") {
     table = [
       ["Date", "Time", "Client", "Type", "Method", "Amount", "Status", "Reference"],
       ...rows.payments.map((p) => [...when(p.at), p.clientName, KIND[p.kind] ?? p.kind, METHOD[p.method] ?? p.method, dollars(p.cents), p.status, p.reference]),

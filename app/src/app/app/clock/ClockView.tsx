@@ -115,7 +115,10 @@ export default function ClockView(p: {
             <Link href={`/app/clock?week=${addDays(p.week, 7)}`} className={btn}>Later ›</Link>
           </nav>
         </div>
-        <p className="text-sm text-muted">Week of {formatDay(p.week, { month: "long", day: "numeric" })}</p>
+        <p className="text-sm text-muted">
+          Week of {formatDay(p.week, { month: "long", day: "numeric" })}
+          {p.manage && <> · <a href={`/app/clock/export?week=${p.week}`} className="underline">Download timesheets (CSV)</a></>}
+        </p>
         {p.manage && p.totals.length > 0 && (
           <ul className="flex flex-wrap gap-2 text-sm">
             {p.totals.map((t) => <li key={t.staffId} className="rounded-lg border border-line bg-surface px-3 py-1.5"><strong>{t.name.split(" ")[0]}</strong> {hm(t.minutes)}{t.overtimeMinutes ? ` · ${hm(t.overtimeMinutes)} OT` : ""}</li>)}

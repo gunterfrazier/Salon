@@ -85,4 +85,4 @@ Who keeps the clients when someone leaves: built (Team → When someone leaves).
 6. **Booth rent payments (reminders and balances built; in-app payments wait on Stripe).**
    - Now: due dates, reminders before the due date and when past due (text/email/push), and the salon logs payments received in person (existing).
    - With Stripe: pay rent in the app and set up autopay.
-7. **Accounting and payroll.** Exports ready for QuickBooks (and Gusto/ADP/other payroll) of pay, hours, rent and sales; a direct QuickBooks Online connection after that.
+7. **Accounting and payroll (exports built: Reports → QuickBooks journal, Time clock → timesheets, Pay → payroll CSV; direct QuickBooks connection still to do).** Exports ready for QuickBooks (and Gusto/ADP/other payroll) of pay, hours, rent and sales; a direct QuickBooks Online connection after that.

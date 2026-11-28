@@ -60,7 +60,7 @@ export default function PayView({ data, range, today, manage, methods, rentSetti
         <section className="flex flex-wrap gap-4 rounded-xl border border-line bg-surface p-4">
           <p><span className="block text-sm text-muted">Pay out</span><span className="text-2xl font-bold">{money(totalPayout)}</span></p>
           <p><span className="block text-sm text-muted">Booth rent still owed</span><span className="text-2xl font-bold">{money(rentOwed)}</span></p>
-          <button className={`${btn} ml-auto self-center`} onClick={csv}>Download CSV</button>
+          <button className={`${btn} ml-auto self-center`} onClick={csv}>Download payroll CSV</button>
         </section>
       )}
 
