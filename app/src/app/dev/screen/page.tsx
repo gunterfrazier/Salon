@@ -3,6 +3,7 @@ import ScreenPlayer from "@/components/screens/ScreenPlayer";
 import type { ScreenData } from "@/lib/screens/data";
 import { nextAppointmentLine, openStatus, weekHours } from "@/lib/screens/schedule";
 import { fromTemplate, TEMPLATES, type Slide } from "@/lib/screens/slides";
+import { cleanLook } from "@/lib/screens/themes";
 import { addDays, parseHHMM, weekday, zonedToUtc } from "@/lib/time/zone";
 import type { Hours } from "@/lib/booking/availability";
 import menuJson from "../../../../seed/service-menu.json";
@@ -10,7 +11,7 @@ import menuJson from "../../../../seed/service-menu.json";
 /** Development-only preview of the screen player with sample data (404 in production). ?t=window|lobby|station|desk|colorbar&s=slide index */
 export const dynamic = "force-dynamic";
 
-export default async function DevScreen({ searchParams }: { searchParams: Promise<{ t?: string; s?: string; theme?: string; r?: string; bg?: string }> }) {
+export default async function DevScreen({ searchParams }: { searchParams: Promise<{ t?: string; s?: string; theme?: string; r?: string; bg?: string; look?: string; accent?: string; back?: string; dim?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const sp = await searchParams;
   const tpl = TEMPLATES.find((x) => x.key === sp.t) ?? TEMPLATES[0];
@@ -31,7 +32,7 @@ export default async function DevScreen({ searchParams }: { searchParams: Promis
     reviews: [{ text: "Karissa is amazing! My color has never looked better.", name: "Morgan T." }],
     photos: [{ url: "/brand/og.png", caption: "Balayage", staffId: "k" }],
     products: [{ name: "Shades EQ Gloss Shampoo", brand: "Redken", priceCents: 2400 }, { name: "Extreme Length Primer", brand: "Redken", priceCents: 2900 }, { name: "Dream Coat", brand: "Color WOW", priceCents: 2800 }],
-    media: sp.bg ? { bg: { url: "/brand/og.png", title: "Background", kind: "image" } } : {},
+    media: sp.bg || sp.back === "media" ? { bg: { url: "/brand/og.png", title: "Background", kind: "image" }, back: { url: "/brand/og.png", title: "Backdrop", kind: "image" } } : {},
     openings: [{ stylist: "Karissa", start: at("17:30"), minutes: 90 }],
     board: { columns: [{ staffId: "k", stylist: "Karissa", rows: [{ id: "1", start: at("15:30"), end: at("17:00"), name: "Jamie R.", services: "All Over Color + Cut", state: "now" }, { id: "2", start: at("17:00"), end: at("17:45"), name: "Morgan T.", services: "Women's Cut", state: "next" }] }], next: null },
     today: { appts: [appt("1", "15:30", "17:00", "Jamie Rivers", ["All Over Color", "Women's Cut"], "in_service", "Wants it a little lighter"), appt("2", "17:00", "17:45", "Morgan Tate", ["Women's Cut"]), appt("3", "18:00", "18:45", "Riley Park", ["Blowout"], "checked_in")], next: null },
@@ -51,5 +52,8 @@ export default async function DevScreen({ searchParams }: { searchParams: Promis
   const slides = sp.bg ? picked.map((x) => ({ ...x, bgMediaId: "bg" })) : picked;
   const theme = sp.theme === "light" || sp.theme === "brand" ? sp.theme : "dark";
   const rotate = sp.r === "90" ? 90 : sp.r === "270" ? 270 : 0;
-  return <ScreenPlayer name={tpl.name} slides={slides} settings={{ touch: tpl.touch, header: true, theme, rotate }} data={data} />;
+  // ?look=midnight|linen|blush|barber|sage&accent=%23hex|brand&back=plain|glow|…|media&dim=55
+  const look = cleanLook({ theme: sp.look, accent: sp.accent, background: sp.back, mediaId: sp.back === "media" ? "00000000-0000-0000-0000-00000000bac0" : undefined, dim: sp.dim ? Number(sp.dim) : undefined }, theme);
+  if (look.background === "media") data.media = { ...data.media, [look.mediaId!]: data.media!.back };
+  return <ScreenPlayer name={tpl.name} slides={slides} settings={{ touch: tpl.touch, header: true, theme, look, rotate }} data={data} />;
 }

@@ -34,7 +34,8 @@ export async function resolveScreen(db: SupabaseClient, businessId: string, scre
   const now = opts.now ?? new Date();
   const p = await resolvePlaylist(db, businessId, screenId, now);
   if (!p) return null;
-  const data = await loadScreenData(db, businessId, p.slides, p.audience, { now, onlyStaffId: opts.onlyStaffId });
+  // The screen's own background picture or video too.
+  const data = await loadScreenData(db, businessId, p.slides, p.audience, { now, onlyStaffId: opts.onlyStaffId, extraMedia: [p.settings.look?.mediaId] });
   return { ...p, data };
 }
 

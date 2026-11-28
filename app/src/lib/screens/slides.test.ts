@@ -49,8 +49,8 @@ describe("screen playlists", () => {
   });
 
   it("reads settings", () => {
-    expect(cleanSettings({ touch: true })).toEqual({ touch: true, header: true, theme: "dark", rotate: 0 });
-    expect(cleanSettings(null)).toEqual({ touch: false, header: true, theme: "dark", rotate: 0 });
+    expect(cleanSettings({ touch: true })).toMatchObject({ touch: true, header: true, theme: "dark", rotate: 0, look: { theme: "midnight" } });
+    expect(cleanSettings(null)).toEqual({ touch: false, header: true, theme: "dark", rotate: 0, look: { theme: "midnight", accent: "#b9dcf2", background: "plain", dim: 55 } });
     expect(cleanSettings({ theme: "brand", rotate: 90 })).toMatchObject({ theme: "brand", rotate: 90 });
     expect(cleanSettings({ theme: "neon", rotate: 45 })).toMatchObject({ theme: "dark", rotate: 0 });
   });

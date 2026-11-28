@@ -69,7 +69,7 @@ const STAFF_ONLY: SlideType[] = ["today", "week", "month", "inventory", "colorwh
  * onlyStaffId: a team member who can't see everyone's book gets only their own
  * appointments on staff screens.
  */
-export async function loadScreenData(db: SupabaseClient, businessId: string, slides: Slide[], audience: Audience, opts: { now?: Date; onlyStaffId?: string | null } = {}): Promise<ScreenData> {
+export async function loadScreenData(db: SupabaseClient, businessId: string, slides: Slide[], audience: Audience, opts: { now?: Date; onlyStaffId?: string | null; extraMedia?: (string | undefined)[] } = {}): Promise<ScreenData> {
   const now = opts.now ?? new Date();
   const need = new Set(slides.map((s) => s.type).filter((t) => audience === "staff" || !STAFF_ONLY.includes(t)));
   const { data: b, error } = await db.from("businesses").select("id,name,slug,timezone,business_hours,holidays,branding,booking_settings").eq("id", businessId).single();
@@ -156,7 +156,7 @@ export async function loadScreenData(db: SupabaseClient, businessId: string, sli
       }
     })());
   }
-  const mediaIds = [...new Set(slides.flatMap((s) => [s.mediaId, s.bgMediaId]).filter((x): x is string => !!x))];
+  const mediaIds = [...new Set([...slides.flatMap((s) => [s.mediaId, s.bgMediaId]), ...(opts.extraMedia ?? [])].filter((x): x is string => !!x))];
   if (mediaIds.length) {
     tasks.push((async () => {
       const { data } = await db.from("signage_media").select("id,path,title,kind").eq("business_id", businessId).in("id", mediaIds);

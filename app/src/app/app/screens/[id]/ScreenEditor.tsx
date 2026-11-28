@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ScheduleRule } from "@/lib/screens/playback";
 import { newSlide, SLIDE_TYPES, SLIDES, type ScreenSettings, type Slide, type SlideType } from "@/lib/screens/slides";
+import { cleanLook } from "@/lib/screens/themes";
+import ThemePicker from "./ThemePicker";
 import { deleteScreen, moveTv, newScreenLink, pairTv, removeTv, saveScreen } from "../actions";
 
 type Media = { id: string; url: string; title: string | null; kind?: "image" | "video" };
@@ -14,7 +16,7 @@ const input = "w-full rounded-xl border border-line bg-background px-3 py-2 text
 const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
 
 /** Name, who can see it, touch, and the playlist of a screen. */
-export default function ScreenEditor({ screen, media, stylists, devices = [], otherScreens = [] }: { screen: { id: string; name: string; audience: "public" | "staff"; playlist: Slide[]; settings: ScreenSettings; link: string | null }; media: Media[]; stylists: { id: string; name: string }[]; devices?: Device[]; otherScreens?: { id: string; name: string }[] }) {
+export default function ScreenEditor({ screen, media, stylists, devices = [], otherScreens = [], brandAccent = null, fonts = "" }: { screen: { id: string; name: string; audience: "public" | "staff"; playlist: Slide[]; settings: ScreenSettings; link: string | null }; media: Media[]; stylists: { id: string; name: string }[]; devices?: Device[]; otherScreens?: { id: string; name: string }[]; brandAccent?: string | null; fonts?: string }) {
   const router = useRouter();
   const [name, setName] = useState(screen.name);
   const [audience, setAudience] = useState(screen.audience);
@@ -83,14 +85,6 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
           <span><span className="font-medium">Show salon name and clock</span><span className="block text-muted">Across the top of the screen.</span></span>
           <input type="checkbox" className="mt-0.5 h-5 w-5" checked={settings.header} onChange={(e) => setSettings({ ...settings, header: e.target.checked })} />
         </label>
-        <label className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span className="font-medium">Look</span>
-          <select className="rounded-lg border border-line bg-background px-2 py-1.5" value={settings.theme ?? "dark"} onChange={(e) => setSettings({ ...settings, theme: e.target.value as "dark" | "light" | "brand" })}>
-            <option value="dark">Dark (best for TVs)</option>
-            <option value="light">Light</option>
-            <option value="brand">Your accent color</option>
-          </select>
-        </label>
         <label className="flex flex-wrap items-start justify-between gap-3 text-sm">
           <span><span className="font-medium">TV mounted on its side</span><span className="block text-muted">For a tall window sign when the TV can&rsquo;t turn its picture itself.</span></span>
           <select className="rounded-lg border border-line bg-background px-2 py-1.5" value={settings.rotate ?? 0} onChange={(e) => setSettings({ ...settings, rotate: Number(e.target.value) as 0 | 90 | 270 })}>
@@ -103,6 +97,11 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
           <span><span className="font-medium">Exit PIN</span><span className="block text-muted">4–6 digits needed to unpair a TV from the TV itself. Leave blank for none.</span></span>
           <input inputMode="numeric" maxLength={6} className="w-28 rounded-lg border border-line bg-background px-2 py-1.5 text-center font-mono tracking-widest" value={settings.exitPin ?? ""} onChange={(e) => setSettings({ ...settings, exitPin: e.target.value.replace(/\D/g, "") || null })} aria-label="Exit PIN" placeholder="none" />
         </label>
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+        <h2 className="font-semibold">Look</h2>
+        <ThemePicker look={settings.look ?? cleanLook(null, settings.theme)} onChange={(look) => setSettings({ ...settings, look })} media={media} brandAccent={brandAccent} fonts={fonts} />
       </section>
 
       <section className="space-y-2 rounded-2xl border border-line bg-surface p-4">

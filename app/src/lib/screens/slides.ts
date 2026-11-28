@@ -1,4 +1,5 @@
 import { cleanSchedule, type ScheduleRule } from "./playback";
+import { cleanLook, type Look } from "./themes";
 
 /** Screens around the salon: what each slide is, who may see it, and ready-made playlists. */
 
@@ -65,8 +66,10 @@ export interface ScreenSettings {
   touch: boolean;
   /** Show the clock and salon name across the top. */
   header: boolean;
-  /** dark = black, light = cream, brand = your accent color. */
+  /** Before Studio themes: dark = black, light = cream, brand = your accent color (read into `look`). */
   theme?: "dark" | "light" | "brand";
+  /** Studio theme, accent, background and dimming. */
+  look?: Look;
   /** Turn the picture for a TV mounted on its side (when the TV can't rotate it itself). */
   rotate?: 0 | 90 | 270;
   /** 4–6 digits needed to unpair a TV from the screen itself. Never sent to the screen. */
@@ -150,12 +153,13 @@ export function cleanSettings(raw: unknown): ScreenSettings {
   const whenClosed = typeof r.whenClosed === "string" && /^[0-9a-f-]{36}$/.test(r.whenClosed) ? r.whenClosed : null;
   const theme = r.theme === "light" || r.theme === "brand" ? r.theme : "dark";
   const rotate = r.rotate === 90 || r.rotate === 270 ? r.rotate : 0;
-  return { touch: r.touch === true, header: r.header !== false, theme, rotate, ...(pin ? { exitPin: pin } : {}), ...(schedule.length ? { schedule } : {}), ...(whenClosed ? { whenClosed } : {}) };
+  const look = cleanLook(r.look, r.theme);
+  return { touch: r.touch === true, header: r.header !== false, theme, look, rotate, ...(pin ? { exitPin: pin } : {}), ...(schedule.length ? { schedule } : {}), ...(whenClosed ? { whenClosed } : {}) };
 }
 
 /** Settings safe to hand to the screen itself (no PIN). */
 export function playerSettings(s: ScreenSettings): ScreenSettings {
-  return { touch: s.touch, header: s.header, theme: s.theme ?? "dark", rotate: s.rotate ?? 0 };
+  return { touch: s.touch, header: s.header, theme: s.theme ?? "dark", look: s.look ?? cleanLook(null, s.theme), rotate: s.rotate ?? 0 };
 }
 
 /** Slides still running today (an "until" date in the past drops out). */

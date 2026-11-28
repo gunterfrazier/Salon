@@ -5,6 +5,8 @@ import { mediaUrl } from "@/lib/media";
 import { cleanPlaylist, cleanSettings } from "@/lib/screens/slides";
 import { STAFF_COLS, toStylists, type StaffRow } from "@/lib/staff/stylists";
 import ScreenEditor from "./ScreenEditor";
+import { branding } from "@/lib/branding";
+import { themeFontVars } from "@/lib/screens/fonts";
 
 export const metadata = { title: "Edit screen" };
 export const dynamic = "force-dynamic";
@@ -13,12 +15,13 @@ export default async function EditScreenPage({ params }: { params: Promise<{ id:
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const ctx = await requirePermission("settings.salon");
-  const [{ data: s }, { data: media }, { data: staff }, { data: devices }, { data: others }] = await Promise.all([
+  const [{ data: s }, { data: media }, { data: staff }, { data: devices }, { data: others }, { data: biz }] = await Promise.all([
     ctx.supabase.from("screens").select("id,name,audience,token,playlist,settings").eq("id", id).eq("business_id", ctx.business.id).maybeSingle(),
     ctx.supabase.from("signage_media").select("id,path,title,kind").eq("business_id", ctx.business.id).order("created_at", { ascending: false }).limit(200),
     ctx.supabase.from("staff").select(STAFF_COLS).eq("business_id", ctx.business.id),
     ctx.supabase.from("screen_devices").select("id,name,paired_at,last_seen,health,user_agent").eq("screen_id", id).eq("business_id", ctx.business.id).order("paired_at"),
     ctx.supabase.from("screens").select("id,name").eq("business_id", ctx.business.id).neq("id", id).order("name"),
+    ctx.supabase.from("businesses").select("branding").eq("id", ctx.business.id).single(),
   ]);
   if (!s) notFound();
   const audience = s.audience === "staff" ? ("staff" as const) : ("public" as const);
@@ -32,6 +35,8 @@ export default async function EditScreenPage({ params }: { params: Promise<{ id:
         stylists={toStylists((staff ?? []) as StaffRow[]).map((x) => ({ id: x.id, name: x.name }))}
         devices={(devices ?? []).map((d) => ({ id: d.id, name: d.name, pairedAt: d.paired_at, lastSeen: d.last_seen, slide: (d.health as { slide?: string | null } | null)?.slide ?? null, saved: (d.health as { saved?: number | null } | null)?.saved ?? null, total: (d.health as { total?: number | null } | null)?.total ?? null }))}
         otherScreens={others ?? []}
+        brandAccent={branding(biz?.branding).accent ?? null}
+        fonts={themeFontVars}
       />
     </>
   );

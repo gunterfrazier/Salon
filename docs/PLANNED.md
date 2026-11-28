@@ -90,6 +90,7 @@ Who keeps the clients when someone leaves: built (Team → When someone leaves).
 ## 7. Screens: themes and branding (decided Nov 28)
 Full review and phased plan: the "Chairvana Screens: Signage Review & Build-Out Plan" doc.
 - **Chairvana.app badge (built):** "Chairvana.app" and the mark, small in the bottom-right corner of every page and screen (TV screens, client pages, staff pages), including screens using a salon's own design. It never takes taps and sits above bottom bars.
+- **Phase 1 built (Nov 28):** Screens → Look: pick one of the five Studio themes, its accent (or your brand color), a theme background or your own photo or video with a darken/lighten slider; the credit shows bottom left. Stock library waits on the Pexels key; transitions and layouts are Phase 2.
 - **Chairvana Studio themes:** designed by Chairvana, credited "A Chairvana.app Studio Design" with a studio logo; layout, credit and motion locked; salons adjust colors from the theme's palette, their logo and photos, fonts from the theme's pairings and overlay strength. Paid themes are priced per theme or pack when released and can't be shared to the free library.
 - **Free package (decided):** all five themes free with the app: Midnight (default), Linen, Blush, Barber Classic, Sage Spa. Seasonal and holiday themes are paid packs; other options later.
 - **Salon-made themes:** private unless the salon agrees to share them in the open library; others can copy, never change, a shared theme.

@@ -4,11 +4,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "@/components/QRCode";
-import { accentStyle } from "@/lib/branding";
 import { money } from "@/lib/format";
 import type { ScreenData } from "@/lib/screens/data";
 import { jumpControl, NO_CONTROL, pauseControl, playControl, playPosition, type Control } from "@/lib/screens/playback";
 import { SLIDES, type ScreenSettings, type Slide } from "@/lib/screens/slides";
+import { themeFontVars } from "@/lib/screens/fonts";
+import { backgroundCss, cleanLook, themeByKey, themeVars } from "@/lib/screens/themes";
 import { formatDay, formatTime, type DateStr } from "@/lib/time/zone";
 import ClientCard, { type ClientCardApi } from "./ClientCard";
 import ColorWheel from "./ColorWheel";
@@ -145,15 +146,31 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
   const go = (i: number) => setControl((c) => jumpControl(seconds, Date.now() + offset, c, i));
   const setPaused = (p: boolean) => setControl((c) => (p ? pauseControl(Date.now() + offset, c) : playControl(Date.now() + offset, c)));
 
-  const theme = settings.theme ?? "dark";
+  // Studio theme: its colors and font, the salon's accent pick, and its background.
+  const look = settings.look ?? cleanLook(null, settings.theme);
+  const theme = themeByKey(look.theme);
+  const vars = { ...themeVars(look, data.salon.accent), background: backgroundCss(look) } as React.CSSProperties;
+  const backdrop = look.background === "media" && look.mediaId ? data.media?.[look.mediaId] : undefined;
   const rotate = settings.rotate ?? 0;
-  const accent = accentStyle({ accent: data.salon.accent }) as React.CSSProperties | undefined;
   const rotated: React.CSSProperties | undefined = rotate
     ? { position: "fixed", top: 0, left: 0, width: "100vh", height: "100vw", transformOrigin: "top left", transform: rotate === 90 ? "rotate(90deg) translateY(-100%)" : "rotate(-90deg) translateX(-100%)", overflow: "hidden" }
     : undefined;
-  const brandBg: React.CSSProperties | undefined = theme === "brand" ? { background: "radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--accent) 55%, #0f0f11) 0%, #0f0f11 70%)" } : undefined;
   return (
-    <div className={`tv-focus ${theme === "light" ? "bg-background text-foreground" : "brand-dark"} flex min-h-dvh flex-col gap-4 p-4 sm:p-6 lg:p-10 ${rotate ? "min-h-0" : ""}`} style={{ ...accent, ...brandBg, ...rotated }}>
+    <div
+      className={`tv-focus ${themeFontVars} relative isolate flex min-h-dvh flex-col gap-4 p-4 text-foreground sm:p-6 lg:p-10 ${theme.caps ? "[&_.font-display]:uppercase [&_.font-display]:tracking-wide" : ""} ${rotate ? "min-h-0" : ""}`}
+      style={{ ...vars, ...rotated }}
+    >
+      {backdrop && (
+        <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+          {backdrop.kind === "video" ? (
+            <video src={backdrop.url} autoPlay muted loop playsInline className="size-full object-cover" />
+          ) : (
+            <img src={backdrop.url} alt="" className="size-full object-cover" />
+          )}
+          {/* Darkened on dark themes, washed light on light ones, so the words stay readable. */}
+          <div className="absolute inset-0" style={{ background: theme.dark ? "#000" : theme.colors.background, opacity: look.dim / 100 }} />
+        </div>
+      )}
       {settings.header && (
         <header className="flex items-center justify-between gap-4">
           <div className="flex min-w-0 items-center gap-3 sm:gap-4">
@@ -162,12 +179,12 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
                 url={data.salon.logoUrl}
                 name={data.salon.name}
                 // White only reads on the dark looks.
-                look={{ logoStyle: data.salon.logoLook?.logoStyle ?? "badge", logoTint: theme === "light" ? "original" : (data.salon.logoLook?.logoTint ?? "original") }}
+                look={{ logoStyle: data.salon.logoLook?.logoStyle ?? "badge", logoTint: theme.dark ? (data.salon.logoLook?.logoTint ?? "original") : "original" }}
                 tileClass="size-10 rounded-xl sm:size-14"
                 freeClass="h-10 w-auto max-w-[30vw] sm:h-14"
               />
             ) : (
-              <img src="/brand/mark-ivory.png" alt="" className="h-9 w-auto shrink-0 sm:h-12" />
+              <img src={theme.dark ? "/brand/mark-ivory.png" : "/brand/mark-dark.png"} alt="" className="h-9 w-auto shrink-0 sm:h-12" />
             )}
             <div className="min-w-0">
               <p className="truncate font-display text-2xl leading-none sm:text-4xl">{data.salon.name}</p>
@@ -178,7 +195,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
         </header>
       )}
 
-      <main className="relative flex flex-1 flex-col overflow-hidden rounded-3xl border border-line bg-surface p-5 sm:p-8">
+      <main className={`relative flex flex-1 flex-col overflow-hidden rounded-3xl border border-line p-5 sm:p-8 ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
         {current?.bgMediaId && data.media?.[current.bgMediaId]?.kind === "image" && (
           <>
             <img src={data.media[current.bgMediaId].url} alt="" className="absolute inset-0 size-full object-cover" />
@@ -212,6 +229,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       ) : null}
       {offline && <p className="fixed bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-line bg-surface px-4 py-1.5 text-sm text-muted">No internet: playing saved content</p>}
       {device && <DeviceLock api={device} />}
+      <p className="pointer-events-none absolute bottom-2 left-3 text-[10px] tracking-wide text-muted opacity-80" aria-hidden="true">A Chairvana.app Studio Design · {theme.name}</p>
       <style>{`@keyframes screenIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }`}</style>
     </div>
   );
