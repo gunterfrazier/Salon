@@ -86,3 +86,12 @@ Who keeps the clients when someone leaves: built (Team → When someone leaves).
    - Now: due dates, reminders before the due date and when past due (text/email/push), and the salon logs payments received in person (existing).
    - With Stripe: pay rent in the app and set up autopay.
 7. **Accounting and payroll (exports built: Reports → QuickBooks journal, Time clock → timesheets, Pay → payroll CSV; direct QuickBooks connection still to do).** Exports ready for QuickBooks (and Gusto/ADP/other payroll) of pay, hours, rent and sales; a direct QuickBooks Online connection after that.
+
+## 7. Screens: themes and branding (decided Nov 28)
+Full review and phased plan: the "Chairvana Screens: Signage Review & Build-Out Plan" doc.
+- **Chairvana.app badge (built):** "Chairvana.app" and the mark, small in the bottom-right corner of every page and screen (TV screens, client pages, staff pages), including screens using a salon's own design. It never takes taps and sits above bottom bars.
+- **Chairvana Studio themes:** designed by Chairvana, credited "A Chairvana.app Studio Design" with a studio logo; layout, credit and motion locked; salons adjust colors from the theme's palette, their logo and photos, fonts from the theme's pairings and overlay strength. Paid themes are priced per theme or pack when released and can't be shared to the free library.
+- **Free package:** a default set included with the app (design to come).
+- **Salon-made themes:** private unless the salon agrees to share them in the open library; others can copy, never change, a shared theme.
+- **Weather:** a small paid add-on; Open-Meteo for the demo and testing only.
+- **Stock media:** Pexels once the API key is approved; a curated set until then.
