@@ -44,6 +44,9 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
   const [now, setNow] = useState<Date | null>(null);
   const [offset, setOffset] = useState(0);
   const [control, setControl] = useState<Control>(sync?.control ?? NO_CONTROL);
+  const [failedMedia, setFailedMedia] = useState<Set<string>>(() => new Set());
+  const mediaFailed = (url: string) => setFailedMedia((current) => current.has(url) ? current : new Set([...current, url]));
+  const failureCount = useMemo(() => mediaUrls(data).filter((url) => failedMedia.has(url)).length, [data, failedMedia]);
   const [busy, setBusy] = useState(false);
   const tz = data.salon.tz;
   const seconds = slides.map((s) => s.seconds);
@@ -118,7 +121,10 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       .then(() => navigator.serviceWorker.ready)
       .then((reg) => reg.active?.postMessage({ type: "cv-cache", urls: pictures.map((u) => (u.startsWith("/") ? `${location.origin}${u}` : u)) }))
       .catch(() => {});
-    const on = () => setOffline(!navigator.onLine);
+    const on = () => {
+      setOffline(!navigator.onLine);
+      if (navigator.onLine) setFailedMedia((current) => current.size ? new Set() : current);
+    };
     window.addEventListener("online", on);
     window.addEventListener("offline", on);
     return () => {
@@ -134,13 +140,13 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
   useEffect(() => {
     if (!device) return;
     const ping = () =>
-      fetch("/api/screens/ping", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slide: playing, saved: cache?.saved, total: cache?.total }) })
+      fetch("/api/screens/ping", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slide: playing, saved: cache?.saved, total: cache?.total, failedMedia: failureCount }) })
         .then((r) => r.status === 401 && window.location.reload())
         .catch(() => {});
     ping();
     const t = setInterval(ping, 120_000);
     return () => clearInterval(t);
-  }, [device, playing, cache]);
+  }, [device, playing, cache, failureCount]);
 
   // Touch: change just this screen (until the remote changes it again).
   const go = (i: number) => setControl((c) => jumpControl(seconds, Date.now() + offset, c, i));
@@ -150,7 +156,8 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
   const look = settings.look ?? cleanLook(null, settings.theme);
   const theme = themeByKey(look.theme);
   const vars = { ...themeVars(look, data.salon.accent), background: backgroundCss(look) } as React.CSSProperties;
-  const backdrop = look.background === "media" && look.mediaId ? data.media?.[look.mediaId] : undefined;
+  const background = look.background === "media" && look.mediaId ? data.media?.[look.mediaId] : undefined;
+  const backdrop = background && !failedMedia.has(background.url) ? background : undefined;
   const rotate = settings.rotate ?? 0;
   // Layout and motion: a side panel that stays up, a ticker along the bottom, how slides change.
   const stage = settings.stage ?? DEFAULT_STAGE;
@@ -167,9 +174,9 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       {backdrop && (
         <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
           {backdrop.kind === "video" ? (
-            <video src={backdrop.url} autoPlay muted loop playsInline className="size-full object-cover" />
+            <video src={backdrop.url} onError={() => mediaFailed(backdrop.url)} autoPlay muted loop playsInline className="size-full object-cover" />
           ) : (
-            <img src={backdrop.url} alt="" className="cv-photo size-full object-cover" />
+            <img src={backdrop.url} onError={() => mediaFailed(backdrop.url)} alt="" className="cv-photo size-full object-cover" />
           )}
           {/* Darkened on dark themes, washed light on light ones, so the words stay readable. */}
           <div className="absolute inset-0" style={{ background: theme.dark ? "#000" : theme.colors.background, opacity: look.dim / 100 }} />
@@ -201,16 +208,8 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
 
       <div className={`flex min-h-0 flex-1 gap-4 ${rotate ? "flex-col" : "flex-row"}`}>
       <main className={`relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-line p-5 sm:p-8 ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
-        {current?.bgMediaId && data.media?.[current.bgMediaId]?.kind === "image" && (
-          <>
-            <img src={data.media[current.bgMediaId].url} alt="" className={`cv-photo absolute inset-0 size-full ${current.photoFit === "contain" ? "object-contain" : "object-cover"}`} />
-            <div className="absolute inset-0 bg-[#0f0f11]/70" aria-hidden="true" />
-          </>
-        )}
         {current ? (
-          <div key={`${current.id}-${cycle}`} className={`cv-in-${stage.transition} relative flex flex-1 flex-col justify-center ${current.bgMediaId ? "text-[#f5efe6]" : ""}`}>
-            <SlideView slide={current} data={data} cycle={cycle} now={now} clientCard={clientCard} onBusy={setBusy} />
-          </div>
+          <SlideFrame key={`${current.id}-${cycle}`} slide={current} data={data} cycle={cycle} now={now} clientCard={clientCard} onBusy={setBusy} failed={failedMedia} onMediaError={mediaFailed} className={`cv-in-${stage.transition}`} />
         ) : (
           <p className="m-auto text-center text-xl text-muted">This screen has no slides yet. Add some under Screens in the app.</p>
         )}
@@ -353,7 +352,28 @@ function Title({ children, sub }: { children: React.ReactNode; sub?: React.React
   );
 }
 
-export function SlideView({ slide, data, cycle, now, clientCard, onBusy }: { slide: Slide; data: ScreenData; cycle: number; now: Date | null; clientCard?: ClientCardApi; onBusy: (b: boolean) => void }) {
+type SlideViewProps = { slide: Slide; data: ScreenData; cycle: number; now: Date | null; clientCard?: ClientCardApi; onBusy: (busy: boolean) => void; failed?: ReadonlySet<string>; onMediaError?: (url: string) => void };
+
+export function SlideFrame({ className = "", ...props }: SlideViewProps & { className?: string }) {
+  const { slide, data, failed, onMediaError } = props;
+  const asset = slide.bgMediaId ? data.media?.[slide.bgMediaId] : undefined;
+  const backdrop = asset?.kind === "image" && !failed?.has(asset.url) ? asset : undefined;
+  return (
+    <>
+      {backdrop && (
+        <>
+          <img src={backdrop.url} onError={() => onMediaError?.(backdrop.url)} alt="" className={`cv-photo absolute inset-0 size-full ${slide.photoFit === "contain" ? "object-contain" : "object-cover"}`} />
+          <div className="absolute inset-0 bg-[#0f0f11]/70" aria-hidden="true" />
+        </>
+      )}
+      <div className={`relative flex min-h-0 flex-1 flex-col justify-center ${backdrop ? "text-[#f5efe6] [--muted:#eee1ea]" : ""} ${className}`}>
+        <SlideView {...props} />
+      </div>
+    </>
+  );
+}
+
+function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMediaError }: SlideViewProps) {
   const tz = data.salon.tz;
   const firstName = (id?: string) => (id ? data.stylists.find((s) => s.id === id)?.name.split(" ")[0] : undefined);
   switch (slide.type) {
@@ -455,20 +475,20 @@ export function SlideView({ slide, data, cycle, now, clientCard, onBusy }: { sli
     }
     case "image": {
       const m = slide.mediaId ? data.media?.[slide.mediaId] : undefined;
-      if (!m || m.kind === "video") return <Empty text="This picture was removed." />;
+      if (!m || m.kind === "video" || failed?.has(m.url)) return <Empty text={slide.title || "Picture unavailable"} />;
       return (
         <figure className="flex flex-1 flex-col items-center justify-center">
-          <img src={m.url} alt={slide.title ?? m.title ?? ""} className={slide.photoFit === "cover" ? "aspect-video max-h-[70dvh] w-full rounded-2xl object-cover" : "max-h-[70dvh] w-auto max-w-full rounded-2xl object-contain"} />
+          <img src={m.url} onError={() => onMediaError?.(m.url)} alt={slide.title ?? m.title ?? ""} className={slide.photoFit === "cover" ? "aspect-video max-h-[70dvh] w-full rounded-2xl object-cover" : "max-h-[70dvh] w-auto max-w-full rounded-2xl object-contain"} />
           {slide.title && <figcaption className="mt-3 text-2xl">{slide.title}</figcaption>}
         </figure>
       );
     }
     case "video": {
       const m = slide.mediaId ? data.media?.[slide.mediaId] : undefined;
-      if (!m || m.kind !== "video") return <Empty text="This video was removed." />;
+      if (!m || m.kind !== "video" || failed?.has(m.url)) return <Empty text={slide.title || "Video unavailable"} />;
       return (
         <figure className="flex flex-1 flex-col items-center justify-center">
-          <video src={m.url} autoPlay muted loop playsInline className="max-h-[72dvh] w-full rounded-2xl object-contain" aria-label={slide.title ?? m.title ?? "Video"} />
+          <video src={m.url} onError={() => onMediaError?.(m.url)} autoPlay muted loop playsInline className="max-h-[72dvh] w-full rounded-2xl object-contain" aria-label={slide.title ?? m.title ?? "Video"} />
           {slide.title && <figcaption className="mt-3 text-2xl">{slide.title}</figcaption>}
         </figure>
       );
