@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { lineTitle, qty, supplyCheck, usageLabel, type Product, type CatalogType } from "../inventory/stock";
 
-export const PRODUCT_COLS = "id,kind,catalog_type,catalog_group,variant_label,sku,pos_hidden,brand,line,shade,name,size,unit,barcode,saloncentric_item,cosmoprof_item,vendor,cost_cents,price_cents,on_hand,min_qty,max_qty,archived";
+export const PRODUCT_COLS = "id,kind,catalog_type,catalog_group,variant_label,sku,pos_hidden,catalog_tags,price_override_cents,storefront_listed,brand,line,shade,name,size,unit,barcode,saloncentric_item,cosmoprof_item,vendor,cost_cents,price_cents,on_hand,min_qty,max_qty,archived";
 
 type Row = Record<string, unknown>;
 const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -16,6 +16,9 @@ export function toProduct(r: Row): Product {
     variantLabel: (r.variant_label as string | null) ?? null,
     sku: (r.sku as string | null) ?? null,
     posHidden: !!r.pos_hidden,
+    catalogTags: Array.isArray(r.catalog_tags) ? r.catalog_tags as string[] : [],
+    priceOverrideCents: num(r.price_override_cents),
+    storefrontListed: !!r.storefront_listed,
     brand: r.brand as string,
     line: (r.line as string) ?? null,
     shade: (r.shade as string) ?? null,

@@ -78,6 +78,8 @@ export interface ProductFields {
   variantLabel?: string;
   sku?: string;
   posHidden?: boolean;
+  catalogTags?: string;
+  priceOverride?: string;
   cost: string;
   price: string;
   minQty: string;
@@ -97,7 +99,8 @@ function productRow(f: ProductFields): { row: Record<string, unknown> } | { erro
   const max = numOrNull(f.maxQty);
   const cost = numOrNull(f.cost);
   const price = numOrNull(f.price);
-  for (const [v, label] of [[size, "Size"], [min, "Min"], [max, "Max"], [cost, "Cost"], [price, "Price"]] as const) {
+  const override = numOrNull(f.priceOverride);
+  for (const [v, label] of [[size, "Size"], [min, "Min"], [max, "Max"], [cost, "Cost"], [price, "Price"], [override, "Price override"]] as const) {
     if (v !== null && !(Number.isFinite(v) && v >= 0 && v < 100000)) return { error: `${label} should be a number.` };
   }
   if (min !== null && max !== null && max < min) return { error: "Max can't be less than min." };
@@ -108,6 +111,8 @@ function productRow(f: ProductFields): { row: Record<string, unknown> } | { erro
       ...(f.catalogGroup !== undefined ? { catalog_group: clean(f.catalogGroup, 80) } : {}),
       ...(f.variantLabel !== undefined ? { variant_label: clean(f.variantLabel, 80) } : {}),
       ...(f.sku !== undefined ? { sku: clean(f.sku, 64) } : {}),
+      ...(f.catalogTags !== undefined ? { catalog_tags: [...new Set(f.catalogTags.split(",").map((tag) => tag.trim().slice(0, 80)).filter(Boolean))].slice(0, 20) } : {}),
+      ...(f.priceOverride !== undefined ? { price_override_cents: override === null ? null : Math.round(override * 100) } : {}),
       ...(f.posHidden !== undefined ? { pos_hidden: f.posHidden === true } : {}),
       brand,
       line: clean(f.line),

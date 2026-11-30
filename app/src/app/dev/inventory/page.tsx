@@ -13,6 +13,7 @@ export default function DevInventory() {
   return (
     <InventoryView
       location="Juniper & Ash Salon"
+      markup={{ defaultMarkup: 50, rules: [] }}
       products={[
         P("09V", "09V Platinum Ice", { onHand: 0.5, saloncentricItem: "RK-P1234" }),
         P("010N", "010N Delicate Natural", { onHand: 3 }),
