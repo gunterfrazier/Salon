@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { weekOf } from "@/lib/clock/rules";
 import { useState, useTransition } from "react";
 import { addDays, formatDay } from "@/lib/time/zone";
 import type { CoverageBlock, CoverageState, StaffingRules, dayCoverage } from "@/lib/staffing/coverage";
@@ -16,19 +18,21 @@ const styles: Record<CoverageState, string> = {
   "Fully staffed": "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100",
 };
 
-export default function CoverageRules({ coverage, rules, manage, week, location }: {
-  coverage: ReturnType<typeof dayCoverage>[]; rules: StaffingRules; manage: boolean; week: string; location: string;
+export default function CoverageRules({ coverage, rules, manage, week, location, month, selected, audit = [] }: {
+  coverage: ReturnType<typeof dayCoverage>[]; rules: StaffingRules; manage: boolean; week: string; location: string; month?: string; selected?: string; audit?: { id: number; event: string; recorded_at: string }[];
 }) {
   const [draft, setDraft] = useState(rules);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<{ ok: boolean; message: string }>();
+  const selectedDay = coverage.find((day) => day.date === selected);
   return (
     <section aria-labelledby="coverage-title" className="space-y-3 rounded-xl border border-line bg-surface p-4">
       <h2 id="coverage-title" className="font-semibold">Coverage at {location}</h2>
+      {month && <p className="font-medium">{formatDay(month, { month: "long", year: "numeric" })}</p>}
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
         {coverage.map((day) => (
           <li key={day.date} className={`min-w-0 rounded-lg p-2 text-sm ${styles[day.state]}`}>
-            <details>
+            {month ? <Link href={`/app/shifts?week=${weekOf(day.date)}&day=${day.date}`} aria-current={day.date === selected ? "date" : undefined} className="block min-h-8 font-semibold underline">{formatDay(day.date, { weekday: "short", day: "numeric" })}</Link> : <details>
               <summary className="cursor-pointer font-semibold">{formatDay(day.date, { weekday: "short", day: "numeric" })}</summary>
               <ul className="mt-2 space-y-2">
                 {day.blocks.map((row, index) => (
@@ -39,11 +43,23 @@ export default function CoverageRules({ coverage, rules, manage, week, location 
                 ))}
                 {!!day.requiredMinutes && <li className="text-xs">{Math.round(day.requiredMinutes / 6) / 10} staff hours needed</li>}
               </ul>
-            </details>
+            </details>}
             <p className="mt-1">{day.state}{day.gaps > 0 ? ` · ${day.gaps} open` : ""}</p>
           </li>
         ))}
       </ul>
+      {selectedDay && (
+        <section aria-label="Selected day blocks" className="rounded-lg border border-line p-3">
+          <h3 className="font-semibold">{formatDay(selectedDay.date)}</h3>
+          {!selectedDay.blocks.length && <p className="text-sm text-muted">{selectedDay.state}</p>}
+          <ul className="space-y-1 text-sm">
+            {selectedDay.blocks.map((row, index) => (
+              <li key={index}>{row.start}–{row.end} · {row.roles.map(({ role, assigned, required }) => `${role === "stylist" ? "Stylists" : "Reception"} ${assigned}/${required}`).join(" · ")}</li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {manage && audit.length > 0 && <details className="text-sm"><summary>Recent schedule changes</summary><ul className="mt-2 space-y-1">{audit.map((item) => <li key={item.id}>Shift {item.event} · {item.recorded_at.slice(0, 16).replace("T", " ")} UTC</li>)}</ul></details>}
       {manage && (
         <details className="rounded-lg border border-line p-3">
           <summary className="cursor-pointer font-semibold">Edit coverage rules</summary>
@@ -54,6 +70,11 @@ export default function CoverageRules({ coverage, rules, manage, week, location 
               setResult({ ok: response.ok, message: response.ok ? response.message ?? "Saved." : response.error });
             });
           }}>
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              Daily shifts per employee (0 for no limit)
+              <input type="number" min="0" max="20" className={`${field} w-20`} value={draft.dailyShiftLimit ?? 0}
+                onChange={(event) => setDraft({ ...draft, dailyShiftLimit: Number(event.target.value) })} />
+            </label>
             <div className="space-y-2">
               <h3 className="font-semibold">Recurring blocks</h3>
               {draft.templates.map((item, index) => (
