@@ -1,5 +1,7 @@
 "use server";
 
+import { createHash } from "node:crypto";
+import { phoneKey } from "@/lib/clients/import";
 import { revalidatePath } from "next/cache";
 import { cleanFavorites } from "@/lib/booking/search";
 import { denied, getContext } from "@/lib/context";
@@ -288,45 +290,60 @@ export async function importClients(rows: ImportClientInput[], source: "stylesea
   const { data: existing, error: exErr } = await ctx.supabase.from("clients").select("phone,email").eq("business_id", ctx.business.id).limit(10000);
   if (exErr) return { ok: false, error: exErr.message };
 
-  const digits = (p: string | null) => {
-    const d = (p ?? "").replace(/\D/g, "");
-    return d.length >= 10 ? d.slice(-10) : d.length >= 7 ? d : "";
-  };
-  const phones = new Set((existing ?? []).map((c) => digits(c.phone)).filter(Boolean));
+  const phones = new Set((existing ?? []).map((c) => phoneKey(c.phone)).filter(Boolean));
   const emails = new Set((existing ?? []).map((c) => (c.email ?? "").toLowerCase()).filter(Boolean));
 
   const toInsert = [];
+  const importIds = new Set<string>();
   let skipped = 0;
   for (const r of rows) {
     const first = clean(r.firstName);
     const email = clean(r.email)?.toLowerCase() ?? null;
     const phone = clean(r.phone);
     const visits = Number.isInteger(r.priorVisits) && r.priorVisits >= 0 ? Math.min(r.priorVisits, 9999) : 0;
-    const pk = digits(phone);
+    const pk = phoneKey(phone);
     if (!first || (email && !EMAIL.test(email)) || (pk && phones.has(pk)) || (email && emails.has(email))) {
       skipped++;
       continue;
     }
+    const firstName = first.slice(0, 100);
+    const lastName = clean(r.lastName)?.slice(0, 100) ?? null;
+    const notes = clean(r.notes)?.slice(0, 5000) ?? null;
+    // Stable row IDs let the same CSV resume safely, including rows with no contact details.
+    const key = JSON.stringify([ctx.business.id, pk, email, firstName, lastName, notes]);
+    const hash = createHash("sha256").update(key).digest("hex");
+    const id = `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-a${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+    if (importIds.has(id)) {
+      skipped++;
+      continue;
+    }
+    importIds.add(id);
     if (pk) phones.add(pk);
     if (email) emails.add(email);
     toInsert.push({
+      id,
       business_id: ctx.business.id,
-      first_name: first.slice(0, 100),
-      last_name: clean(r.lastName)?.slice(0, 100) ?? null,
+      first_name: firstName,
+      last_name: lastName,
       phone: phone?.slice(0, 40) ?? null,
       email,
-      notes: clean(r.notes)?.slice(0, 5000) ?? null,
+      notes,
       prior_visit_count: visits,
       source,
     });
   }
 
+  let imported = 0;
   for (let i = 0; i < toInsert.length; i += 200) {
-    const { error } = await ctx.supabase.from("clients").insert(toInsert.slice(i, i + 200));
-    if (error) return { ok: false, error: `Stopped after ${i} clients: ${error.message}` };
+    const batch = toInsert.slice(i, i + 200);
+    const { count, error } = await ctx.supabase.from("clients")
+      .upsert(batch, { onConflict: "id", ignoreDuplicates: true, count: "exact" });
+    if (error) return { ok: false, error: `Stopped after importing ${imported} clients: ${error.message}` };
+    imported += count ?? 0;
+    skipped += batch.length - (count ?? 0);
   }
   done();
-  return { ok: true, imported: toInsert.length, skipped };
+  return { ok: true, imported, skipped };
 }
 
 export async function saveFavorites(clientId: string, favorites: unknown): Promise<Result> {

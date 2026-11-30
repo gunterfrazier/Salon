@@ -289,6 +289,8 @@ interface QueuedRow {
   to_address: string | null;
   send_after: string;
   attempts: number;
+  appointment_id: string | null;
+  dedupe_key: string | null;
 }
 
 /** A chairvana link at the end of a message (e.g. the day preview), as a path. */
@@ -333,7 +335,7 @@ const SUBJECT: Record<string, string> = {
 
 /** Sends queued messages that are due. Each one is claimed first, so two runs can't send the same message. */
 export async function deliverQueued(db: SupabaseClient, sender: Sender, now: Date, salons: Map<string, string>, onlyIds?: string[]): Promise<{ sent: number; skipped: number; failed: number }> {
-  let q = db.from("messages").select("id,business_id,channel,audience,template,body,to_address,send_after,attempts").eq("status", "queued").lte("send_after", now.toISOString()).order("send_after").limit(100);
+  let q = db.from("messages").select("id,business_id,channel,audience,template,body,to_address,send_after,attempts,appointment_id,dedupe_key").eq("status", "queued").lte("send_after", now.toISOString()).order("send_after").limit(100);
   if (onlyIds) q = q.in("id", onlyIds);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
@@ -348,6 +350,24 @@ export async function deliverQueued(db: SupabaseClient, sender: Sender, now: Dat
       await finish({ status: "skipped", error: "Too late to send" });
       tally.skipped++;
       continue;
+    }
+    if (m.appointment_id && ["confirmation", "reminder", "depositRequest", "depositReminder"].includes(m.template)) {
+      const { data: appointment, error: lookupError } = await db.from("appointments").select("start_at,status")
+        .eq("business_id", m.business_id).eq("id", m.appointment_id).maybeSingle();
+      if (lookupError) {
+        await finish({ status: "queued", send_after: new Date(now.getTime() + 5 * 60_000).toISOString(), error: "Could not verify appointment status" });
+        continue;
+      }
+      const depositMessage = m.template === "depositRequest" || m.template === "depositReminder";
+      const current = appointment && new Date(appointment.start_at).getTime() > now.getTime() &&
+        (depositMessage
+          ? appointment.status === "pending"
+          : ["booked", "confirmed"].includes(appointment.status) && m.dedupe_key?.endsWith(new Date(appointment.start_at).toISOString()));
+      if (!current) {
+        await finish({ status: "skipped", error: "Appointment changed before delivery" });
+        tally.skipped++;
+        continue;
+      }
     }
     if (m.channel === "push") {
       const r = m.to_address ? await pushToStaff(db, m.to_address, { title: PUSH_TITLE[m.template] ?? "Chairvana", body: linkIn(m.body) ? m.body.trim().split("\n").slice(0, -1).join("\n") : m.body, url: linkIn(m.body) ?? "/app/today", tag: m.template }) : { ok: false, error: "No device" };
