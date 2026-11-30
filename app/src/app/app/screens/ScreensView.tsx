@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- screen pictures */
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
@@ -128,10 +129,7 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
 
   return (
     <main className="mx-auto max-w-4xl space-y-5 px-4 py-4">
-      <header>
-        <h1 className="font-display text-3xl">Screens</h1>
-        <p className="text-sm text-muted">TVs, tablets and smart boards around the salon, each with its own playlist. To put one on a TV, open <strong>chairvana.app/tv</strong> on the TV and pair it from the screen&rsquo;s page. Public screens never show client details.</p>
-      </header>
+      <StaffPageHeader title="Screens" description={<>TVs, tablets and smart boards around the salon, each with its own playlist. To put one on a TV, open <strong>chairvana.app/tv</strong> on the TV and pair it from the screen&rsquo;s page. Public screens never show client details.</>} />
       {msg && <p role="status" className="rounded-xl border border-line bg-surface p-3 text-sm">{msg}</p>}
 
       <section className="space-y-2">

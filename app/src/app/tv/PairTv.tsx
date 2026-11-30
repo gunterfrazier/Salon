@@ -46,20 +46,20 @@ export default function PairTv() {
   }, [code, router]);
 
   return (
-    <main className="tv-focus brand-dark flex min-h-dvh flex-col items-center justify-center gap-6 p-8 text-center">
+    <main className="tv-focus brand-dark flex min-h-dvh flex-col items-center justify-center gap-6 p-4 text-center sm:p-8">
       <img src="/brand/mark-ivory.png" alt="" className="h-16 w-auto" />
       <h1 className="font-display text-4xl sm:text-5xl">Set up this screen</h1>
       {state === "paired" ? (
-        <p className="text-2xl">Paired. Starting…</p>
+        <p role="status" className="text-2xl">Paired. Starting…</p>
       ) : state === "error" ? (
         <>
-          <p className="text-xl text-muted">Couldn&rsquo;t get a code. Check the internet connection.</p>
+          <p role="alert" className="staff-error max-w-xl">Couldn&rsquo;t get a code. Check the internet connection.</p>
           <button className="rounded-full border border-line px-6 py-3 text-xl" onClick={() => { setState("waiting"); setRound((n) => n + 1); }}>Try again</button>
         </>
       ) : (
         <>
           <p className="max-w-xl text-xl text-muted sm:text-2xl">On your phone, open Chairvana → <strong className="text-foreground">Screens</strong> → pick a screen → <strong className="text-foreground">Pair a TV</strong>, and enter this code:</p>
-          <p className="rounded-3xl border border-line bg-surface px-10 py-6 font-mono text-6xl tracking-[0.2em] sm:text-8xl" aria-live="polite">{code ? showCode(code.code) : "· · ·"}</p>
+          <p className="rounded-3xl border border-line bg-surface px-4 py-5 font-mono text-[clamp(2rem,9vw,3.75rem)] tracking-[0.16em] sm:px-10 sm:py-6 sm:text-8xl" aria-live="polite">{code ? showCode(code.code) : "· · ·"}</p>
           <p className="text-base text-muted">The code changes every 15 minutes. This page updates by itself once it&rsquo;s paired.</p>
         </>
       )}

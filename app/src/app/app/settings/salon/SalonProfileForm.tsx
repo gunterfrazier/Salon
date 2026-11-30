@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useState, useTransition } from "react";
 import { slugify } from "@/lib/geo";
 import { saveSalonProfile, type SalonFields } from "./actions";
@@ -17,10 +18,7 @@ export default function SalonProfileForm({ initial, status, located }: { initial
 
   return (
     <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Salon profile</h1>
-        <p className="text-sm text-muted">What clients see on your page and in search.</p>
-      </div>
+      <StaffPageHeader title="Salon profile" description={<>What clients see on your page and in search.</>} />
       {status !== "approved" && <p className="rounded-xl border border-line bg-surface p-3 text-sm">Your salon is {status === "pending" ? "waiting for approval" : "suspended"}, so it isn&apos;t public yet.</p>}
 
       <section className="space-y-3 rounded-xl border border-line bg-surface p-4">

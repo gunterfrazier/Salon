@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -60,13 +61,12 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4 pb-28">
-      <header>
-        <Link href="/app/screens" className="text-sm text-muted">‹ Screens</Link>
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h1 className="font-display text-3xl">{name || "Screen"}</h1>
+      <div className="space-y-1">
+        <Link href="/app/screens" className="text-sm text-muted hover:underline">‹ Screens</Link>
+        <StaffPageHeader title={name || "Screen"} actions={
           <Link href={`/app/screens/${screen.id}/remote`} className={btn}>Remote</Link>
-        </div>
-      </header>
+        } />
+      </div>
 
       <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
         <label className="block text-sm font-medium">Name<input className={`${input} mt-1`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Front window" /></label>

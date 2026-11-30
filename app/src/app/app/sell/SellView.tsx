@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import BarcodeScanner from "@/app/app/inventory/BarcodeScanner";
@@ -71,10 +72,9 @@ export default function SellView({ products, clients, methods, templates = [] }:
 
   return (
     <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Sell</h1>
-        <p className="text-sm text-muted">Retail, gift cards and packages without an appointment. To add products to a visit, use Check out on the calendar.</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2" role="tablist">
+      <StaffPageHeader title="Sell" description="Sell retail, gift cards and packages outside an appointment." />
+      <div className="rounded-2xl border border-line bg-surface p-3">
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Sale type">
           {(
             [
               ["products", "Products"],
@@ -194,7 +194,7 @@ export default function SellView({ products, clients, methods, templates = [] }:
                 </button>
               </div>
             )}
-            {giftMsg && <p role="alert" className="mt-1 text-red-700 dark:text-red-300">{giftMsg}</p>}
+            {giftMsg && <p role="alert" className="staff-error mt-1">{giftMsg}</p>}
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             <select className={input} value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Payment method">
@@ -202,7 +202,7 @@ export default function SellView({ products, clients, methods, templates = [] }:
             </select>
             <input className={input} placeholder="Reference (optional)" value={reference} onChange={(e) => setReference(e.target.value)} aria-label="Reference" />
           </div>
-          {msg && !msg.ok && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{msg.text}</p>}
+          {msg && !msg.ok && <p role="alert" className="staff-error text-sm font-semibold">{msg.text}</p>}
           <button type="button" disabled={!valid || saving} onClick={save} className="w-full rounded-lg bg-accent px-4 py-3 font-semibold text-on-accent disabled:opacity-40">
             {saving ? "Saving…" : `Record ${Number.isFinite(total) ? money(total) : ""} sale`}
           </button>
@@ -223,7 +223,7 @@ export default function SellView({ products, clients, methods, templates = [] }:
           }}
         />
       )}
-      {msg && !msg.ok && lines.length === 0 && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{msg.text}</p>}
+      {msg && !msg.ok && lines.length === 0 && <p role="alert" className="staff-error text-sm font-semibold">{msg.text}</p>}
     </main>
   );
 }

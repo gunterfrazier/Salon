@@ -1,5 +1,6 @@
 "use client";
 
+import { BrandMark } from "@/components/Brand";
 import { useEffect, useState, useTransition } from "react";
 import { kioskCheckIn, kioskJoin, kioskLookup, type KioskMatch } from "./actions";
 
@@ -60,8 +61,11 @@ export default function Kiosk({ salon, walkins = false }: { salon: string; walki
   const big = "rounded-2xl text-2xl font-semibold active:scale-95 transition";
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background p-6 text-center">
-      <h1 className="text-3xl font-bold">Welcome to {salon}</h1>
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background px-4 py-6 text-center sm:gap-6 sm:p-6">
+      <header className="space-y-3">
+        <BrandMark className="mx-auto h-8 w-auto dark:text-water" />
+        <h1 className="wrap-anywhere text-2xl font-extrabold tracking-tight sm:text-3xl">Welcome to {salon}</h1>
+      </header>
 
       {step.kind === "phone" && (
         <>
@@ -153,7 +157,7 @@ export default function Kiosk({ salon, walkins = false }: { salon: string; walki
 
       {step.kind === "error" && (
         <>
-          <p className="text-2xl font-semibold">{step.text}</p>
+          <p role="alert" className="staff-error max-w-md">{step.text}</p>
           <button type="button" onClick={reset} className={`${big} border border-line px-6 py-3`}>Start over</button>
         </>
       )}

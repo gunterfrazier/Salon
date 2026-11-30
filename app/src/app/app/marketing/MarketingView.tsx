@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import QRCode, { downloadQR } from "@/components/QRCode";
@@ -22,10 +23,7 @@ export default function MarketingView({ salon, pageUrl, shortUrl, bookUrl, googl
   ];
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-4">
-      <header>
-        <h1 className="font-display text-3xl">Marketing</h1>
-        <p className="text-sm text-muted">Your links, QR codes and printables. Everything points to your Chairvana page, so clients can book in a tap.</p>
-      </header>
+      <StaffPageHeader title="Marketing" description={<>Your links, QR codes and printables. Everything points to your Chairvana page, so clients can book in a tap.</>} />
 
       <Link href="/app/marketing/studio" className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 hover:border-accent">
         <span>

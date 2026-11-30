@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -44,7 +45,7 @@ export default function RemoteView({ id, name, source, slides, control, serverNo
     <main className="mx-auto max-w-md space-y-4 px-4 py-4">
       <header>
         <Link href={`/app/screens/${id}`} className="text-sm text-muted">‹ {name}</Link>
-        <h1 className="font-display text-3xl">Remote</h1>
+        <StaffPageHeader title="Remote" />
         <p className="text-sm text-muted">
           Playing <strong className="text-foreground">{source.name}</strong> ({WHY[source.why]}
           {source.why === "override" && source.until ? `, until ${formatTime(new Date(source.until), tz)}` : ""}). Every TV on this screen follows.

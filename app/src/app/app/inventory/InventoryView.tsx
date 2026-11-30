@@ -1,5 +1,7 @@
 "use client";
 
+import { StaffDialog } from "@/components/StaffDialog";
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { lineInfo, linesFor, soldAt, SUPPLY_BRANDS } from "@/lib/inventory/supply";
 import { createContext, memo, useCallback, useContext, useDeferredValue, useMemo, useState, useTransition } from "react";
 import { money } from "@/lib/format";
@@ -83,12 +85,7 @@ export default function InventoryView({ products, can = { manage: true, count: t
   return (
     <Can.Provider value={can}>
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
-      <header className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl">Inventory</h1>
-          <p className="text-sm text-muted">{location ? `Stock at ${location}` : "Stock by location"} · Counted in containers or units.</p>
-        </div>
-      </header>
+      <StaffPageHeader title="Inventory" description={location ? `Stock at ${location}` : "Stock by location"} />
       <nav aria-label="Inventory" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1 text-sm">
         {(
           [
@@ -216,7 +213,7 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
           ))}
         </div>
       </div>
-      {err && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{err}</p>}
+      {err && <p role="alert" className="staff-error text-sm font-semibold">{err}</p>}
 
       <div aria-busy={q !== deferred}>
         <StockResults groups={shown} bump={bump} canCount={can.count} setSheet={setSheet} step={step} />
@@ -288,20 +285,6 @@ const StockResults = memo(function StockResults({ groups, bump, canCount, setShe
   );
 });
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="-mr-2 rounded-full px-3 py-1 text-xl" aria-label="Close">×</button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 type Mode = "count" | "received" | "edit";
 
 const fieldsFrom = (p: Product | null, barcode = ""): ProductFields =>
@@ -339,14 +322,14 @@ function ProductSheet({ product, initialMode, onClose }: { product: Product; ini
   const [mode, setMode] = useState<Mode>(modes.some(([k]) => k === initialMode) ? initialMode : modes[0]?.[0] ?? "edit");
   if (!modes.length) {
     return (
-      <Sheet title={product.name} onClose={onClose}>
+      <StaffDialog title={product.name} onClose={onClose}>
         <p className="text-sm">{lineTitle(product)} · {qty(product.onHand)} on hand</p>
         <p className="mt-2 text-sm text-muted">Your access lets you see stock but not change it.</p>
-      </Sheet>
+      </StaffDialog>
     );
   }
   return (
-    <Sheet title={product.name} onClose={onClose}>
+    <StaffDialog title={product.name} onClose={onClose}>
       <p className="-mt-2 mb-3 text-sm text-muted">{lineTitle(product)} · {qty(product.onHand)} on hand</p>
       <div className="mb-4 flex gap-1 rounded-full border border-line p-1 text-sm" role="tablist">
         {modes.map(([k, l]) => (
@@ -356,7 +339,7 @@ function ProductSheet({ product, initialMode, onClose }: { product: Product; ini
         ))}
       </div>
       {mode === "edit" ? <ProductForm product={product} onClose={onClose} /> : <StockForm key={mode} p={product} mode={mode} onClose={onClose} />}
-    </Sheet>
+    </StaffDialog>
   );
 }
 
@@ -390,7 +373,7 @@ function StockForm({ p, mode, onClose }: { p: Product; mode: "count" | "received
         </div>
       )}
       <input className={`${input} mt-4`} placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note" />
-      {error && <p role="alert" className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="staff-error mt-2 text-sm font-semibold">{error}</p>}
       <button className={`${primary} mt-4 w-full py-3`} onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</button>
     </div>
   );
@@ -492,7 +475,7 @@ function ProductForm({ product, barcode, onClose }: { product: Product | null; b
           <label className={`${label} col-span-2`}>Barcode<input className={`${input} mt-1`} value={f.barcode} onChange={set("barcode")} inputMode="numeric" /></label>
         </div>
       </details>
-      {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="staff-error text-sm font-semibold">{error}</p>}
       <div className="flex gap-2">
         {product && (
           <button
@@ -529,7 +512,7 @@ function NewBarcodeSheet({ code, products, onClose }: { code: string; products: 
       else setError(r.error);
     });
   return (
-    <Sheet title="New barcode" onClose={onClose}>
+    <StaffDialog title="New barcode" onClose={onClose}>
       {manual ? (
         <ProductForm product={null} barcode={code} onClose={onClose} />
       ) : (
@@ -550,14 +533,14 @@ function NewBarcodeSheet({ code, products, onClose }: { code: string; products: 
               </li>
             ))}
           </ul>
-          {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+          {error && <p role="alert" className="staff-error text-sm font-semibold">{error}</p>}
           <p className="text-sm text-muted">
             Not in your inventory yet? Use <strong>+ Add</strong> and scan it there, or{" "}
             <button className="underline" onClick={() => setManual(true)}>add it by hand</button>.
           </p>
         </div>
       )}
-    </Sheet>
+    </StaffDialog>
   );
 }
 
@@ -863,9 +846,9 @@ function AddTab({ products, onDone }: { products: Product[]; onDone: () => void 
       </section>
 
       {manual !== false && (
-        <Sheet title="Add a product" onClose={() => setManual(false)}>
+        <StaffDialog title="Add a product" onClose={() => setManual(false)}>
           <ProductForm product={null} barcode={manual ?? undefined} onClose={() => setManual(false)} />
-        </Sheet>
+        </StaffDialog>
       )}
       {scanning && (
         <BarcodeScanner

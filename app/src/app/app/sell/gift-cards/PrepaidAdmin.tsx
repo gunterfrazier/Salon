@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { money } from "@/lib/format";
@@ -24,7 +25,7 @@ export default function PrepaidAdmin({ cards, templates, packages, services, can
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-4">
       <Link href="/app/sell" className="text-sm text-muted hover:underline">‹ Sell</Link>
-      <h1 className="text-2xl font-bold">Gift cards &amp; packages</h1>
+      <StaffPageHeader title="Gift cards &amp; packages" />
 
       <section className="space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -106,7 +107,7 @@ function CardRow({ c, canVoid, day }: { c: Card; canVoid: boolean; day: (iso: st
             Cancel
           </button>
         )}
-        {err && <span role="alert" className="text-red-700 dark:text-red-300">{err}</span>}
+        {err && <span role="alert" className="staff-error ">{err}</span>}
       </span>
     </li>
   );
@@ -154,7 +155,7 @@ function TemplateForm({ t, services, onClose }: { t: Tpl; services: { id: string
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /> For sale
       </label>
-      {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="staff-error text-sm font-semibold">{error}</p>}
       <div className="flex gap-2">
         <button
           className="rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background disabled:opacity-50"
