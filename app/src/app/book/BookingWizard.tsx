@@ -17,6 +17,9 @@ import { asDoneBy, type OwnPrices } from "@/lib/staff/stylists";
 import MonthCalendar from "./MonthCalendar";
 import { dayCounts, findPublicOpenings, getTimes, joinWaitlistOnline, previewPromo, submitOnlineBooking, type OnlineBookingResult } from "./actions";
 
+const bookingActions = { dayCounts, findPublicOpenings, getTimes, joinWaitlistOnline, previewPromo, submitOnlineBooking };
+export type BookingActions = typeof bookingActions;
+
 const FAV_KEY = "chairvana.favorites.v1";
 function readFavorites(): Favorites | null {
   try {
@@ -48,7 +51,8 @@ function priceRange(s: PublicService, stylists: { serviceIds: string[] | null; o
 }
 
 export default function BookingWizard({
-  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null}: {
+  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null, demoActions }: {
+  demoActions?: BookingActions;
   /** The salon's web address (slug). */
   salon: string;
   business: { name: string; timezone: string; hours: Hours; policy: PolicySettings; rules: BundleRule[] };
@@ -67,6 +71,7 @@ export default function BookingWizard({
   /** Arrived from a friend's referral link. */
   referral?: { code: string; from: string; reward: string } | null;
 }) {
+  const actions = demoActions ?? bookingActions;
   const [staffId, setStaffId] = useState<string>(initialStaff ?? "any");
   const [step, setStep] = useState<Step>(initialSlot && initialPicked.length ? "details" : "services");
   const [picked, setPicked] = useState<string[]>(() => initialPicked.filter((id) => services.some((s) => s.id === id)));
@@ -132,6 +137,7 @@ export default function BookingWizard({
 
   // Returning visitor with saved favorites: pre-select and show openings right away.
   useEffect(() => {
+    if (demoActions) return;
     const fav = readFavorites();
     if (!fav) return;
     const ids = fav.serviceIds.filter((id) => byId.has(id));
@@ -149,13 +155,13 @@ export default function BookingWizard({
     let live = true;
     const [ids, who] = JSON.parse(countsKey) as [string[], string];
     if (!ids.length) return;
-    dayCounts(salon, ids, who)
+    actions.dayCounts(salon, ids, who)
       .then((c) => live && setCounts(c))
       .catch(() => live && setCounts(null));
     return () => {
       live = false;
     };
-  }, [countsKey, salon]);
+  }, [actions, countsKey, salon]);
 
   // Search whenever services or criteria change.
   const searchKey = JSON.stringify([ordered.map((s) => s.id), criteria, staffId]);
@@ -166,7 +172,7 @@ export default function BookingWizard({
       return;
     }
     startSearching(async () => {
-      const r = await findPublicOpenings(salon, ordered.map((s) => s.id), criteria, staffId);
+      const r = await actions.findPublicOpenings(salon, ordered.map((s) => s.id), criteria, staffId);
       setOpenings(r.ok ? r.openings : []);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -216,7 +222,7 @@ export default function BookingWizard({
     setTimes(null);
     setError(notice);
     startLoading(async () => {
-      const r = await getTimes(salon, d, ordered.map((s) => s.id), staffId);
+      const r = await actions.getTimes(salon, d, ordered.map((s) => s.id), staffId);
       if (r.ok) setTimes(r.times);
       else setError(r.error);
     });
@@ -226,9 +232,9 @@ export default function BookingWizard({
     setError(null);
     startSaving(async () => {
       const fav: Favorites | null = remember ? cleanFavorites({ serviceIds: ordered.map((s) => s.id), weekdays: criteria.weekdays, block: criteria.block }) : null;
-      const r = await submitOnlineBooking({ salon, serviceIds: ordered.map((s) => s.id), staffId, date: date!, time: time!, ...f, agreed, textOk, quiet, promoCode: promo?.code, ref: referral?.code, favorites: fav ?? undefined });
+      const r = await actions.submitOnlineBooking({ salon, serviceIds: ordered.map((s) => s.id), staffId, date: date!, time: time!, ...f, agreed, textOk, quiet, promoCode: promo?.code, ref: referral?.code, favorites: fav ?? undefined });
       if (r.ok) {
-        writeFavorites(fav);
+        if (!demoActions) writeFavorites(fav);
         setDone(r);
       }
       else {
@@ -244,7 +250,7 @@ export default function BookingWizard({
   function joinWait() {
     setError(null);
     startSaving(async () => {
-      const r = await joinWaitlistOnline({ salon, serviceIds: ordered.map((s) => s.id), staffId, weekdays: criteria.weekdays, block: criteria.block, weeks: waitWeeks, ...f, textOk });
+      const r = await actions.joinWaitlistOnline({ salon, serviceIds: ordered.map((s) => s.id), staffId, weekdays: criteria.weekdays, block: criteria.block, weeks: waitWeeks, ...f, textOk });
       if (r.ok) setJoined(r.summary);
       else setError(r.error);
     });
@@ -290,16 +296,20 @@ export default function BookingWizard({
           <p className="text-muted">{done.services.join(" + ")}</p>
           <dl className="mt-3 space-y-1 text-sm">
             <div className="flex justify-between gap-3"><dt>Estimated total</dt><dd>{money(done.total)}{done.priceMayVary ? "+" : ""}</dd></div>
-            <div className="flex justify-between gap-3"><dt>Deposit due</dt><dd>{money(done.deposit)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>{demoActions && done.status === "booked" && done.deposit > 0 ? "Demo deposit paid" : "Deposit due"}</dt><dd>{money(done.deposit)}</dd></div>
             <div className="flex justify-between gap-3"><dt>Estimated balance after deposit</dt><dd>{money(done.total - done.deposit)}{done.priceMayVary ? "+" : ""}</dd></div>
           </dl>
           {(done.promoSaved ?? 0) > 0 && <p className="text-sm">Promo code applied: you saved {money(done.promoSaved!)}.</p>}
           {done.status === "pending" && (
             <div className="mt-4 space-y-3">
               <p>
-                Your time is held. Send a <strong>{money(done.deposit)}</strong> deposit to confirm. It counts toward your total.
+                {demoActions ? "Simulate payment to confirm this sample appointment." : <>Your time is held. Send a <strong>{money(done.deposit)}</strong> deposit to confirm. It counts toward your total.</>}
               </p>
-              {done.payWith.length > 0 ? (
+              {demoActions ? (
+                <button type="button" className="rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent" onClick={() => setDone({ ...done, status: "booked" })}>
+                  Simulate deposit payment
+                </button>
+              ) : done.payWith.length > 0 ? (
                 <ul className="space-y-2">
                   {done.payWith.map((p) => (
                     <li key={p.label} className="rounded-xl border border-line p-3">
@@ -316,7 +326,7 @@ export default function BookingWizard({
               ) : (
                 <p className="text-muted">{business.name} will text you how to send it.</p>
               )}
-              <p className="text-sm text-muted">Your booking is confirmed once the salon receives the deposit.</p>
+              {!demoActions && <p className="text-sm text-muted">Your booking is confirmed once the salon receives the deposit.</p>}
             </div>
           )}
         </section>
@@ -436,7 +446,7 @@ export default function BookingWizard({
           disabled={loading}
           onClick={() => startLoading(async () => {
             setError(null);
-            const result = await findPublicOpenings(salon, ordered.map((service) => service.id), { weekdays: [], block: "any", start: { kind: "next" } }, staffId);
+            const result = await actions.findPublicOpenings(salon, ordered.map((service) => service.id), { weekdays: [], block: "any", start: { kind: "next" } }, staffId);
             if (result.ok && result.openings.length > 0) pickOpening(result.openings[0]);
             else setError(result.ok ? "No openings are available right now. Try the waitlist." : result.error);
           })}
@@ -600,7 +610,7 @@ export default function BookingWizard({
                     onClick={() =>
                       startPromo(async () => {
                         setPromoMsg(null);
-                        const r = await previewPromo(salon, promoInput, ordered.map((x) => x.id), date).catch(() => ({ ok: false as const, error: "Couldn't check the code." }));
+                        const r = await actions.previewPromo(salon, promoInput, ordered.map((x) => x.id), date).catch(() => ({ ok: false as const, error: "Couldn't check the code." }));
                         if (r.ok) setPromo({ code: r.code, label: r.label, saved: r.saved });
                         else setPromoMsg(r.error);
                       })
@@ -624,7 +634,7 @@ export default function BookingWizard({
               <span className="text-sm font-semibold">I agree to the booking policy</span>
             </label>
           </div>
-          <div className="rounded-xl border border-line bg-surface p-4">
+          {!demoActions && <div className="rounded-xl border border-line bg-surface p-4">
             <label className="flex items-start gap-3">
               <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="mt-1 size-5 accent-[var(--accent)]" />
               <span className="text-sm">
@@ -632,7 +642,7 @@ export default function BookingWizard({
                 <span className="block text-muted">Next time, see openings for these services{criteria.weekdays.length || criteria.block !== "any" ? " on your favorite days and times" : ""} as soon as you open this page.</span>
               </span>
             </label>
-          </div>
+          </div>}
           </>
           )}
         </section>

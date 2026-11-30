@@ -16,9 +16,10 @@ const STATUS_LABEL: Record<string, string> = {
 
 /** The day at a glance: who's coming, what they're having, what's owed, and open time. */
 export default function TodayView({
-  agenda, today, timezone, closureLabel, basePath = "/app/today", preparation, supply = {}, stylists = [], viewStaff = null, staffNames = null,
+  agenda, today, timezone, closureLabel, basePath = "/app/today", preparation, supply = {}, sample = false, stylists = [], viewStaff = null, staffNames = null,
 }: {
   agenda: Agenda; today: string; timezone: string; closureLabel: string | null; basePath?: string;
+  sample?: boolean;
   supply?: Record<string, readonly string[]>;
   preparation?: {
     formula?: { formula_text: string; developer: string | null } | null;
@@ -37,7 +38,7 @@ export default function TodayView({
   const tz = timezone;
   const { date, items, gaps, summary } = agenda;
   const next = nextActionable(agenda);
-  const calendar = (id: string) => `/app/calendar?date=${date}&appointment=${id}`;
+  const calendar = (id: string) => sample ? "#sample-appointment" : `/app/calendar?date=${date}&appointment=${id}`;
   const label = date === today ? "Today" : date === addDays(today, 1) ? "Tomorrow" : date === addDays(today, -1) ? "Yesterday" : formatDay(date, { weekday: "long" });
   const nav = (d: string, text: string) => (
     <Link href={q(d)} className="rounded-lg border border-line px-3 py-2 text-sm hover:bg-background">
@@ -69,14 +70,14 @@ export default function TodayView({
             ))}
           </nav>
         )}
-        <nav aria-label="Day" className="flex flex-wrap gap-2">
+        {!sample && <nav aria-label="Day" className="flex flex-wrap gap-2">
           {nav(addDays(date, -1), "‹ Previous")}
           {date !== today && nav(today, "Today")}
           {nav(addDays(date, 1), "Next ›")}
           <Link href={`/app/calendar?date=${date}`} className="rounded-lg border border-line px-3 py-2 text-sm hover:bg-background">
             Open in calendar
           </Link>
-        </nav>
+        </nav>}
       </div>
 
       <section aria-label="Summary" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -105,7 +106,7 @@ export default function TodayView({
               </Link>
               {preparation?.hasFormulaAccess && (
                 <section className="rounded-xl border border-line bg-surface p-4">
-                  <h2 className="font-semibold"><Link href={`/app/clients/${next.appt.clientId}#color-formulas`} className="underline">Last color formula</Link></h2>
+                  <h2 className="font-semibold"><Link href={sample ? "#sample-appointment" : `/app/clients/${next.appt.clientId}#color-formulas`} className="underline">Last color formula</Link></h2>
                   <p className="mt-1 text-sm break-words text-muted">
                     {preparation.formula
                       ? [preparation.formula.formula_text, preparation.formula.developer].filter(Boolean).join(" · ")
@@ -115,7 +116,7 @@ export default function TodayView({
               )}
               {preparation?.hasStockAccess && (
                 <section className="rounded-xl border border-line bg-surface p-4">
-                  <h2 className="font-semibold"><Link href="/app/inventory" className="underline">Stock check</Link></h2>
+                  <h2 className="font-semibold"><Link href={sample ? "#sample-appointment" : "/app/inventory"} className="underline">Stock check</Link></h2>
                   {preparation.stock?.warnings.map((warning) => <p key={warning} className="mt-1 text-sm">{warning}</p>)}
                   {!preparation.stock?.known && <p className="mt-1 text-sm text-muted">Stock not fully verified.</p>}
                   {preparation.stock?.known && !preparation.stock.warnings.length && <p className="mt-1 text-sm text-muted">In stock for the last recorded usage.</p>}
@@ -138,12 +139,10 @@ export default function TodayView({
           r.kind === "gap" ? (
             <li key={`g-${r.g.start.toISOString()}`} className="rounded-xl border border-dashed border-line px-3 py-2 text-sm text-muted">
               Open {formatTimeRange(r.g.start, r.g.end, tz)} · {duration(r.g.minutes)}
-              <Link href={`/app/calendar?date=${date}`} className="ml-2 underline">
-                Book
-              </Link>
+              {!sample && <Link href={`/app/calendar?date=${date}`} className="ml-2 underline">Book</Link>}
             </li>
           ) : (
-            <AgendaRow key={r.i.appt.id} item={r.i} tz={tz} date={date} supply={supply[r.i.appt.clientId] ?? []} stylist={staffNames?.[r.i.appt.staffId] ?? null} />
+            <AgendaRow key={r.i.appt.id} item={r.i} tz={tz} date={date} sample={sample} supply={supply[r.i.appt.clientId] ?? []} stylist={staffNames?.[r.i.appt.staffId] ?? null} />
           ),
         )}
         {rows.length === 0 && !agenda.closed && <li className="rounded-xl border border-line bg-surface p-4 text-sm">Nothing booked yet.</li>}
@@ -163,7 +162,7 @@ function Stat({ label, value, warn }: { label: string; value: string; warn?: boo
   );
 }
 
-function AgendaRow({ item, tz, date, supply, stylist }: { item: Agenda["items"][number]; tz: string; date: string; supply: readonly string[]; stylist: string | null }) {
+function AgendaRow({ item, tz, date, sample, supply, stylist }: { item: Agenda["items"][number]; tz: string; date: string; sample: boolean; supply: readonly string[]; stylist: string | null }) {
   const a = item.appt;
   const start = new Date(a.start);
   const phone = a.clientPhone?.replace(/[^\d+]/g, "");
@@ -180,9 +179,7 @@ function AgendaRow({ item, tz, date, supply, stylist }: { item: Agenda["items"][
         </p>
       </div>
       <p className="mt-1">
-        <Link href={`/app/clients/${a.clientId}`} className="font-semibold underline">
-          {a.clientName}
-        </Link>
+        {sample ? <strong>{a.clientName}</strong> : <Link href={`/app/clients/${a.clientId}`} className="font-semibold underline">{a.clientName}</Link>}
         {stylist && <span className="text-sm text-muted"> with {stylist.split(" ")[0]}</span>}
         <span className="text-muted"> — {a.services.map((s) => s.name).join(", ")}</span>
       </p>
@@ -198,10 +195,8 @@ function AgendaRow({ item, tz, date, supply, stylist }: { item: Agenda["items"][
         <p key={warning} className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">Stock: {warning}</p>
       ))}
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
-        <Link href={`/app/calendar?date=${date}&appointment=${a.id}`} className="rounded-lg border border-line px-3 py-1.5 hover:bg-background">
-          Details
-        </Link>
-        {phone && (
+        {!sample && <Link href={`/app/calendar?date=${date}&appointment=${a.id}`} className="rounded-lg border border-line px-3 py-1.5 hover:bg-background">Details</Link>}
+        {!sample && phone && (
           <>
             <a href={`tel:${phone}`} className="rounded-lg border border-line px-3 py-1.5 hover:bg-background">
               Call
