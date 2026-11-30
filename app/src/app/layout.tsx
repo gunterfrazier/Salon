@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Cinzel, Cormorant_Garamond, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { themeBootstrap, THEME_COLORS } from "@/lib/ui/theme";
+import { BOOKING_COPY, SITE } from "@/lib/site";
 import { ChairvanaBadge } from "@/components/ChairvanaBadge";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -10,12 +11,12 @@ const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: ["400", "500"
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400"], variable: "--font-jetbrains", display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://chairvana.app"),
-  title: { default: "Chairvana · Where your schedule finds its flow", template: "%s · Chairvana" },
-  description: "Where your schedule finds its flow. Salon management and booking for salon owners and independent stylists: online booking, reminders, client records, color formulas, inventory and reports.",
+  metadataBase: new URL(SITE.url),
+  title: { default: `Chairvana Booking · ${BOOKING_COPY.headline}`, template: "%s · Chairvana" },
+  description: BOOKING_COPY.description,
   applicationName: "Chairvana",
   icons: { apple: "/apple-touch-icon.png?v=2" },
-  openGraph: { type: "website", siteName: "Chairvana", title: "Chairvana · Where your schedule finds its flow", description: "Where your schedule finds its flow. Salon booking and management for owners, stylists and their clients.", images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Chairvana" }] },
+  openGraph: { type: "website", siteName: "Chairvana", title: `Chairvana Booking · ${BOOKING_COPY.headline}`, description: BOOKING_COPY.description, images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Chairvana" }] },
 };
 
 export const viewport: Viewport = {
