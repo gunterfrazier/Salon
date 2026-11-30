@@ -70,3 +70,16 @@ export async function copyWeek(week: string): Promise<Result> {
   revalidatePath("/app/shifts");
   return { ok: true, message: `Copied ${rows.length} shift${rows.length === 1 ? "" : "s"} to next week.` };
 }
+
+export async function saveStaffingRules(raw: unknown): Promise<Result> {
+  const ctx = await getContext();
+  const no = denied(ctx, "time.manage");
+  if (no) return no;
+  const { validateStaffingRules } = await import("@/lib/staffing/coverage");
+  const rules = validateStaffingRules(raw);
+  if (!rules) return { ok: false, error: "Check coverage days, times, and required staff counts." };
+  const { error } = await ctx.supabase.from("businesses").update({ staffing_rules: rules }).eq("id", ctx.business.id);
+  if (error) return { ok: false, error: "Couldn't save staffing rules. Try again." };
+  revalidatePath("/app/shifts");
+  return { ok: true, message: "Staffing rules saved." };
+}
