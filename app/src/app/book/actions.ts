@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { availableStarts, bookableDates } from "@/lib/booking/availability";
-import { buildBooking, toBookable } from "@/lib/booking/build";
+import { buildBooking, type BookingInput, toBookable } from "@/lib/booking/build";
 import { phoneKey } from "@/lib/clients/import";
 import { loadClientStates, reviveClientState } from "@/lib/data/clients";
 import { loadBusy, loadClosedChecker, loadPublicBusiness, loadPublicServices } from "@/lib/data/public-booking";
@@ -166,10 +166,11 @@ export async function submitOnlineBooking(req: OnlineBookingRequest): Promise<On
   if (clientId) {
     const states = await loadClientStates(admin, b.id, [clientId]);
     if (states[clientId]) state = reviveClientState(states[clientId]);
-    if (state.outstandingBalance > 0) return { ok: false, error: "There's an unpaid balance on your account. Please contact the salon to book." };
+    if (state.outstandingBalance > 0) return { ok: false, error: "Online booking is unavailable for this appointment. Please contact the salon to book." };
   }
 
-  const result = buildBooking({ services: asDoneBy(services, stylist), start: zonedToUtc(req.date, minutes, b.timezone), rules: b.rules, policy: b.policy, client: state, now: new Date() });
+  const booking: BookingInput = { services: asDoneBy(services, stylist), start: zonedToUtc(req.date, minutes, b.timezone), rules: b.rules, policy: b.policy, client: state, now: new Date() };
+  let result = buildBooking(booking);
   if (result.errors.length) return { ok: false, error: result.errors[0] };
 
   // Signed in with a customer account? This salon's record joins it.
@@ -223,9 +224,7 @@ export async function submitOnlineBooking(req: OnlineBookingRequest): Promise<On
   if (req.promoCode && req.promoCode.trim()) {
     const chk = await checkPromo(admin, b.id, req.promoCode, { clientId, date: req.date, lines: result.payload.services.map((l) => ({ serviceId: l.service_id, cents: l.price_quoted_cents })) });
     if (!chk.ok) return { ok: false, error: chk.error };
-    result.payload.services = result.payload.services.map((l, i) =>
-      chk.perLine[i] > 0 ? { ...l, discounts: [...l.discounts, { source: "promo", label: `Code ${chk.promo.code}`, amount_cents: chk.perLine[i] }], price_quoted_cents: l.price_quoted_cents - chk.perLine[i] } : l,
-    );
+    result = buildBooking({ ...booking, promo: { code: chk.promo.code, perLine: chk.perLine } });
     promo = { id: chk.promo.id, total: chk.total };
   }
 
@@ -265,7 +264,7 @@ export async function submitOnlineBooking(req: OnlineBookingRequest): Promise<On
     ok: true,
     when,
     services: services.map((s) => s.name),
-    total: result.priced.total - (promo?.total ?? 0),
+    total: result.priced.total,
     promoSaved: promo?.total ?? 0,
     priceMayVary: result.plan.priceMayVary,
     deposit,

@@ -41,6 +41,25 @@ describe("buildBooking", () => {
     expect(buildBooking({ ...base, depositCents: 2000 }).errors[0]).toMatch(/at least \$50/);
   });
 
+  it("prices promo lines before capping the guest deposit", () => {
+    const base = { services: [svc("full_highlights"), svc("womens_cut")], start, rules, policy, client: newClient, now };
+    const original = buildBooking(base);
+    const promo = { code: "COLOR", perLine: original.priced.lines.map((line, index) => line.finalPrice - (index === 0 ? 1200 : 0)) };
+    expect(original.depositCents).toBe(5000);
+
+    const discounted = buildBooking({ ...base, promo });
+    expect(discounted).toMatchObject({
+      priced: { total: 1200 },
+      depositCents: 1200,
+      payload: { deposit_required_cents: 1200 },
+      errors: [],
+    });
+    expect(discounted.payload.services.map((line) => line.price_quoted_cents)).toEqual([1200, 0]);
+    expect(discounted.payload.services[0].discounts.map((discount) => discount.source)).toEqual(["bundle", "promo"]);
+    expect(buildBooking({ ...base, client: regular, promo }).depositCents).toBe(0);
+    expect(buildBooking({ ...base, promo: { code: "FREE", perLine: original.priced.lines.map((line) => line.finalPrice) } }).depositCents).toBe(0);
+  });
+
   it("an allowed override can lower or waive the deposit", () => {
     const base = { services: [svc("balayage")], start, rules, policy, client: newClient, now };
     expect(buildBooking({ ...base, depositCents: 2000, depositOverride: "amount" })).toMatchObject({ depositCents: 2000, depositOverridden: true, errors: [] });

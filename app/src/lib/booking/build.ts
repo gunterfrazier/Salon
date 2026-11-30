@@ -47,6 +47,8 @@ export interface BookingInput {
   policy: PolicySettings;
   client: ClientPolicyState;
   now: Date;
+  /** Validated promo reductions in service order, applied after bundle pricing. */
+  promo?: { code: string; perLine: readonly Cents[] };
   /** Stylist's chosen deposit; defaults to the policy's default. */
   depositCents?: Cents;
   /**
@@ -90,6 +92,17 @@ export function buildBooking(input: BookingInput): BookingResult {
     services.map((s) => ({ serviceKey: s.key, name: s.name, stage: s.stage, basePrice: linePrice(s) })),
     rules,
   );
+  if (input.promo) {
+    const { code, perLine } = input.promo;
+    for (const [index, line] of priced.lines.entries()) {
+      const amount = Math.min(line.finalPrice, Math.max(0, perLine[index] ?? 0));
+      if (amount === 0) continue;
+      line.discounts.push({ source: "promo", label: `Code ${code}`, amount });
+      line.finalPrice -= amount;
+      priced.totalDiscount += amount;
+      priced.total -= amount;
+    }
+  }
   const deposit = depositRequirement(
     client,
     services.map((s, i) => ({ serviceKey: s.key, depositCategory: s.depositCategory, estimatedPrice: priced.lines[i].finalPrice })),
