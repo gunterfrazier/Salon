@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: { default: "Chairvana · Where your schedule finds its flow", template: "%s · Chairvana" },
   description: "Where your schedule finds its flow. Salon management and booking for salon owners and independent stylists: online booking, reminders, client records, color formulas, inventory and reports.",
   applicationName: "Chairvana",
-  icons: { icon: "/favicon.ico", apple: "/apple-touch-icon.png" },
+  icons: { apple: "/apple-touch-icon.png?v=2" },
   openGraph: { type: "website", siteName: "Chairvana", title: "Chairvana · Where your schedule finds its flow", description: "Where your schedule finds its flow. Salon booking and management for owners, stylists and their clients.", images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Chairvana" }] },
 };
 

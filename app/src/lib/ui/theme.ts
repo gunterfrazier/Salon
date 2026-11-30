@@ -11,5 +11,10 @@ export const themeBootstrap = `try {
   var preference = localStorage.getItem(${JSON.stringify(THEME_KEY)});
   if (preference === "light" || preference === "dark") {
     document.documentElement.dataset.theme = preference;
+    var meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = ${JSON.stringify(THEME_COLORS)}[preference];
+    meta.dataset.chairvanaThemeColor = "";
+    document.head.prepend(meta);
   }
 } catch {}`;

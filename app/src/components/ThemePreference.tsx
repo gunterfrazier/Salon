@@ -17,6 +17,7 @@ function applyThemeColor(next: Preference) {
 
 export function ThemePreference() {
   const id = useId();
+  const descriptionId = useId();
   const [preference, setPreference] = useState<Preference>("system");
 
   useEffect(() => {
@@ -44,8 +45,8 @@ export function ThemePreference() {
   return (
     <div>
       <label htmlFor={id} className="block font-semibold">Appearance</label>
-      <p className="mt-1 text-sm text-muted">Choose a theme for this device.</p>
-      <select id={id} className="mt-3 w-full rounded-lg border border-line bg-background px-3 py-2.5" value={preference} onChange={change}>
+      <p id={descriptionId} className="mt-1 text-sm text-muted">Choose a theme for this device.</p>
+      <select id={id} aria-describedby={descriptionId} className="mt-3 w-full rounded-lg border border-muted bg-background px-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground" value={preference} onChange={change}>
         <option value="system">Use device setting</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
