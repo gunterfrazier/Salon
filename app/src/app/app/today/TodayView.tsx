@@ -3,7 +3,7 @@ import { Icon } from "@/components/TabBar";
 import { StatusChip } from "@/components/StatusChip";
 import { duration, money } from "@/lib/format";
 import { nextActionable, type Agenda } from "@/lib/today/agenda";
-import { addDays, formatDay, formatTime, formatTimeRange, zoneLabel } from "@/lib/time/zone";
+import { addDays, formatDay, formatTime, formatTimeRange, toHHMM, wallParts, zoneLabel } from "@/lib/time/zone";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pending deposit",
@@ -17,11 +17,12 @@ const STATUS_LABEL: Record<string, string> = {
 
 /** The day at a glance: who's coming, what they're having, what's owed, and open time. */
 export default function TodayView({
-  agenda, today, timezone, closureLabel, basePath = "/app/today", preparation, controls, supply = {}, sample = false, stylists = [], viewStaff = null, staffNames = null,
+  agenda, today, timezone, closureLabel, basePath = "/app/today", preparation, controls, offer, supply = {}, sample = false, stylists = [], viewStaff = null, staffNames = null,
 }: {
   agenda: Agenda; today: string; timezone: string; closureLabel: string | null; basePath?: string;
   sample?: boolean;
   controls?: React.ReactNode;
+  offer?: { start: Date; minutes: number; service: { name: string; minutes: number } };
   supply?: Record<string, readonly string[]>;
   preparation?: {
     formula?: { formula_text: string; developer: string | null } | null;
@@ -119,6 +120,13 @@ export default function TodayView({
               )}
             </>
           ) : <p className="rounded-xl border border-line bg-surface p-4">No upcoming appointments for this day.</p>}
+          {offer && (
+            <section className="rounded-xl border border-line bg-surface p-4">
+              <h2 className="font-semibold">Offer suggestion</h2>
+              <p className="mt-1 text-sm text-muted">{offer.service.name} takes {duration(offer.service.minutes)} and fits the {duration(offer.minutes)} opening at {formatTime(offer.start, tz)}.</p>
+              <Link href="/app/marketing" className="inline-block py-2 text-sm underline">Review salon offers</Link>
+            </section>
+          )}
         </section>
         <section aria-labelledby="agenda-heading" className="min-w-0 rounded-2xl border border-line bg-surface p-4">
           <h2 id="agenda-heading" className="text-lg font-bold">{date === today ? "Today’s agenda" : "Agenda"}</h2>
@@ -134,7 +142,7 @@ export default function TodayView({
               r.kind === "gap" ? (
                 <li key={`g-${r.g.start.toISOString()}`} className="rounded-lg border border-dashed border-line px-2 py-1.5 text-xs text-muted">
                   Open {formatTimeRange(r.g.start, r.g.end, tz)} · {duration(r.g.minutes)}
-                  {!sample && <Link href={`/app/calendar?date=${date}`} className="ml-2 underline">Book</Link>}
+                  {!sample && <Link href={`/app/calendar?date=${date}&time=${toHHMM(wallParts(r.g.start, tz).minutes)}${viewStaff ? `&staff=${viewStaff}` : ""}`} className="ml-2 underline">Book this gap</Link>}
                 </li>
               ) : (
                 <AgendaRow key={r.i.appt.id} item={r.i} tz={tz} date={date} sample={sample} highlighted={next?.appt.id === r.i.appt.id} supply={supply[r.i.appt.clientId] ?? []} stylist={staffNames?.[r.i.appt.staffId] ?? null} />

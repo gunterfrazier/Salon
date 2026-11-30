@@ -32,7 +32,7 @@ function appt(id: string, clientId: string, name: string, date: string, time: st
   };
 }
 
-export default async function DevCalendar({ searchParams }: { searchParams: Promise<{ date?: string; view?: string }> }) {
+export default async function DevCalendar({ searchParams }: { searchParams: Promise<{ date?: string; view?: string; time?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const sp = await searchParams;
   const view = sp.view === "week" ? "week" : sp.view === "month" ? "month" : "day";
@@ -54,7 +54,7 @@ export default async function DevCalendar({ searchParams }: { searchParams: Prom
     hours: menuJson.hours as unknown as CalendarData["hours"],
     policy, rules, stages: menu.stages, view, from, days: view === "month" ? 42 : view === "week" ? 7 : 1, today: "2026-12-01",
     appointments: [
-      appt("a1", "c1", "Jamie R.", "2026-12-01", "15:30", ["all_over_color", "womens_cut", "style"]),
+      { ...appt("a1", "c1", "Jamie R.", "2026-12-01", "15:30", ["all_over_color", "womens_cut", "style"]), status: "in_service" },
       { ...appt("a2", "c2", "Morgan T.", "2026-12-01", "16:05", ["mens_boys_cut"], 2000, 0), staffId: "s2" },
       appt("a3", "c3", "Taylor S.", "2026-12-03", "15:30", ["balayage", "olaplex"], 5000, 5000),
       appt("a4", "c4", "Riley P.", "2026-12-05", "07:15", ["updo"]),
@@ -84,5 +84,5 @@ export default async function DevCalendar({ searchParams }: { searchParams: Prom
       { id: "c3", firstName: "Taylor", lastName: "S.", phone: null, email: "taylor@example.com", favorites: null },
     ],
   };
-  return <CalendarView data={data} focusDate={day} sampleOpenTimes />;
+  return <CalendarView data={data} focusDate={day} initialTime={sp.time} sampleOpenTimes />;
 }

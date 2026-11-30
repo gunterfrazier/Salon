@@ -19,6 +19,7 @@ import { advanceAppointment, markDepositReceived } from "./actions";
 import BookingSheet, { sampleTimes } from "./BookingSheet";
 import { closureForDate } from "@/lib/schedule/holidays";
 import { firstName } from "@/lib/staff/stylists";
+import ProcessingTimer from "./ProcessingTimer";
 import CheckoutSheet from "./CheckoutSheet";
 import CloseSheet from "./CloseSheet";
 import MoveSheet from "./MoveSheet";
@@ -31,7 +32,7 @@ function openWindow(data: CalendarData, date: string): [number, number] | null {
   return h ? [parseHHMM(h[0]), parseHHMM(h[1])] : null;
 }
 
-export default function CalendarView({ data, focusDate, initialAppointment, sampleOpenTimes = false }: { data: CalendarData; focusDate: string; initialAppointment?: string; /** Dev preview: work out open times in the browser. */ sampleOpenTimes?: boolean }) {
+export default function CalendarView({ data, focusDate, initialAppointment, initialTime, sampleOpenTimes = false }: { data: CalendarData; focusDate: string; initialAppointment?: string; initialTime?: string; /** Dev preview: work out open times in the browser. */ sampleOpenTimes?: boolean }) {
   const router = useRouter();
   const tz = data.timezone;
   const dates = useMemo(() => Array.from({ length: data.days }, (_, i) => addDays(data.from, i)), [data.from, data.days]);
@@ -39,7 +40,7 @@ export default function CalendarView({ data, focusDate, initialAppointment, samp
   const [now, setNow] = useState<Date | null>(null);
   const [selection, setSelection] = useState(initialAppointment ?? null);
   const selected = data.appointments.find((appointment) => appointment.id === selection);
-  const [booking, setBooking] = useState<{ date: string; time: string; serviceIds?: string[]; clientId?: string | null; staffId?: string | null } | null>(null);
+  const [booking, setBooking] = useState<{ date: string; time: string; serviceIds?: string[]; clientId?: string | null; staffId?: string | null } | null>(initialTime && data.can.book ? { date: focusDate, time: initialTime, staffId: data.viewStaff } : null);
   const [finding, setFinding] = useState<FindTimeStart | null>(null);
   const [closing, setClosing] = useState<{ a: CalAppointment; kind: CloseKind } | null>(null);
   const done = () => {
@@ -498,6 +499,7 @@ function AppointmentDetails({
         {OPEN_STATUSES.has(a.status) && a.depositRequired > a.depositPaid && <DepositReceived a={a} data={data} onDone={onDepositDone} />}
         {a.notes && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-background p-3 text-sm">{a.notes}</p>}
         {error && <p role="alert" className="mt-3 text-sm">{error}</p>}
+        {["checked_in", "in_service"].includes(a.status) && <ProcessingTimer key={a.id} appointmentId={a.id} />}
         {OPEN_STATUSES.has(a.status) ? (
           <div className="mt-5 flex flex-wrap gap-2">
             {data.can.book && nextStatus && (
