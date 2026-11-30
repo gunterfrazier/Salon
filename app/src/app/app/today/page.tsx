@@ -24,9 +24,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const date = isDateStr(sp.date) ? sp.date : today;
   // Default to your own day if you take appointments; "all" shows everyone.
   const staffParam = sp.staff === "all" ? null : sp.staff && /^[0-9a-f-]{36}$/.test(sp.staff) ? sp.staff : undefined;
-  const first = await loadCalendar(ctx, { from: date, view: "day", staff: staffParam === undefined ? null : staffParam });
-  const mineDefault = staffParam === undefined && first.stylists.length > 1 && first.stylists.some((s) => s.id === ctx.staff.id);
-  const data = mineDefault ? await loadCalendar(ctx, { from: date, view: "day", staff: ctx.staff.id }) : first;
+  const data = await loadCalendar(ctx, { from: date, view: "day", staff: staffParam, preferOwn: staffParam === undefined });
   const viewed = data.stylists.find((s) => s.id === data.viewStaff) ?? (data.stylists.length === 1 ? data.stylists[0] : null);
   const closure = closureForDate(date, tz, data.holidays, data.daysOff);
   const closed = !!closure && closure.kind !== "blocked_hours";
