@@ -65,11 +65,22 @@ export async function lastUsageFor(db: SupabaseClient, businessId: string, clien
  * Warnings for a client's next visit: products their last formula used more of
  * than is on hand now, e.g. "Last formula used 1.5 tubes (150%) of Kenra Color Permanent 6N; 1 on hand."
  */
-export async function supplyWarnings(db: SupabaseClient, businessId: string, clientId: string): Promise<string[]> {
+export async function lastFormulaStock(db: SupabaseClient, businessId: string, clientId: string) {
   const last = await lastUsageFor(db, businessId, clientId);
-  if (!last?.items.length) return [];
-  const { data, error } = await db.from("products").select(PRODUCT_COLS).eq("business_id", businessId).in("id", [...new Set(last.items.map((i) => i.productId))]);
+  if (!last?.items.length) return { known: false, warnings: [] as string[] };
+  const { data, error } = await db.from("products").select(PRODUCT_COLS).eq("business_id", businessId).in("id", [...new Set(last.items.map((item) => item.productId))]);
   if (error) throw new Error(error.message);
-  const products = new Map((data ?? []).map((r) => [r.id as string, toProduct(r as Row)]));
-  return supplyCheck(last.items, products).map((w) => `Last formula used ${usageLabel(w.needed, w.product.kind)} of ${lineTitle(w.product)} ${w.product.name}; ${qty(w.product.onHand)} on hand.`);
+  const products = new Map((data ?? []).map((row) => [row.id as string, toProduct(row as Row)]));
+  const warnings = supplyCheck(last.items, products).map((warning) =>
+    `Last formula used ${usageLabel(warning.needed, warning.product.kind)} of ${lineTitle(warning.product)} ${warning.product.name}; ${qty(warning.product.onHand)} on hand.`,
+  );
+  const known = last.items.every((item) => {
+    const product = products.get(item.productId);
+    return product && !product.archived && Number.isFinite(product.onHand);
+  });
+  return { known, warnings };
+}
+
+export async function supplyWarnings(db: SupabaseClient, businessId: string, clientId: string): Promise<string[]> {
+  return (await lastFormulaStock(db, businessId, clientId)).warnings;
 }

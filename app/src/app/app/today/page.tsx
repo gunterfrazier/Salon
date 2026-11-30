@@ -1,13 +1,14 @@
 import { AppNav } from "@/components/AppNav";
 import { getContext } from "@/lib/context";
 import { loadCalendar } from "@/lib/data/calendar";
-import { supplyWarnings } from "@/lib/data/inventory";
+import { lastFormulaStock } from "@/lib/data/inventory";
 import { closureForDate } from "@/lib/schedule/holidays";
-import { buildAgenda } from "@/lib/today/agenda";
+import { buildAgenda, nextActionable } from "@/lib/today/agenda";
 import { hoursFor } from "@/lib/staff/stylists";
 import { isDateStr, todayIn } from "@/lib/time/zone";
 import Link from "next/link";
 import { needsDisplayName } from "@/lib/staff/names";
+import { visibleClientIds } from "@/lib/data/client-scope";
 import TodayView from "./TodayView";
 
 export const metadata = { title: "Today" };
@@ -28,15 +29,24 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const closure = closureForDate(date, tz, data.holidays, data.daysOff);
   const closed = !!closure && closure.kind !== "blocked_hours";
   const agenda = buildAgenda({ ...data, hours: hoursFor(viewed, data.hours) }, date, new Date(), closed, !!viewed);
-  const supply: Record<string, string[]> = {};
-  await Promise.all(
-    agenda.items
-      .filter((i) => i.when !== "done")
-      .map(async (i) => {
-        const w = await supplyWarnings(ctx.supabase, ctx.business.id, i.appt.clientId).catch(() => []);
-        if (w.length) supply[i.appt.id] = w;
-      }),
+  const next = nextActionable(agenda);
+  const visible = await visibleClientIds(ctx);
+  const clientId = next?.appt.clientId;
+  const canSeeFormula = !!clientId && ctx.can("formulas") && (!visible || visible.has(clientId));
+  const stockByClient = new Map(
+    ctx.can("inventory.view")
+      ? [...new Set(agenda.items.filter((item) => item.when !== "done" || item === next).map((item) => item.appt.clientId))]
+          .filter((id) => !visible || visible.has(id))
+          .map((id) => [id, lastFormulaStock(ctx.supabase, ctx.business.id, id).catch(() => null)] as const)
+      : [],
   );
+  const [formula, stock, supplyEntries] = await Promise.all([
+    canSeeFormula
+      ? ctx.supabase.from("color_formulas").select("formula_text,developer").eq("business_id", ctx.business.id).eq("client_id", clientId).order("created_at", { ascending: false }).limit(1).maybeSingle()
+      : null,
+    clientId ? stockByClient.get(clientId) ?? null : null,
+    Promise.all([...stockByClient].map(async ([id, result]) => [id, (await result)?.warnings ?? []] as const)),
+  ]);
 
   return (
     <>
@@ -57,7 +67,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         today={today}
         timezone={tz}
         closureLabel={closed ? closure!.label : null}
-        supply={supply}
+        supply={Object.fromEntries(supplyEntries)}
+        preparation={{ formula: formula?.error ? undefined : formula?.data, stock, hasFormulaAccess: canSeeFormula, hasStockAccess: ctx.can("inventory.view") }}
         stylists={data.can.all ? data.stylists.map((s) => ({ id: s.id, name: s.name })) : []}
         viewStaff={data.viewStaff}
         staffNames={data.stylists.length > 1 && !data.viewStaff ? data.staffNames : null}

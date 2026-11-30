@@ -7,7 +7,7 @@ import CalendarView from "./CalendarView";
 export const metadata = { title: "Calendar" };
 export const dynamic = "force-dynamic";
 
-export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ date?: string; view?: string; staff?: string }> }) {
+export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ date?: string; view?: string; staff?: string; appointment?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   const view = sp.view === "week" ? "week" : sp.view === "month" ? "month" : "day";
@@ -18,7 +18,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <AppNav current="/app/calendar" businessName={ctx.business.name} />
-      <CalendarView data={data} focusDate={day} />
+      <CalendarView key={`${day}:${sp.appointment ?? ""}`} data={data} focusDate={day} initialAppointment={sp.appointment} />
     </>
   );
 }
