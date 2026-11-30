@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { StaffPageHeader } from "@/components/StaffPageHeader";
+import { Icon } from "@/components/TabBar";
 import { StatusChip } from "@/components/StatusChip";
 import { filterClients, FILTERS, matchesFilter, type ClientFilter, type ClientSummary } from "@/lib/clients/summary";
 import { fullName, money } from "@/lib/format";
@@ -40,17 +42,20 @@ export default function ClientsList({ clients, timezone, canCleanup = false }: {
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Clients <span className="text-base font-normal text-muted">({clients.length})</span></h1>
-        <div className="flex gap-2">
-          {canCleanup && <Link href="/app/settings/cleanup" className="rounded-lg border border-line px-3 py-2 text-sm">Clean up</Link>}
-          <Link href="/app/clients/import" className="rounded-lg border border-line px-3 py-2 text-sm">Import</Link>
-          <button onClick={() => setAdding(true)} className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent">+ Add client</button>
-        </div>
-      </div>
+      <StaffPageHeader title="Clients" description={`${clients.length} ${clients.length === 1 ? "client" : "clients"}`} actions={
+        <>
+          {canCleanup && <Link href="/app/settings/cleanup" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm">Clean up</Link>}
+          <Link href="/app/clients/import" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm">Import</Link>
+          <button onClick={() => setAdding(true)} className="min-h-11 rounded-lg bg-accent px-3 text-sm font-semibold text-on-accent">+ Add client</button>
+        </>
+      } />
 
-      <input className={`${input} mt-4`} placeholder="Search name, phone or email" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search clients" />
-      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter">
+      <section className="mt-4 space-y-3 rounded-2xl border border-line bg-surface p-3" aria-label="Search and filter clients">
+        <label className="relative block">
+          <Icon name="search" className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted" />
+          <input type="search" className={`${input} pl-10`} placeholder="Search name, phone or email" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search clients" />
+        </label>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter">
         {FILTERS.map((f) => (
           <button
             key={f.key}
@@ -61,15 +66,16 @@ export default function ClientsList({ clients, timezone, canCleanup = false }: {
             {f.label} <span className="opacity-75">{now ? count(f.key) : ""}</span>
           </button>
         ))}
-      </div>
+        </div>
+      </section>
 
       <ul className="mt-4 divide-y divide-line rounded-xl border border-line bg-surface">
         {shown.map((c) => (
           <li key={c.id}>
-            <Link href={`/app/clients/${c.id}`} className="flex flex-col gap-1 px-4 py-3 hover:bg-background sm:flex-row sm:items-center sm:justify-between">
-              <span className="min-w-0">
-                <span className="font-semibold">{fullName(c.firstName, c.lastName)}</span>
-                <span className="block text-sm text-muted">{[c.phone, c.email].filter(Boolean).join(" · ") || "No contact info"}</span>
+            <Link href={`/app/clients/${c.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 hover:bg-background focus-visible:outline-2 focus-visible:-outline-offset-2">
+              <span className="min-w-0 flex-1 basis-52">
+                <span className="break-words font-semibold">{fullName(c.firstName, c.lastName)}</span>
+                <span className="block wrap-anywhere text-sm text-muted">{[c.phone, c.email].filter(Boolean).join(" · ") || "No contact info"}</span>
                 {chips(c).length > 0 && (
                   <span className="mt-1 flex flex-wrap gap-1">{chips(c).map((x, i) => <StatusChip key={i} status={x.status} text={x.text} size="sm" />)}</span>
                 )}
@@ -78,6 +84,7 @@ export default function ClientsList({ clients, timezone, canCleanup = false }: {
                 Last visit {date(c.lastVisit)}
                 {c.nextVisit && <span className="block">Next {date(c.nextVisit)}</span>}
               </span>
+              <Icon name="chevron" className="size-4 shrink-0 text-muted" />
             </Link>
           </li>
         ))}

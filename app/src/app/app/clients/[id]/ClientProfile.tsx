@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { StatusChip } from "@/components/StatusChip";
@@ -60,18 +61,20 @@ export default function ClientProfile({ data, formsSlot }: { data: ClientProfile
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
       <div>
         <Link href="/app/clients" className="text-sm text-muted hover:underline">‹ Clients</Link>
-        <h1 className="mt-1 text-2xl font-bold">{fullName(client.firstName, client.lastName)}</h1>
-        <p className="text-sm text-muted">
-          {client.phone && <a href={`tel:${client.phone}`} className="underline">{client.phone}</a>}
-          {client.phone && client.email && " · "}
-          {client.email && <a href={`mailto:${client.email}`} className="underline">{client.email}</a>}
-        </p>
+        <StaffPageHeader title={fullName(client.firstName, client.lastName)} description={
+          <p className="wrap-anywhere">
+            {client.phone && <a href={`tel:${client.phone}`} className="underline">{client.phone}</a>}
+            {client.phone && client.email && " · "}
+            {client.email && <a href={`mailto:${client.email}`} className="underline">{client.email}</a>}
+          </p>
+        } actions={
+          <Link href={`/app/waitlist?client=${client.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm hover:bg-background">Add to waitlist</Link>
+        } />
         <p className="text-sm text-muted">
           {state.onTimeVisits.length + state.priorVisitCount} visits{state.priorVisitCount ? ` (${state.priorVisitCount} before Chairvana)` : ""} · client since {date(client.createdAt)}
         </p>
         {chips.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{chips.map((c, i) => <StatusChip key={i} status={c.status} text={c.text} />)}</div>}
         <p className="mt-1 text-xs text-muted">Times in {zoneLabel(tz)}</p>
-        <Link href={`/app/waitlist?client=${client.id}`} className="mt-2 inline-block rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background">Add to waitlist</Link>
       </div>
 
       {(openBalances.length > 0 || data.refundsOwed.length > 0) && (data.can.checkout || data.can.policy) && <Money data={data} date={date} />}

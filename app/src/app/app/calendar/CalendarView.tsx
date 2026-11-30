@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { StatusChip } from "@/components/StatusChip";
 import type { CalAppointment, CalendarData } from "@/lib/data/calendar-types";
 import { reviveClientState } from "@/lib/data/clients-shared";
@@ -106,17 +107,35 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Link aria-label="Previous" href={href(prevDate)} className="rounded-lg border border-line bg-surface px-3 py-2">‹</Link>
-          <Link href={href(data.today)} className="rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold">Today</Link>
-          <Link aria-label="Next" href={href(nextDate)} className="rounded-lg border border-line bg-surface px-3 py-2">›</Link>
-          <h1 className="ml-1 text-lg font-bold sm:text-xl">
-            {title}
-            <span className="block text-xs font-normal text-muted">{zoneLabel(tz, zonedToUtc(dates[0], 12 * 60, tz))}</span>
-          </h1>
+      <StaffPageHeader title="Calendar" actions={
+        <>
+          <button type="button" onClick={() => setFinding({})} className="min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold">
+            Find a time
+          </button>
+          {data.can.book && (
+            <button
+              type="button"
+              onClick={() => setBooking({ date: data.view === "day" ? data.from : focusDate, time: "" })}
+              className="min-h-11 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent"
+            >
+              + New appointment
+            </button>
+          )}
+        </>
+      } />
+      <section aria-label="Calendar controls" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-1" role="group" aria-label="Change calendar period">
+            <Link aria-label="Previous" href={href(prevDate)} className="rounded-lg border border-line px-3 py-2">‹</Link>
+            <Link href={href(data.today)} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold">Today</Link>
+            <Link aria-label="Next" href={href(nextDate)} className="rounded-lg border border-line px-3 py-2">›</Link>
+          </div>
+          <div className="min-w-0">
+            <h2 className="break-words text-base font-bold sm:text-lg">{title}</h2>
+            <p className="text-xs text-muted">{zoneLabel(tz, zonedToUtc(dates[0], 12 * 60, tz))}</p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <div className="flex rounded-lg border border-line bg-surface p-0.5 text-sm" role="group" aria-label="View">
             {(["day", "week", "month"] as const).map((v) => (
               <Link
@@ -151,25 +170,13 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
               {data.stylists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           )}
-          <button type="button" onClick={() => setFinding({})} className="rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold">
-            Find a time
-          </button>
-          {data.can.book && (
-            <button
-              type="button"
-              onClick={() => setBooking({ date: data.view === "day" ? data.from : focusDate, time: "" })}
-              className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent"
-            >
-              + New appointment
-            </button>
-          )}
         </div>
-      </div>
+      </section>
 
       {data.view === "month" ? (
         <MonthGrid data={data} dates={dates} monthFirst={monthFirst} href={href} />
       ) : (
-      <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-surface">
+      <div className="mt-3 overflow-x-auto rounded-2xl border border-line bg-surface">
         <div className={data.view === "week" ? "min-w-[760px]" : ""}>
           {/* Day headers */}
           <div className="flex border-b border-line">
@@ -429,7 +436,7 @@ function AppointmentDetails({
   const mins = (new Date(a.end).getTime() - new Date(a.start).getTime()) / 60000;
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
