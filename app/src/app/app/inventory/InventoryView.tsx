@@ -24,9 +24,11 @@ import {
   type Vendor,
 } from "@/lib/inventory/stock";
 import { addFromCatalog, archiveProduct, changeStock, saveProduct, type ProductFields } from "./actions";
+import type { Markup } from "@/lib/inventory/markup";
+import CatalogPricing from "./CatalogPricing";
 import BarcodeScanner from "./BarcodeScanner";
 
-type Tab = "stock" | "reorder" | "add";
+type Tab = "stock" | "reorder" | "add" | "pricing";
 const input = "w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base";
 const btn = "rounded-xl border border-line px-3 py-2 text-sm hover:bg-background disabled:opacity-50";
 const primary = "rounded-xl bg-foreground px-4 py-2.5 text-sm font-semibold text-background disabled:opacity-50";
@@ -72,7 +74,7 @@ export interface InventoryCan {
 }
 const Can = createContext<InventoryCan>({ manage: true, count: true, order: true });
 
-export default function InventoryView({ products, can = { manage: true, count: true, order: true }, location }: { location?: string; products: Product[]; can?: InventoryCan }) {
+export default function InventoryView({ products, can = { manage: true, count: true, order: true }, location, markup, batches = [] }: { markup?: Markup; batches?: { id: string; created_at: string }[]; location?: string; products: Product[]; can?: InventoryCan }) {
   const [type, setType] = useState<CatalogType | "all">("all");
   const [tab, setTab] = useState<Tab>(products.length || !can.manage ? "stock" : "add");
   const reorder = useMemo(() => reorderList(products), [products]);
@@ -87,9 +89,10 @@ export default function InventoryView({ products, can = { manage: true, count: t
           <p className="text-sm text-muted">{location ? `Stock at ${location}` : "Stock by location"} · Counted in containers or units.</p>
         </div>
       </header>
-      <nav aria-label="Inventory" className="flex gap-1 rounded-full border border-line bg-surface p-1 text-sm">
+      <nav aria-label="Inventory" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1 text-sm">
         {(
           [
+            ...(can.manage && markup ? [["pricing", "Pricing"] as const] : []),
             ["stock", `Stock · ${products.length}`],
             ...(can.order ? [["reorder", `Reorder${lowCount ? ` · ${lowCount}` : ""}`] as const] : []),
             ...(can.manage ? [["add", "+ Add"] as const] : []),
@@ -109,6 +112,7 @@ export default function InventoryView({ products, can = { manage: true, count: t
         </nav>
         <StockTab key={type} products={type === "all" ? products : products.filter((product) => catalogType(product) === type)} barcodeProducts={products} onAdd={() => setTab("add")} />
       </>}
+      {tab === "pricing" && markup && can.manage && <CatalogPricing products={products} markup={markup} batches={batches} />}
       {tab === "reorder" && <ReorderTab groups={reorder} />}
       {tab === "add" && can.manage && <AddTab products={products} onDone={() => setTab("stock")} />}
     </main>
@@ -271,6 +275,8 @@ const fieldsFrom = (p: Product | null, barcode = ""): ProductFields =>
         variantLabel: p.variantLabel ?? "",
         sku: p.sku ?? "",
         posHidden: p.posHidden ?? false,
+        catalogTags: p.catalogTags?.join(", ") ?? "",
+        priceOverride: p.priceOverrideCents == null ? "" : (p.priceOverrideCents / 100).toFixed(2),
         brand: p.brand,
         line: p.line ?? "",
         shade: p.shade ?? "",
@@ -409,6 +415,8 @@ function ProductForm({ product, barcode, onClose }: { product: Product | null; b
           <label className={label}>Product group<input className={`${input} mt-1`} value={f.catalogGroup ?? ""} onChange={set("catalogGroup")} maxLength={80} /></label>
           <label className={label}>Variant option<input className={`${input} mt-1`} value={f.variantLabel ?? ""} onChange={set("variantLabel")} placeholder="Travel size, black, 250 ml" maxLength={80} /></label>
           <label className={label}>SKU<input className={`${input} mt-1`} value={f.sku ?? ""} onChange={set("sku")} maxLength={64} /></label>
+          <label className={label}>Pricing tags<input className={`${input} mt-1`} value={f.catalogTags ?? ""} onChange={set("catalogTags")} placeholder="Travel, seasonal" /></label>
+          <label className={label}>Manual price override<input className={`${input} mt-1`} value={f.priceOverride ?? ""} onChange={set("priceOverride")} inputMode="decimal" /></label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.posHidden ?? false} onChange={(event) => setF({ ...f, posHidden: event.target.checked })} /> Hide from point of sale</label>
         </div>
       </details>

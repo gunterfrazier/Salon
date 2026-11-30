@@ -18,6 +18,9 @@ export interface Product {
   variantLabel?: string | null;
   sku?: string | null;
   posHidden?: boolean;
+  catalogTags?: string[];
+  priceOverrideCents?: number | null;
+  storefrontListed?: boolean;
   brand: string;
   line: string | null;
   shade: string | null;
