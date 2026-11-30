@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppNav } from "@/components/AppNav";
 import { ClientTabs } from "@/components/TabBar";
+import { ThemePreference } from "@/components/ThemePreference";
 import { BrandMark } from "@/components/Brand";
 import { whoAmI } from "@/lib/auth/whoami";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -61,6 +62,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           <h1 className="text-2xl font-semibold">Account</h1>
           <p className="text-sm text-muted">Signed in as {user.email}</p>
         </div>
+        <section className="rounded-xl border border-line bg-surface p-4">
+          <ThemePreference />
+        </section>
         {myName !== null && (
           <section className="rounded-xl border border-line bg-surface p-4">
             <NameForm name={myName} needed={needsDisplayName(myName, user.email)} autoFocus={sp.name === "1"} />

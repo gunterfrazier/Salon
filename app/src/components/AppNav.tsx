@@ -23,7 +23,7 @@ export async function AppNav({ current, businessName }: { current: string; busin
     <header className="border-b border-line bg-surface">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-2">
         <Link href="/app" className="flex min-w-0 items-center gap-3" aria-label={`${businessName} on Chairvana: home`}>
-          <BrandMark className="h-8 w-auto shrink-0" />
+          <BrandMark className="h-8 w-auto shrink-0 dark:text-water" />
           <span className="min-w-0">
             <span className="block text-[10px] text-muted">
               <Wordmark className="text-[10px]" />
