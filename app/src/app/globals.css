@@ -1,31 +1,42 @@
 @import "tailwindcss";
 
 :root {
-  /* Chairvana brand: Pearl Light / Soft Ivory / Obsidian, accented with water. */
-  --background: #f6f3ec;
-  --surface: #ffffff;
-  --foreground: #171513;
-  --muted: #5c5750;
-  --line: #e2dbcf;
-  --accent: #3f6a84;
-  --on-accent: #ffffff;
-  --closed: #ece7dd;
-  --chart-1: #3f6a84;
-  --water: #b9dcf2;
+  color-scheme: light;
+  --background: #f5f0e7;
+  --surface: #fffaf3;
+  --foreground: #2c182d;
+  --muted: #685565;
+  --line: #ded0d8;
+  --accent: #472640;
+  --on-accent: #fff4ec;
+  --closed: #eee5dc;
+  --chart-1: #75445f;
+  --water: #d5e84a;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f0f11;
-    --surface: #17171b;
-    --foreground: #f5efe6;
-    --muted: #a8a39b;
-    --line: #2a2a30;
-    --accent: #b9dcf2;
-    --on-accent: #0f0f11;
-    --closed: #131316;
-    --chart-1: #b9dcf2;
-    --water: #b9dcf2;
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme]), :root:not([data-theme]) *) {
+      @slot;
+    }
+  }
+}
+
+:root {
+  @variant dark {
+    color-scheme: dark;
+    --background: #19141b;
+    --surface: #2d2330;
+    --foreground: #f7eee4;
+    --muted: #cfbdcc;
+    --line: #594557;
+    --accent: #75445f;
+    --on-accent: #fff4ec;
+    --closed: #271f2a;
+    --chart-1: #c491b0;
   }
 }
 
@@ -56,9 +67,7 @@ body {
   background: var(--l-bg);
   color: var(--l-fg);
   border: 2px solid var(--l-border);
-}
-@media (prefers-color-scheme: dark) {
-  .status {
+  @variant dark {
     background: var(--d-bg);
     color: var(--d-fg);
     border-color: var(--d-border);
@@ -192,14 +201,14 @@ body {
 
 /* Always-dark brand surface (home page), whatever the device setting. */
 .brand-dark {
-  --background: #0f0f11;
-  --surface: #17171b;
-  --foreground: #f5efe6;
-  --muted: #a8a39b;
-  --line: #2a2a30;
-  --accent: #b9dcf2;
-  --on-accent: #0f0f11;
-  --water: #b9dcf2;
+  --background: #19141b;
+  --surface: #2d2330;
+  --foreground: #f7eee4;
+  --muted: #cfbdcc;
+  --line: #594557;
+  --accent: #75445f;
+  --on-accent: #fff4ec;
+  --water: #d5e84a;
   color-scheme: dark;
   background: var(--background);
   color: var(--foreground);

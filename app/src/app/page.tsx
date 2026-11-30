@@ -1,7 +1,7 @@
-/* eslint-disable @next/next/no-img-element -- static brand art */
 import { cookies } from "next/headers";
 import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
+import { BrandMark, Wordmark } from "@/components/Brand";
 import TideMark from "@/components/landing/TideMark";
 
 export const metadata = {
@@ -37,8 +37,8 @@ export default async function Home() {
     <div className="brand-dark min-h-dvh">
       <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
         <Link href="/" className="flex items-center gap-3" aria-label="Chairvana home">
-          <img src="/brand/mark-ivory.png" alt="" width={327} height={305} className="h-8 w-auto" />
-          <span className="font-wordmark text-sm tracking-[0.3em]">CHAIRVANA</span>
+          <BrandMark className="h-8 w-auto text-water" />
+          <Wordmark className="text-lg" />
         </Link>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-1 text-sm">
           <a href="#owners" className="rounded-full px-3 py-2 text-muted hover:text-foreground">For salons</a>
