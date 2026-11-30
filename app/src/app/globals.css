@@ -246,3 +246,7 @@ body:has([aria-label="Screen settings"]) .cv-badge {
     bottom: calc(9.5rem + env(safe-area-inset-bottom));
   }
 }
+
+body:has(.public-salon) .cv-badge {
+  display: none;
+}

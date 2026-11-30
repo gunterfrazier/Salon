@@ -46,7 +46,7 @@ export interface Adjustments {
 export interface PricedLine extends PriceLine {
   /** Price after any custom override. */
   listPrice: Cents;
-  discounts: { source: "bundle" | "manual"; label: string; amount: Cents }[];
+  discounts: { source: "bundle" | "manual" | "promo"; label: string; amount: Cents }[];
   finalPrice: Cents;
 }
 
