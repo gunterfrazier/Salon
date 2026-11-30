@@ -17,14 +17,14 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[95dvh] w-full max-w-lg flex-col rounded-t-2xl bg-surface sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col rounded-t-2xl border border-line bg-surface shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between shrink-0 border-b border-line px-4 py-3 sm:px-5">
           <h2 className="text-lg font-bold">{title}</h2>
           <button onClick={onClose} className="rounded-lg px-2 py-1 text-xl" aria-label="Close">×</button>
         </div>
-        <div className="space-y-5 overflow-y-auto px-5 py-4">{children}</div>
-        <div className="border-t border-line px-5 py-3">{footer}</div>
+        <div className="space-y-5 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">{children}</div>
+        <div className="shrink-0 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">{footer}</div>
       </div>
     </div>
   );

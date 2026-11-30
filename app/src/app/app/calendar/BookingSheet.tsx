@@ -215,20 +215,20 @@ export default function BookingSheet({
   const standingChips = mode === "existing" && clientState ? clientChips(state, data.policy, new Date()).chips : mode === "new" ? [{ status: "new_client" as const }] : [];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="book-title"
-        className="flex max-h-[95dvh] w-full max-w-2xl flex-col rounded-t-2xl bg-surface sm:rounded-2xl"
+        className="flex max-h-[calc(100dvh-1rem)] w-full max-w-2xl flex-col rounded-t-2xl border border-line bg-surface shadow-xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
+        <div className="flex items-center justify-between shrink-0 border-b border-line px-4 py-3 sm:px-5">
           <h2 id="book-title" className="text-lg font-bold">New appointment</h2>
           <button onClick={onClose} className="rounded-lg px-2 py-1 text-xl" aria-label="Close">×</button>
         </div>
 
-        <div className="space-y-6 overflow-y-auto px-5 py-4">
+        <div className="space-y-6 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           {/* Client */}
           {data.stylists.length > 1 && (
             <section className="space-y-2">
@@ -484,7 +484,7 @@ export default function BookingSheet({
           </label>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-line px-5 py-3">
+        <div className="flex items-center justify-between gap-3 shrink-0 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
           <p className="text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="rounded-lg px-4 py-2.5">Cancel</button>
