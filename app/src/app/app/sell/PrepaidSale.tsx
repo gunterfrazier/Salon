@@ -114,7 +114,7 @@ export function GiftCardSaleForm({ clients, methods }: { clients: Client[]; meth
       </label>
       <ClientPicker clients={clients} value={buyer} onChange={setBuyer} label="Bought by (optional client)" />
       <Payment methods={methods} method={method} setMethod={setMethod} reference={reference} setReference={setReference} />
-      {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="staff-error">{error}</p>}
       <button
         disabled={pending || !(cents >= 100)}
         onClick={() =>
