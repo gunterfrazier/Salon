@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
+import Image from "next/image";
 import SiteFooter from "@/components/SiteFooter";
 import { BrandMark, Wordmark } from "@/components/Brand";
 import { BOOKING_COPY } from "@/lib/site";
@@ -39,13 +40,22 @@ export default async function Home() {
             </h1>
             <p className="mt-5 max-w-md text-lg text-muted">{BOOKING_COPY.description}</p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/join" className="rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent">Join early access</Link>
+              <Link href="/demo" className="rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent">Try a sample salon</Link>
+              <Link href="/join" className="rounded-xl border border-muted px-5 py-3 font-semibold hover:bg-surface">Join early access</Link>
               <Link href="/find" className="rounded-xl border border-muted px-5 py-3 font-semibold hover:bg-surface">Find a salon</Link>
             </div>
           </div>
 
           <div className="rounded-3xl bg-[#2c182d] p-6 text-[#f5f0e7] sm:p-8">
             <h2 className="text-xl font-bold">A color appointment, start to finish</h2>
+            <Image
+              src="/brand/sample-today.png"
+              alt="Sample Today screen with the next color appointment, previous formula, and stock check"
+              width={1200}
+              height={630}
+              sizes="(min-width: 768px) 40vw, 90vw"
+              className="mt-4 h-auto w-full rounded-xl border border-[#795c74]"
+            />
             <ol className="mt-5 space-y-3">
               {appointment.map(({ title, detail }) => (
                 <li key={title} className="rounded-xl border border-[#795c74] bg-[#3b233b] p-4">
