@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeJoinCode } from "@/lib/team/codes";
@@ -19,12 +19,11 @@ export default async function JoinSalonPage({ searchParams }: { searchParams: Pr
     .limit(20);
   type Row = { id: string; status: string; created_at: string; businesses: { name: string } | null };
   return (
-    <>
-      <AppNav current="/app/join-salon" businessName={ctx.business.name} />
+    <StaffShell current="/app/join-salon">
       <JoinSalonView
         code={normalizeJoinCode(sp.code)}
         requests={((data ?? []) as unknown as Row[]).map((r) => ({ id: r.id, status: r.status, salon: r.businesses?.name ?? "Salon", at: r.created_at }))}
       />
-    </>
+    </StaffShell>
   );
 }

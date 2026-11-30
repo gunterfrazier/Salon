@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { cleanOwnPrices } from "@/lib/staff/stylists";
 import ServicesEditor, { type EditorGroup, type EditorService, type EditorStylist } from "./ServicesEditor";
@@ -41,9 +41,8 @@ export default async function ServicesPage() {
   }));
   const stylists: EditorStylist[] = (staff ?? []).map((s) => ({ id: s.id, name: s.display_name, serviceIds: (s.service_ids as string[] | null)?.length ? (s.service_ids as string[]) : null, own: cleanOwnPrices(s.service_prices) }));
   return (
-    <>
-      <AppNav current="/app/settings/services" businessName={ctx.business.name} />
+    <StaffShell current="/app/settings/services">
       <ServicesEditor groups={groups} services={services} stylists={stylists} stylistPricing={!!biz?.stylist_pricing} />
-    </>
+    </StaffShell>
   );
 }

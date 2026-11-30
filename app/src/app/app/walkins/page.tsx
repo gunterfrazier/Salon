@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadLine } from "@/lib/walkins/server";
@@ -21,14 +21,13 @@ export default async function WalkinsPage() {
   type Svc = { id: string; name: string; sort: number; is_add_on: boolean; service_categories: { sort: number } | null };
   const menu = ((svcs ?? []) as unknown as Svc[]).filter((s) => !s.is_add_on).sort((a, b) => (a.service_categories?.sort ?? 99) - (b.service_categories?.sort ?? 99) || a.sort - b.sort).map((s) => ({ id: s.id, name: s.name }));
   return (
-    <>
-      <AppNav current="/app/walkins" businessName={ctx.business.name} />
+    <StaffShell current="/app/walkins">
       <WalkinsView
         view={{ ...view, prediction: undefined }}
         menu={menu}
         team={(staff ?? []).map((s) => ({ id: s.id as string, name: s.display_name as string, commission: s.pay_type === "commission" }))}
         canSetUp={ctx.can("settings.payments")}
       />
-    </>
+    </StaffShell>
   );
 }

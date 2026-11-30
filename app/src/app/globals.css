@@ -221,6 +221,12 @@ body {
   }
 }
 
+@media (640px <= width < 768px) {
+  body:has(.staff-tabbar) {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* TV screens: a remote's arrow keys move focus, so show where it is, big and clear. */
 .tv-focus :is(button, a, input, select):focus-visible {
   outline: 4px solid var(--color-accent, currentColor);
@@ -243,6 +249,15 @@ body:has([aria-label="Screen settings"]) .cv-badge {
     bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
   body:has(.tabbar):has(.fixed.inset-x-0.bottom-0:not(.tabbar)) .cv-badge {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (640px <= width < 768px) {
+  body:has(.staff-tabbar) .cv-badge {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+  body:has(.staff-tabbar):has(.fixed.inset-x-0.bottom-0:not(.tabbar)) .cv-badge {
     bottom: calc(9.5rem + env(safe-area-inset-bottom));
   }
 }

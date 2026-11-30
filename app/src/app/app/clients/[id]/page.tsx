@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
 import { loadClientProfile } from "@/lib/data/client-profile";
 import { money } from "@/lib/format";
@@ -53,9 +53,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     ) : null;
   const items: ClientFormItem[] = (forms ?? []).map((f) => ({ id: f.id, token: f.token, title: f.title, status: f.status, createdAt: f.created_at, completedAt: f.completed_at, fields: f.fields, answers: f.answers, signature: f.signature }));
   return (
-    <>
-      <AppNav current="/app/clients" businessName={ctx.business.name} />
+    <StaffShell current="/app/clients">
       <ClientProfile data={data} formsSlot={<>{prepaid}<ClientForms clientId={id} forms={items} templates={templates ?? []} canEdit={ctx.can("clients.edit")} tz={ctx.business.timezone} /></>} />
-    </>
+    </StaffShell>
   );
 }

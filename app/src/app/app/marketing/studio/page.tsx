@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { branding } from "@/lib/branding";
 import { requirePermission } from "@/lib/context";
 import { loadCalendar } from "@/lib/data/calendar";
@@ -67,8 +67,7 @@ export default async function StudioPage() {
 
   const site = process.env.SITE_URL ?? "https://chairvana.app";
   return (
-    <>
-      <AppNav current="/app/marketing" businessName={ctx.business.name} />
+    <StaffShell current="/app/marketing">
       <StudioView
         salon={ctx.business.name}
         bookUrl={`${site}/s/${b?.slug}/book`}
@@ -81,6 +80,6 @@ export default async function StudioPage() {
         openings={openings}
         wrapped={wrapped}
       />
-    </>
+    </StaffShell>
   );
 }

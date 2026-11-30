@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
 import { loadCalendar } from "@/lib/data/calendar";
 import { isDateStr, startOfWeek, todayIn } from "@/lib/time/zone";
@@ -18,9 +18,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const time = !sp.appointment && sp.time && /^([01]\d|2[0-3]):[0-5]\d$/.test(sp.time) && view === "day" && data.can.book ? sp.time : undefined;
 
   return (
-    <>
-      <AppNav current="/app/calendar" businessName={ctx.business.name} />
+    <StaffShell current="/app/calendar">
       <CalendarView key={`${day}:${sp.appointment ?? ""}:${time ?? ""}`} data={data} focusDate={day} initialAppointment={sp.appointment} initialTime={time} />
-    </>
+    </StaffShell>
   );
 }

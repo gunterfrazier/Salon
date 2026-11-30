@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { roleLabel } from "@/lib/auth/permissions";
 import { getContext } from "@/lib/context";
 import { daysLeft, licenseStatus, lookupLink } from "@/lib/licenses/rules";
@@ -43,8 +43,7 @@ export default async function LicensesPage() {
   });
   const all = (people ?? []) as Row[];
   return (
-    <>
-      <AppNav current="/app/licenses" businessName={ctx.business.name} />
+    <StaffShell current="/app/licenses">
       <LicensesView
         salon={ctx.business.name}
         mine={all.filter((l) => l.auth_user_id === ctx.user.id).map(card)}
@@ -63,6 +62,6 @@ export default async function LicensesPage() {
             licenses: all.filter((l) => l.auth_user_id && l.auth_user_id === t.auth_user_id).map(card),
           }))}
       />
-    </>
+    </StaffShell>
   );
 }

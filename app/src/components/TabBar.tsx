@@ -75,18 +75,27 @@ export function Icon({ name, className = "size-6" }: { name: "today" | "calendar
 }
 
 export type Tab = { href: string; label: string; icon: Parameters<typeof Icon>[0]["name"] };
+type MenuLink = { href: string; label: string };
 
 /**
  * Bottom tab bar on phones (hidden from the small-tablet width up), like most
  * booking apps. `more` items open in a sheet above the bar.
  */
-export function TabBar({ tabs, current, more = [], label = "Main" }: { tabs: Tab[]; current: string; more?: { href: string; label: string }[]; label?: string }) {
+export function TabBar({ tabs, current, more = [], moreGroups = [], label = "Main", staff = false }: {
+  tabs: Tab[];
+  current: string;
+  more?: MenuLink[];
+  moreGroups?: { label: string; links: MenuLink[] }[];
+  label?: string;
+  staff?: boolean;
+}) {
   const active = (href: string) => current === href || (href !== "/app" && current.startsWith(`${href}/`));
-  const moreActive = more.some((m) => active(m.href));
+  const groups = more.length ? [{ label: "", links: more }, ...moreGroups] : moreGroups;
+  const moreActive = groups.some((group) => group.links.some((link) => active(link.href)));
   const item = "flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px]";
   return (
     <>
-      <nav aria-label={label} className="tabbar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+      <nav aria-label={label} className={`tabbar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur ${staff ? "staff-tabbar md:hidden" : "sm:hidden"}`}>
         <div className="mx-auto flex max-w-lg items-stretch gap-1 px-2 pt-1.5 pb-1.5">
           {tabs.map((t) => (
             <Link key={t.href} href={t.href} aria-current={active(t.href) ? "page" : undefined} className={`${item} ${active(t.href) ? "font-semibold text-foreground" : "text-muted"}`}>
@@ -96,7 +105,7 @@ export function TabBar({ tabs, current, more = [], label = "Main" }: { tabs: Tab
               {t.label}
             </Link>
           ))}
-          {more.length > 0 && (
+          {groups.length > 0 && (
             <MoreMenu
               className="group relative flex flex-1"
               summary={
@@ -108,11 +117,16 @@ export function TabBar({ tabs, current, more = [], label = "Main" }: { tabs: Tab
               </summary>
               }
             >
-              <div className="absolute bottom-full right-0 mb-2 w-56 overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
-                {more.map((m) => (
-                  <Link key={m.href} href={m.href} aria-current={active(m.href) ? "page" : undefined} className={`block px-4 py-3 text-sm ${active(m.href) ? "bg-background font-semibold" : "hover:bg-background"}`}>
-                    {m.label}
-                  </Link>
+              <div className="absolute bottom-full right-0 mb-2 max-h-[calc(100dvh-8rem)] w-56 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-xl">
+                {groups.map(({ label, links }) => (
+                  <div key={label} className="border-line [&+div]:border-t">
+                    {label && <p className="px-4 pt-3 text-xs font-semibold text-muted">{label}</p>}
+                    {links.map((link) => (
+                      <Link key={link.href} href={link.href} aria-current={active(link.href) ? "page" : undefined} className={`block px-4 py-3 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 ${active(link.href) ? "bg-background font-semibold" : "hover:bg-background"}`}>
+                        {link.label}
+                      </Link>
+                    ))}
+                  </div>
                 ))}
               </div>
             </MoreMenu>

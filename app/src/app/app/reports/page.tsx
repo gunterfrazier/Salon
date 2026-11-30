@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { loadReport } from "@/lib/data/reports";
 import { previousRange } from "@/lib/reports/build";
@@ -22,10 +22,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     ctx.supabase.from("businesses").select("accounting").eq("id", ctx.business.id).single(),
   ]);
   return (
-    <>
-      <AppNav current="/app/reports" businessName={ctx.business.name} />
+    <StaffShell current="/app/reports">
       <ReportView r={report} prev={prev} range={r.key} zone={zoneLabel(tz)} />
       {ctx.can("settings.payments") && <AccountsForm initial={cleanAccounts(acct?.accounting as Record<string, unknown> | null)} />}
-    </>
+    </StaffShell>
   );
 }

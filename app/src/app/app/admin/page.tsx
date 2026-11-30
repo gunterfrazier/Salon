@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
 import { isPlatformAdmin, type Application } from "@/lib/platform/salons";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,13 +18,12 @@ export default async function AdminPage() {
     db.from("businesses").select("id,name,slug,status,listed,city,state,created_at,lat").order("created_at"),
   ]);
   return (
-    <>
-      <AppNav current="/app/admin" businessName={ctx.business.name} />
+    <StaffShell current="/app/admin">
       <AdminView
         mySalon={ctx.business.id}
         applications={(apps ?? []) as (Application & { decision_note: string | null; business_id: string | null })[]}
         salons={(salons ?? []).map((s) => ({ id: s.id, name: s.name, slug: s.slug, status: s.status, listed: s.listed, place: [s.city, s.state].filter(Boolean).join(", "), located: s.lat != null }))}
       />
-    </>
+    </StaffShell>
   );
 }

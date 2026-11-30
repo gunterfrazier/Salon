@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { mediaUrl } from "@/lib/media";
 import { cleanPlaylist, cleanSettings } from "@/lib/screens/slides";
@@ -21,8 +21,7 @@ export default async function ScreensPage() {
   };
   const site = process.env.SITE_URL ?? "https://chairvana.app";
   return (
-    <>
-      <AppNav current="/app/screens" businessName={ctx.business.name} />
+    <StaffShell current="/app/screens">
       <ScreensView
         screens={(screens ?? []).map((s) => {
           const audience = s.audience === "staff" ? ("staff" as const) : ("public" as const);
@@ -30,6 +29,6 @@ export default async function ScreensPage() {
         })}
         media={(media ?? []).map((m) => ({ id: m.id, url: mediaUrl(m.path)!, title: m.title, source: m.source as "upload" | "studio" | "brand", kind: (m.kind === "video" ? "video" : "image") as "image" | "video" }))}
       />
-    </>
+    </StaffShell>
   );
 }

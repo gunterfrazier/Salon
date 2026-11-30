@@ -1,4 +1,4 @@
-import { TodayAccount, TodayRail } from "@/components/TodayNavigation";
+import { StaffAccount, StaffFrame } from "@/components/StaffNavigation";
 import { notFound } from "next/navigation";
 import TodayView from "@/app/app/today/TodayView";
 import type { CalAppointment } from "@/lib/data/calendar-types";
@@ -48,13 +48,12 @@ export default async function DevToday({ searchParams }: { searchParams: Promise
     { href: "/app/inventory", label: "Inventory" }, { href: "/app/settings/salon", label: "Salon" },
     { href: "/app/waitlist", label: "Waitlist" },
   ];
-  return <div className="min-h-dvh md:grid md:grid-cols-[10rem_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)]">
-    <TodayRail links={links} />
-    <TodayView controls={<TodayAccount salon="Juniper & Ash Salon" name="Morgan Blake" canSwitch />} agenda={agenda} today={today} timezone={TZ} closureLabel={null} basePath="/dev/today" preparation={{
+  return <StaffFrame links={links} current="/app/today" salon="Juniper & Ash Salon" name="Morgan Blake" canSwitch accountInContent>
+    <TodayView controls={<StaffAccount salon="Juniper & Ash Salon" name="Morgan Blake" canSwitch />} agenda={agenda} today={today} timezone={TZ} closureLabel={null} basePath="/dev/today" preparation={{
     formula: { formula_text: "Wella Koleston Perfect 5/0 + 5/73 (1:1)", developer: "20 vol" },
     stock: { known: params.stock === "known" || params.stock === "low", warnings },
     hasFormulaAccess: true,
     hasStockAccess: true,
   }} />
-  </div>;
+  </StaffFrame>;
 }

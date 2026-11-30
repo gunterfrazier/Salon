@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { cleanOverrides, cleanPersonal } from "@/lib/auth/permissions";
 import { requirePermission } from "@/lib/context";
 import TeamView from "./TeamView";
@@ -24,8 +24,7 @@ export default async function TeamPage() {
   const checkedAt = new Date().getTime();
   const stylists = toStylists((data ?? []) as unknown as StaffRow[], { includeUnbookable: true });
   return (
-    <>
-      <AppNav current="/app/team" businessName={ctx.business.name} />
+    <StaffShell current="/app/team">
       <TeamView
         me={ctx.staff.id}
         isOwner={ctx.staff.role === "owner"}
@@ -45,6 +44,6 @@ export default async function TeamPage() {
           };
         })}
       />
-    </>
+    </StaffShell>
   );
 }

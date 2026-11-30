@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { visibleClientIds } from "@/lib/data/client-scope";
 import { loadPublicServices } from "@/lib/data/public-booking";
@@ -21,8 +21,7 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
   ]);
   const visible = (clients ?? []).filter((c) => !scope || scope.has(c.id));
   return (
-    <>
-      <AppNav current="/app/waitlist" businessName={ctx.business.name} />
+    <StaffShell current="/app/waitlist">
       <WaitlistView
         items={items}
         services={services.filter((s) => !s.is_add_on).map((s) => ({ id: s.id, name: s.name, category: s.category }))}
@@ -31,6 +30,6 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
         today={todayIn(ctx.business.timezone)}
         initialClient={sp.client ?? null}
       />
-    </>
+    </StaffShell>
   );
 }

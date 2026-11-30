@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import CleanupView, { type CleanupClient } from "./CleanupView";
 
@@ -37,9 +37,8 @@ export default async function CleanupPage() {
   }));
 
   return (
-    <>
-      <AppNav current="/app/clients" businessName={ctx.business.name} />
+    <StaffShell current="/app/clients">
       <CleanupView clients={rows} tz={ctx.business.timezone} />
-    </>
+    </StaffShell>
   );
 }

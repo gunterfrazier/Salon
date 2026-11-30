@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import SalonProfileForm from "./SalonProfileForm";
 import BrandingForm from "./BrandingForm";
@@ -27,8 +27,7 @@ export default async function SalonSettingsPage() {
     { label: "Transfer future appointments", href: "/app/calendar", detail: "Re-enter upcoming bookings and blocks manually. Review existing deposits and avoid sending a duplicate confirmation before you share the new link." },
   ];
   return (
-    <>
-      <AppNav current="/app/settings/salon" businessName={ctx.business.name} />
+    <StaffShell current="/app/settings/salon">
       {ctx.staff.role === "owner" && (
         <section aria-labelledby="setup-title" className="mx-auto max-w-2xl px-4 pt-6">
           <details className="rounded-xl border border-line bg-surface p-4">
@@ -59,6 +58,6 @@ export default async function SalonSettingsPage() {
         photos={(photos ?? []).map((p) => ({ id: p.id, url: mediaUrl(p.path)!, caption: p.caption, staff: (p.staff as unknown as { display_name: string } | null)?.display_name ?? null }))}
         stylists={(staff ?? []).map((x) => ({ id: x.id, name: x.display_name }))}
       />
-    </>
+    </StaffShell>
   );
 }
