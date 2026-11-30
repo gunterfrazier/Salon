@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { loadProducts } from "@/lib/data/inventory";
 import { cleanMarkup, emptyMarkup } from "@/lib/inventory/markup";
@@ -17,9 +17,8 @@ export default async function InventoryPage() {
     manage ? createAdminClient().from("catalog_price_batches").select("id,created_at").eq("business_id", ctx.business.id).is("undone_at", null).order("created_at", { ascending: false }).limit(5) : Promise.resolve({ data: null }),
   ]);
   return (
-    <>
-      <AppNav current="/app/inventory" businessName={ctx.business.name} />
+    <StaffShell current="/app/inventory">
       <InventoryView products={products} location={ctx.business.name} markup={manage ? cleanMarkup(business?.catalog_pricing) ?? emptyMarkup : undefined} batches={batches ?? []} can={{ manage: ctx.can("inventory.manage"), count: ctx.can("inventory.count"), order: ctx.can("inventory.order") }} />
-    </>
+    </StaffShell>
   );
 }

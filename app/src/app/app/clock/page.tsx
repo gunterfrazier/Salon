@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
 import { cleanClockSettings, hoursBy, weekOf } from "@/lib/clock/rules";
 import { loadEntries, openEntry } from "@/lib/clock/server";
@@ -41,8 +41,7 @@ export default async function ClockPage({ searchParams }: { searchParams: Promis
   const totals = hoursBy(rows.filter((r) => r.minutes !== null).map((r) => ({ staffId: r.staffId, date: r.date, minutes: r.minutes! })), settings);
 
   return (
-    <>
-      <AppNav current="/app/clock" businessName={ctx.business.name} />
+    <StaffShell current="/app/clock">
       <ClockView
         me={ctx.staff.id}
         manage={manage}
@@ -58,6 +57,6 @@ export default async function ClockPage({ searchParams }: { searchParams: Promis
         totals={totals.map((t) => ({ ...t, name: names.get(t.staffId) ?? "Former team member" }))}
         people={(staff ?? []).filter((s) => s.active).map((s) => ({ id: s.id as string, name: s.display_name as string }))}
       />
-    </>
+    </StaffShell>
   );
 }

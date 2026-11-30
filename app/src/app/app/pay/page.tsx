@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
 import { MANUAL_METHODS } from "@/lib/data/calendar";
 import { loadPay, payRange } from "@/lib/data/pay";
@@ -21,9 +21,8 @@ export default async function PayPage({ searchParams }: { searchParams: Promise<
     ctx.supabase.from("businesses").select("rent_settings").eq("id", ctx.business.id).single(),
   ]);
   return (
-    <>
-      <AppNav current="/app/pay" businessName={ctx.business.name} />
+    <StaffShell current="/app/pay">
       <PayView data={data} range={r} today={today} manage={all} methods={MANUAL_METHODS} rentSettings={cleanRentSettings(b?.rent_settings)} />
-    </>
+    </StaffShell>
   );
 }

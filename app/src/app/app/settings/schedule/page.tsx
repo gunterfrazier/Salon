@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { loadDaysOff } from "@/lib/data/schedule";
 import { mergeHolidays } from "@/lib/schedule/holidays";
@@ -20,8 +20,7 @@ export default async function SchedulePage() {
   ]);
   const people = toStylists((staff ?? []) as StaffRow[]);
   return (
-    <>
-      <AppNav current="/app/settings/schedule" businessName={ctx.business.name} />
+    <StaffShell current="/app/settings/schedule">
       <ScheduleSettings
         businessName={ctx.business.name}
         timezone={ctx.business.timezone}
@@ -31,6 +30,6 @@ export default async function SchedulePage() {
         personal={(personal ?? []).map((t) => ({ id: t.id, start: new Date(t.start_at).toISOString(), end: new Date(t.end_at).toISOString(), reason: t.reason, allDay: t.all_day, who: people.find((p) => p.id === t.staff_id)?.name ?? "Team member" }))}
         people={people.length > 1 ? people.map((p) => ({ id: p.id, name: p.name })) : []}
       />
-    </>
+    </StaffShell>
   );
 }

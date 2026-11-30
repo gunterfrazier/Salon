@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
 import { offerLink } from "@/lib/sick/server";
 import { SICK_OPTIONS } from "@/lib/sick/rules";
@@ -66,14 +66,13 @@ export default async function OutSickPage() {
         }),
     }));
   return (
-    <>
-      <AppNav current="/app/out-sick" businessName={ctx.business.name} />
+    <StaffShell current="/app/out-sick">
       <OutSickView
         me={ctx.staff.id}
         today={today}
         people={(team ?? []).filter((t) => others || t.id === ctx.staff.id).map((t) => ({ id: t.id as string, name: t.display_name as string }))}
         days={cards}
       />
-    </>
+    </StaffShell>
   );
 }

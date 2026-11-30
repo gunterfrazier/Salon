@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 
 export const metadata = { title: "Front desk" };
@@ -16,8 +16,7 @@ export default async function FrontDeskPage() {
   const { data } = await ctx.supabase.from("screens").select("id,name,audience").eq("business_id", ctx.business.id).order("sort").order("created_at");
   const screens = data ?? [];
   return (
-    <>
-      <AppNav current="/app/front-desk" businessName={ctx.business.name} />
+    <StaffShell current="/app/front-desk">
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
         <header>
           <h1 className="font-display text-3xl">Front desk</h1>
@@ -55,6 +54,6 @@ export default async function FrontDeskPage() {
           )}
         </section>
       </main>
-    </>
+    </StaffShell>
   );
 }

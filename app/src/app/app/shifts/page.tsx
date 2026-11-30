@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
 import { weekOf } from "@/lib/clock/rules";
 import { addDays, addMonths, isDateStr, toHHMM, todayIn, wallParts, zonedToUtc } from "@/lib/time/zone";
@@ -79,8 +79,7 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
   }
   const local = (iso: string) => wallParts(new Date(iso), tz);
   return (
-    <>
-      <AppNav current="/app/shifts" businessName={ctx.business.name} />
+    <StaffShell current="/app/shifts">
       <ShiftsView
         coverage={<CoverageRules key={week} coverage={coverage} rules={rules} manage={manage} month={month} selected={selected} audit={audit ?? []} week={week} location={ctx.business.name} />}
         timeOff={<TimeOff manage={manage} today={today} rows={requestsForViewer.map((request) => ({
@@ -105,6 +104,6 @@ export default async function ShiftsPage({ searchParams }: { searchParams: Promi
           return { id: s.id as string, staffId: s.staff_id as string, date: a.date, start: toHHMM(a.minutes), end: toHHMM(b.minutes), minutes: Math.round((Date.parse(s.ends_at) - Date.parse(s.starts_at)) / 60000), note: s.note as string | null, conflict: conflicts.has(s.id), published: !!s.published_at, revision: Number(s.revision) };
         })}
       />
-    </>
+    </StaffShell>
   );
 }

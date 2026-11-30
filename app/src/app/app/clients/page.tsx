@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
 import { loadClientList } from "@/lib/data/client-list";
 import ClientsList from "./ClientsList";
@@ -10,9 +10,8 @@ export default async function ClientsPage() {
   const ctx = await getContext();
   const clients = await loadClientList(ctx);
   return (
-    <>
-      <AppNav current="/app/clients" businessName={ctx.business.name} />
+    <StaffShell current="/app/clients">
       <ClientsList clients={clients} timezone={ctx.business.timezone} canCleanup={ctx.can("team.manage")} />
-    </>
+    </StaffShell>
   );
 }

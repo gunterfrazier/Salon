@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { mergeNotificationSettings } from "@/lib/notify/settings";
 import MarketingView from "./MarketingView";
@@ -19,8 +19,7 @@ export default async function MarketingPage() {
   ]);
   const live = (uses ?? []).filter((u) => (u.appointments as unknown as { status: string } | null)?.status !== "cancelled");
   return (
-    <>
-      <AppNav current="/app/marketing" businessName={ctx.business.name} />
+    <StaffShell current="/app/marketing">
       <MarketingView
         salon={ctx.business.name}
         pageUrl={`${site}/s/${b?.slug}`}
@@ -32,6 +31,6 @@ export default async function MarketingPage() {
         services={services ?? []}
         loyalty={loyaltySettings(b?.loyalty)}
       />
-    </>
+    </StaffShell>
   );
 }

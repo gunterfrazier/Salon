@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { configuredSender } from "@/lib/notify/provider";
 import { mergeNotificationSettings } from "@/lib/notify/settings";
@@ -35,8 +35,7 @@ export default async function NotificationsPage() {
   const { data: devices } = await ctx.supabase.from("push_subscriptions").select("endpoint,device,last_ok_at").eq("staff_id", ctx.staff.id);
   const sender = configuredSender();
   return (
-    <>
-      <AppNav current="/app/settings/notifications" businessName={ctx.business.name} />
+    <StaffShell current="/app/settings/notifications">
       <NotificationSettingsForm
         initial={mergeNotificationSettings(ctx.business.notification_settings)}
         salon={ctx.business.name}
@@ -48,6 +47,6 @@ export default async function NotificationsPage() {
       <AlertContact phone={me?.phone ?? ""} email={me?.email ?? ""} />
       <div className="h-4" />
       <MessageLog rows={rows} timezone={ctx.business.timezone} />
-    </>
+    </StaffShell>
   );
 }

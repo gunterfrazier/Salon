@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import PrepaidAdmin from "./PrepaidAdmin";
 
@@ -20,8 +20,7 @@ export default async function GiftCardsPage() {
     return x ? [x.first_name, x.last_name].filter(Boolean).join(" ") : null;
   };
   return (
-    <>
-      <AppNav current="/app/sell" businessName={ctx.business.name} />
+    <StaffShell current="/app/sell">
       <PrepaidAdmin
         cards={(cards ?? []).map((c) => ({ id: c.id, code: c.code, initialCents: c.initial_cents, balanceCents: c.balance_cents, recipient: c.recipient_name, buyer: who(c.clients), status: c.status, expiresOn: c.expires_on, createdAt: c.created_at }))}
         templates={(tpls ?? []).map((t) => ({ id: t.id, name: t.name, serviceId: t.service_id, visits: t.visits, priceCents: t.price_cents, expireMonths: t.expire_months, active: t.active }))}
@@ -30,6 +29,6 @@ export default async function GiftCardsPage() {
         can={{ templates: ctx.can("settings.services"), void: ctx.can("settings.payments") }}
         tz={ctx.business.timezone}
       />
-    </>
+    </StaffShell>
   );
 }

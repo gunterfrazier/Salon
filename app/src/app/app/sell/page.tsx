@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { MANUAL_METHODS } from "@/lib/data/calendar";
 import { loadProducts } from "@/lib/data/inventory";
@@ -18,8 +18,7 @@ export default async function SellPage() {
   ]);
   const enabled = new Set(mergeMethods(ctx.business.payment_methods).filter((m) => m.enabled).map((m) => m.key));
   return (
-    <>
-      <AppNav current="/app/sell" businessName={ctx.business.name} />
+    <StaffShell current="/app/sell">
       <SellView
         products={products
           .filter(sellableProduct)
@@ -28,6 +27,6 @@ export default async function SellPage() {
         templates={(tpls ?? []).map((t) => ({ id: t.id, name: t.name, visits: t.visits, priceCents: t.price_cents, expireMonths: t.expire_months, serviceName: (t.services as unknown as { name: string } | null)?.name ?? "service" }))}
         methods={MANUAL_METHODS.filter((m) => m.key === "cash" || m.key === "other" || enabled.has(m.key))}
       />
-    </>
+    </StaffShell>
   );
 }

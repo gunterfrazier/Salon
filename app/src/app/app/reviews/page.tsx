@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { summarize } from "@/lib/reviews/summary";
 import ReviewsView from "./ReviewsView";
@@ -30,9 +30,8 @@ export default async function ReviewsPage() {
   }));
   const { data: biz } = await ctx.supabase.from("businesses").select("slug").eq("id", ctx.business.id).single();
   return (
-    <>
-      <AppNav current="/app/reviews" businessName={ctx.business.name} />
+    <StaffShell current="/app/reviews">
       <ReviewsView rows={rows} summary={summarize(rows.filter((r) => r.status === "published").map((r) => r.rating))} waiting={waiting ?? 0} slug={biz?.slug ?? null} tz={ctx.business.timezone} />
-    </>
+    </StaffShell>
   );
 }

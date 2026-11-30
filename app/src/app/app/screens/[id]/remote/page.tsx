@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { resolvePlaylist } from "@/lib/screens/resolve";
 import { SLIDES } from "@/lib/screens/slides";
@@ -19,8 +19,7 @@ export default async function RemotePage({ params }: { params: Promise<{ id: str
   ]);
   if (!p) notFound();
   return (
-    <>
-      <AppNav current="/app/front-desk" businessName={ctx.business.name} />
+    <StaffShell current="/app/front-desk">
       <RemoteView
         id={p.screenId}
         name={p.name}
@@ -31,6 +30,6 @@ export default async function RemotePage({ params }: { params: Promise<{ id: str
         others={(screens ?? []).filter((s) => s.id !== p.screenId)}
         tz={ctx.business.timezone}
       />
-    </>
+    </StaffShell>
   );
 }

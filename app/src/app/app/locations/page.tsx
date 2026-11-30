@@ -1,4 +1,4 @@
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { loadGroup, ownedSalons, summarize } from "@/lib/locations/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -17,8 +17,7 @@ export default async function LocationsPage() {
   const summaries = await summarize(db, members);
   const linkable = owned.filter((o) => !members.includes(o.id) && (!o.group_id || o.group_id !== group?.id));
   return (
-    <>
-      <AppNav current="/app/locations" businessName={ctx.business.name} />
+    <StaffShell current="/app/locations">
       <LocationsView
         isOwner={ctx.staff.role === "owner"}
         current={ctx.business.id}
@@ -27,6 +26,6 @@ export default async function LocationsPage() {
         locations={summaries}
         linkable={linkable.map((l) => ({ id: l.id, name: l.name, elsewhere: !!l.group_id }))}
       />
-    </>
+    </StaffShell>
   );
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { ClientTabs } from "@/components/TabBar";
 import { ThemePreference } from "@/components/ThemePreference";
 import { BrandMark } from "@/components/Brand";
@@ -44,19 +44,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
     businessName = b?.name ?? "";
     if (here && kindOf(here) === "booth") sharing = cleanSharing(here.calendar_sharing);
   }
-  return (
-    <>
-      {who.kind === "staff" ? (
-        <AppNav current="/app/account" businessName={businessName} />
-      ) : (
-        <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
-            <Link href="/" aria-label="Chairvana home"><BrandMark className="h-7 w-auto" /></Link>
-            {who.kind === "customer" && <Link href="/app/me" className="text-sm underline">My appointments</Link>}
-          </div>
-          {who.kind === "customer" && <ClientTabs current="/app/account" />}
-        </header>
-      )}
+  const content = (
       <main className="mx-auto max-w-md space-y-6 px-4 py-6">
         <div>
           <h1 className="text-2xl font-semibold">Account</h1>
@@ -94,6 +82,18 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           </form>
         </section>
       </main>
+  );
+  if (who.kind === "staff") return <StaffShell current="/app/account">{content}</StaffShell>;
+  return (
+    <>
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
+          <Link href="/" aria-label="Chairvana home"><BrandMark className="h-7 w-auto" /></Link>
+          {who.kind === "customer" && <Link href="/app/me" className="text-sm underline">My appointments</Link>}
+        </div>
+        {who.kind === "customer" && <ClientTabs current="/app/account" />}
+      </header>
+      {content}
     </>
   );
 }

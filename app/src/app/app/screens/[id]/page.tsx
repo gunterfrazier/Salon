@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { AppNav } from "@/components/AppNav";
+import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { mediaUrl } from "@/lib/media";
 import { cleanPlaylist, cleanSettings } from "@/lib/screens/slides";
@@ -27,8 +27,7 @@ export default async function EditScreenPage({ params }: { params: Promise<{ id:
   const audience = s.audience === "staff" ? ("staff" as const) : ("public" as const);
   const site = process.env.SITE_URL ?? "https://chairvana.app";
   return (
-    <>
-      <AppNav current="/app/screens" businessName={ctx.business.name} />
+    <StaffShell current="/app/screens">
       <ScreenEditor
         screen={{ id: s.id, name: s.name, audience, playlist: cleanPlaylist(s.playlist, "staff"), settings: cleanSettings(s.settings), link: audience === "public" ? `${site}/tv/${s.token}` : null }}
         media={(media ?? []).map((m) => ({ id: m.id, url: mediaUrl(m.path)!, title: m.title, kind: (m.kind === "video" ? "video" : "image") as "image" | "video" }))}
@@ -38,6 +37,6 @@ export default async function EditScreenPage({ params }: { params: Promise<{ id:
         brandAccent={branding(biz?.branding).accent ?? null}
         fonts={themeFontVars}
       />
-    </>
+    </StaffShell>
   );
 }
