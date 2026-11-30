@@ -23,7 +23,8 @@ describe("outbox rows", () => {
     expect(payLine(salon.paymentMethods, 5000, "Deposit")).toContain("venmo.com/");
     expect(payLine(null, 5000, "Deposit")).toBe("contact the salon");
     const [row] = clientRows({ salon, settings: s, to, appt, template: "depositRequest", channels: ["sms"], key: null, sendAfter: new Date() });
-    expect(row.body).toMatch(/send your \$50 deposit: https:\/\/venmo\.com\//);
+    expect(row.body).toContain("Pending deposit at Intensity Salon");
+    expect(row.body).toMatch(/Pay \$50 to confirm: https:\/\/venmo\.com\//);
   });
 
   it("adds the opt-out footer to marketing texts only", () => {

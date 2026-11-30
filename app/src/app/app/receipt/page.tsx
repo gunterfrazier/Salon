@@ -28,7 +28,7 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Prom
       .eq("business_id", ctx.business.id)
       .eq("id", sp.appointment)
       .maybeSingle();
-    if (!a) notFound();
+    if (!a || a.status !== "completed") notFound();
     when = new Date(a.start_at);
     const c = a.clients as unknown as { first_name: string; last_name: string | null } | null;
     client = c ? [c.first_name, c.last_name].filter(Boolean).join(" ") : null;
@@ -57,6 +57,7 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Prom
   const ok = pays.filter((p) => p.status === "succeeded");
   const tip = ok.filter((p) => p.kind === "tip").reduce((n, p) => n + p.amount_cents, 0);
   const deposit = ok.filter((p) => p.kind === "deposit").reduce((n, p) => n + p.amount_cents, 0);
+  const refunded = ok.filter((p) => p.kind === "refund").reduce((n, p) => n + Math.abs(p.amount_cents), 0);
   const subtotal = lines.reduce((n, l) => n + l.cents, 0);
   const total = subtotal + tip;
   const today = ok.filter((p) => !["deposit", "refund"].includes(p.kind));
@@ -102,6 +103,12 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Prom
               <td className="text-right">−{money(c)}</td>
             </tr>
           ))}
+          {refunded > 0 && (
+            <tr>
+              <td>Refund issued</td>
+              <td className="text-right">{money(refunded)}</td>
+            </tr>
+          )}
           {owed > 0 && (
             <tr className="font-bold">
               <td>Balance due</td>

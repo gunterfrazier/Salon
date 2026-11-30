@@ -56,7 +56,7 @@ export default function ImportClients({ existing }: { existing: ExistingClient[]
         <Link href="/app/clients" className="text-sm text-muted hover:underline">‹ Clients</Link>
         <h1 className="mt-1 text-2xl font-bold">Import clients</h1>
         <p className="text-sm text-muted">
-          From StyleSeat: Clients → menu → <strong>Export Client List</strong>. StyleSeat emails you a CSV file. Choose it below. Any spreadsheet saved as CSV works too.
+          From StyleSeat: Clients → menu → <strong>Export Client List</strong>. StyleSeat emails you a CSV file. Choose it below. Any spreadsheet saved as CSV works too. This imports client details and visit counts. Re-enter future bookings and record any existing deposits separately.
         </p>
       </div>
 

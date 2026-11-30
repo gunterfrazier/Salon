@@ -24,7 +24,11 @@ describe.skipIf(!url)("release_pending_hold", () => {
 
       const unpaid = await book("2026-12-01T15:00:00Z", "2026-12-01T16:00:00Z");
       const paid = await book("2026-12-01T17:00:00Z", "2026-12-01T18:00:00Z");
-      await q(`select mark_deposit_received($1::jsonb)`, [JSON.stringify({ appointment_id: paid, amount_cents: 3500, method: "zelle" })]);
+      const deposit = (amount_cents: number) => q(`select mark_deposit_received($1::jsonb)`, [JSON.stringify({ appointment_id: paid, amount_cents, method: "zelle" })]);
+      await deposit(1000);
+      expect((await q(`select status from appointments where id=$1`, [paid]))[0].status).toBe("pending");
+      expect((await q(`select release_pending_hold($1) r`, [paid]))[0].r).toBe(false);
+      await deposit(2500);
 
       expect((await q(`select release_pending_hold($1) r`, [unpaid]))[0].r).toBe(true);
       expect((await q(`select release_pending_hold($1) r`, [unpaid]))[0].r).toBe(false);

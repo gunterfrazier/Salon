@@ -540,6 +540,8 @@ export async function markDepositReceived(appointmentId: string, amountCents: nu
   if (a.depositPaid + amountCents > a.fullPrice) return { ok: false, error: "That's more than the appointment total." };
   const { error } = await ctx.supabase.rpc("mark_deposit_received", { p: { appointment_id: appointmentId, amount_cents: amountCents, method, reference: clean(reference) } });
   if (error) return { ok: false, error: error.message };
+  if (a.status === "pending") await notifyAppointment(ctx.business.id, appointmentId, "deposit_received");
+  revalidatePath("/app/today");
   revalidatePath("/app/calendar");
   return { ok: true };
 }

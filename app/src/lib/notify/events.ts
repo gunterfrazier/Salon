@@ -9,7 +9,7 @@ import { contactFor, deliverQueued, loadBusinesses } from "./run";
 import { formsForBooking } from "../forms/server";
 import { reviewTokenFor } from "../reviews/server";
 
-export type AppointmentEvent = "booked_online" | "booked_by_stylist" | "cancelled" | "moved" | "checked_out" | "checked_in";
+export type AppointmentEvent = "booked_online" | "booked_by_stylist" | "cancelled" | "moved" | "checked_out" | "checked_in" | "deposit_received";
 
 
 const siteUrl = () => process.env.SITE_URL ?? "https://chairvana.app";
@@ -55,7 +55,7 @@ export async function notifyAppointment(businessId: string, appointmentId: strin
     if (event === "booked_online" || event === "booked_by_stylist") {
       if (a.status === "pending" && appt.depositDue > 0) {
         if (s.client.depositRequest.enabled) client("depositRequest", s.client.depositRequest.channels, `deposit-request:${a.id}`);
-      } else if (s.client.confirmation.enabled) client("confirmation", s.client.confirmation.channels, `confirmation:${a.id}:${appt.start.toISOString()}`);
+      } else if (["booked", "confirmed"].includes(a.status) && s.client.confirmation.enabled) client("confirmation", s.client.confirmation.channels, `confirmation:${a.id}:${appt.start.toISOString()}`);
       // Forms this visit needs (intake, color consent…): created now, link sent to the client.
       const forms = await formsForBooking(db, businessId, a.id, a.client_id, now).catch(() => []);
       if (forms.length && s.client.forms?.enabled) {
@@ -64,6 +64,15 @@ export async function notifyAppointment(businessId: string, appointmentId: strin
       if (event === "booked_online" && s.stylist.newOnlineBooking.enabled) {
         const dep = appt.depositDue > 0 ? ` Deposit ${money(appt.depositDue)} due; the time is held ${s.depositHold.releaseAfterHours} hours.` : "";
         rows.push(stylistRow({ salon, staff: contactFor(b, a.staff_id), template: "stylistNewBooking", body: `New online booking: ${name}, ${appt.services.join(", ")}, ${when}.${dep}`, apptId: a.id, key: `new-booking:${a.id}`, sendAfter: now }));
+      }
+    }
+
+    if (event === "deposit_received" && appt.depositDue === 0 && a.status === "booked") {
+      if (s.client.confirmation.enabled) {
+        client("confirmation", s.client.confirmation.channels, `confirmation:${a.id}:${appt.start.toISOString()}`);
+      }
+      if (s.stylist.depositReceived.enabled) {
+        rows.push(stylistRow({ salon, staff: contactFor(b, a.staff_id), template: "stylistDepositReceived", body: `Deposit received for ${name}, ${when} at ${salon.name}.`, apptId: a.id, key: `deposit-received:${a.id}`, sendAfter: now }));
       }
     }
 
