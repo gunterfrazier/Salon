@@ -150,6 +150,7 @@ export async function uploadScreenImage(form: FormData): Promise<Result<{ id: st
     if (result.error) return { ok: false, error: "Couldn't check the previous upload. Try again." };
     if (result.data) {
       refresh();
+      revalidatePath("/app/screens/[id]", "page");
       return { ok: true, id };
     }
   }
@@ -165,6 +166,7 @@ export async function uploadScreenImage(form: FormData): Promise<Result<{ id: st
     if (!result.data) return { ok: false, error: "Couldn't save the picture. Try again." };
   }
   refresh();
+  revalidatePath("/app/screens/[id]", "page");
   return { ok: true, id };
 }
 
