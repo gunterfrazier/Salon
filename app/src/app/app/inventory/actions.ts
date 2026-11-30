@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { denied, getContext } from "@/lib/context";
-import { catalogLines, productsFromCatalog, type Unit, type Vendor } from "@/lib/inventory/stock";
+import { CATALOG_TYPES, catalogLines, productsFromCatalog, type Unit, type Vendor } from "@/lib/inventory/stock";
 
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
@@ -44,9 +44,9 @@ export async function addFromCatalog(req: CatalogAdd): Promise<Result<{ added: n
   const no = denied(ctx, "inventory.manage");
 
   if (no) return no;
-  const { data: existing, error: e1 } = await ctx.supabase.from("products").select("brand,line,shade,name,size").eq("business_id", ctx.business.id);
+  const { data: existing, error: e1 } = await ctx.supabase.from("products").select("brand,line,shade,name,size,variant_label").eq("business_id", ctx.business.id);
   if (e1) return { ok: false, error: e1.message };
-  const key = (r: { brand: string; line: string | null; shade: string | null; name: string; size: number | null }) => [r.brand, r.line ?? "", r.shade ?? r.name, Number(r.size ?? 0)].join("|").toLowerCase();
+  const key = (r: { brand: string; line: string | null; shade: string | null; name: string; size: number | null; variant_label?: string | null }) => [r.brand, r.line ?? "", r.shade ?? r.name, Number(r.size ?? 0), r.variant_label ?? ""].join("|").toLowerCase();
   const have = new Set((existing ?? []).map(key));
   const fresh = rows.filter((r) => !have.has(key(r)));
   if (fresh.length) {
@@ -55,7 +55,7 @@ export async function addFromCatalog(req: CatalogAdd): Promise<Result<{ added: n
   }
   // Scanned a barcode for a product that's already here: attach it if it has none.
   for (const r of rows.filter((x) => have.has(key(x)) && "barcode" in x && x.barcode)) {
-    await ctx.supabase.from("products").update({ barcode: (r as { barcode: string }).barcode }).eq("business_id", ctx.business.id).eq("brand", r.brand).eq("line", r.line).eq("shade", r.shade).is("barcode", null);
+    await ctx.supabase.from("products").update({ barcode: (r as { barcode: string }).barcode }).eq("business_id", ctx.business.id).eq("brand", r.brand).eq("line", r.line).eq("shade", r.shade).is("variant_label", null).is("barcode", null);
   }
   done();
   return { ok: true, added: fresh.length, skipped: rows.length - fresh.length };
@@ -73,6 +73,11 @@ export interface ProductFields {
   saloncentricItem: string;
   cosmoprofItem: string;
   vendor: string;
+  catalogType?: string;
+  catalogGroup?: string;
+  variantLabel?: string;
+  sku?: string;
+  posHidden?: boolean;
   cost: string;
   price: string;
   minQty: string;
@@ -84,6 +89,7 @@ function productRow(f: ProductFields): { row: Record<string, unknown> } | { erro
   const name = clean(f.name) ?? [clean(f.shade), clean(f.line)].filter(Boolean).join(" ");
   if (!brand) return { error: "Enter the brand." };
   if (!name) return { error: "Enter a name or shade." };
+  if (f.catalogType && !Object.hasOwn(CATALOG_TYPES, f.catalogType)) return { error: "Pick a catalog type." };
   if (!KINDS.has(f.kind)) return { error: "Pick a type." };
   if (!UNITS.has(f.unit)) return { error: "Pick a size unit." };
   const size = numOrNull(f.size);
@@ -98,6 +104,11 @@ function productRow(f: ProductFields): { row: Record<string, unknown> } | { erro
   return {
     row: {
       kind: f.kind,
+      ...(f.catalogType !== undefined ? { catalog_type: f.catalogType || null } : {}),
+      ...(f.catalogGroup !== undefined ? { catalog_group: clean(f.catalogGroup, 80) } : {}),
+      ...(f.variantLabel !== undefined ? { variant_label: clean(f.variantLabel, 80) } : {}),
+      ...(f.sku !== undefined ? { sku: clean(f.sku, 64) } : {}),
+      ...(f.posHidden !== undefined ? { pos_hidden: f.posHidden === true } : {}),
       brand,
       line: clean(f.line),
       shade: clean(f.shade, 40),
@@ -126,7 +137,7 @@ export async function saveProduct(id: string | null, f: ProductFields): Promise<
     ? ctx.supabase.from("products").update(r.row).eq("business_id", ctx.business.id).eq("id", id).select("id").single()
     : ctx.supabase.from("products").insert({ ...r.row, business_id: ctx.business.id }).select("id").single();
   const { data, error } = await q;
-  if (error) return { ok: false, error: error.code === "23505" ? (String(error.message).includes("barcode") ? "Another product already has that barcode." : "That product is already in inventory.") : error.message };
+  if (error) return { ok: false, error: error.code === "23505" ? (String(error.message).includes("barcode") ? "Another product already has that barcode." : String(error.message).includes("location_sku") ? "Another product already has that SKU." : "That product option is already in inventory.") : error.message };
   done();
   return { ok: true, id: data.id as string };
 }

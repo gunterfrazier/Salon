@@ -4,6 +4,9 @@ import { lineInfo, linesFor, soldAt, SUPPLY_BRANDS } from "@/lib/inventory/suppl
 import { createContext, useContext, useMemo, useState, useTransition } from "react";
 import { money } from "@/lib/format";
 import {
+  CATALOG_TYPES,
+  catalogType,
+  type CatalogType,
   catalogItems,
   catalogLines,
   inInventory,
@@ -69,7 +72,8 @@ export interface InventoryCan {
 }
 const Can = createContext<InventoryCan>({ manage: true, count: true, order: true });
 
-export default function InventoryView({ products, can = { manage: true, count: true, order: true } }: { products: Product[]; can?: InventoryCan }) {
+export default function InventoryView({ products, can = { manage: true, count: true, order: true }, location }: { location?: string; products: Product[]; can?: InventoryCan }) {
+  const [type, setType] = useState<CatalogType | "all">("all");
   const [tab, setTab] = useState<Tab>(products.length || !can.manage ? "stock" : "add");
   const reorder = useMemo(() => reorderList(products), [products]);
   const lowCount = reorder.reduce((n, g) => n + g.lines.length, 0);
@@ -80,7 +84,7 @@ export default function InventoryView({ products, can = { manage: true, count: t
       <header className="flex items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl">Inventory</h1>
-          <p className="text-sm text-muted">Counted in tubes and bottles. 0.5 = half a tube.</p>
+          <p className="text-sm text-muted">{location ? `Stock at ${location}` : "Stock by location"} · Counted in containers or units.</p>
         </div>
       </header>
       <nav aria-label="Inventory" className="flex gap-1 rounded-full border border-line bg-surface p-1 text-sm">
@@ -96,7 +100,15 @@ export default function InventoryView({ products, can = { manage: true, count: t
           </button>
         ))}
       </nav>
-      {tab === "stock" && <StockTab products={products} onAdd={() => setTab("add")} />}
+      {tab === "stock" && <>
+        <nav aria-label="Catalog type" className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={type === "all"} onClick={() => setType("all")} className={`${btn} aria-pressed:border-accent aria-pressed:font-semibold`}>All stock</button>
+          {(Object.entries(CATALOG_TYPES) as [CatalogType, string][]).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={type === value} onClick={() => setType(value)} className={`${btn} aria-pressed:border-accent aria-pressed:font-semibold`}>{label}</button>
+          ))}
+        </nav>
+        <StockTab key={type} products={type === "all" ? products : products.filter((product) => catalogType(product) === type)} barcodeProducts={products} onAdd={() => setTab("add")} />
+      </>}
       {tab === "reorder" && <ReorderTab groups={reorder} />}
       {tab === "add" && can.manage && <AddTab products={products} onDone={() => setTab("stock")} />}
     </main>
@@ -106,7 +118,7 @@ export default function InventoryView({ products, can = { manage: true, count: t
 
 // --- Stock ------------------------------------------------------------------
 
-function StockTab({ products, onAdd }: { products: Product[]; onAdd: () => void }) {
+function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; barcodeProducts: Product[]; onAdd: () => void }) {
   const can = useContext(Can);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<string>("all");
@@ -124,7 +136,7 @@ function StockTab({ products, onAdd }: { products: Product[]; onAdd: () => void 
     if (filter === "low" && !["low", "out"].includes(stockLevel(p))) return false;
     if (filter !== "all" && filter !== "low" && p.kind !== filter) return false;
     if (!q.trim()) return true;
-    const hay = `${p.brand} ${p.line ?? ""} ${p.shade ?? ""} ${p.name} ${p.barcode ?? ""}`.toLowerCase();
+    const hay = `${p.brand} ${p.line ?? ""} ${p.shade ?? ""} ${p.name} ${p.barcode ?? ""} ${p.sku ?? ""} ${p.catalogGroup ?? ""} ${p.variantLabel ?? ""}`.toLowerCase();
     return q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
   });
   const groups = new Map<string, Product[]>();
@@ -195,7 +207,7 @@ function StockTab({ products, onAdd }: { products: Product[]; onAdd: () => void 
                   <button className="min-w-0 flex-1 text-left" onClick={() => setSheet({ p, mode: "edit" })}>
                     <span className="block truncate font-medium">{p.name}</span>
                     <span className="block text-xs text-muted">
-                      {p.size ? `${qty(p.size)} ${p.unit}` : "Size not set"}
+                      {[p.variantLabel, p.sku, p.size ? `${qty(p.size)} ${p.unit}` : null].filter(Boolean).join(" · ") || "Size not set"}
                       {p.minQty !== null ? ` · reorder at ${qty(p.minQty)}` : ""}
                     </span>
                   </button>
@@ -218,13 +230,13 @@ function StockTab({ products, onAdd }: { products: Product[]; onAdd: () => void 
       <p className="text-xs text-muted">Tap − or + for whole tubes. Tap the number to count a partly used one (0.5, 0.25). Tap a name for details.</p>
 
       {sheet && <ProductSheet product={sheet.p} initialMode={sheet.mode} onClose={() => setSheet(null)} />}
-      {newBarcode !== null && <NewBarcodeSheet code={newBarcode} products={products} onClose={() => setNewBarcode(null)} />}
+      {newBarcode !== null && <NewBarcodeSheet code={newBarcode} products={barcodeProducts} onClose={() => setNewBarcode(null)} />}
       {scanning && (
         <BarcodeScanner
           onClose={() => setScanning(false)}
           onCode={(code) => {
             setScanning(false);
-            const hit = products.find((p) => p.barcode === code);
+            const hit = barcodeProducts.find((p) => p.barcode === code);
             if (hit) setSheet({ p: hit, mode: "count" });
             else setNewBarcode(code);
           }}
@@ -254,6 +266,11 @@ const fieldsFrom = (p: Product | null, barcode = ""): ProductFields =>
   p
     ? {
         kind: p.kind,
+        catalogType: p.catalogType ?? "",
+        catalogGroup: p.catalogGroup ?? "",
+        variantLabel: p.variantLabel ?? "",
+        sku: p.sku ?? "",
+        posHidden: p.posHidden ?? false,
         brand: p.brand,
         line: p.line ?? "",
         shade: p.shade ?? "",
@@ -380,6 +397,21 @@ function ProductForm({ product, barcode, onClose }: { product: Product | null; b
         <label className={label}>Shade<input className={`${input} mt-1`} value={f.shade} onChange={set("shade")} placeholder="09V" /></label>
         <label className={label}>Name<input className={`${input} mt-1`} value={f.name} onChange={set("name")} placeholder="09V Platinum Ice" /></label>
       </div>
+      <details className="rounded-xl border border-line p-3">
+        <summary className="cursor-pointer text-sm font-semibold">Catalog and sales channels</summary>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          <label className={label}>Catalog type
+            <select className={`${input} mt-1`} value={f.catalogType ?? ""} onChange={set("catalogType")}>
+              <option value="">Use inventory type</option>
+              {Object.entries(CATALOG_TYPES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            </select>
+          </label>
+          <label className={label}>Product group<input className={`${input} mt-1`} value={f.catalogGroup ?? ""} onChange={set("catalogGroup")} maxLength={80} /></label>
+          <label className={label}>Variant option<input className={`${input} mt-1`} value={f.variantLabel ?? ""} onChange={set("variantLabel")} placeholder="Travel size, black, 250 ml" maxLength={80} /></label>
+          <label className={label}>SKU<input className={`${input} mt-1`} value={f.sku ?? ""} onChange={set("sku")} maxLength={64} /></label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.posHidden ?? false} onChange={(event) => setF({ ...f, posHidden: event.target.checked })} /> Hide from point of sale</label>
+        </div>
+      </details>
       {sold.length > 0 && <p className="-mt-1 text-xs text-muted">Usually sold at {sold.join(", ")}.</p>}
       <label className={label}>
         Size of one tube / bottle
