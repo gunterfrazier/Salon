@@ -327,10 +327,10 @@ export default function BookingWizard({
   const header = (
     <header className="mb-5">
       <h1 className="mb-3 text-xl font-bold tracking-tight break-words">{business.name}</h1>
-      <div className={`relative isolate flex overflow-hidden rounded-2xl bg-[#2c182d] px-5 py-5 text-[#f5f0e7] ${coverUrl ? "min-h-28 items-end sm:min-h-40" : ""}`}>
+      <div className={`relative isolate flex overflow-hidden rounded-2xl bg-[#2c182d] px-5 py-5 text-[#f5f0e7] ${coverUrl ? "min-h-[clamp(12rem,68vw,16rem)] items-end sm:min-h-40" : ""}`}>
         {coverUrl && (
           <>
-            <Image src={coverUrl} alt="" fill sizes="(min-width: 1024px) 960px, 100vw" unoptimized className="-z-20 object-cover object-[center_45%]" />
+            <Image src={coverUrl} alt="" fill sizes="(min-width: 1024px) 960px, 100vw" unoptimized className="-z-20 object-cover object-center sm:object-[center_45%]" />
             <span className="absolute inset-0 -z-10 bg-linear-to-t from-[#201020]/95 via-[#201020]/35 to-transparent" aria-hidden="true" />
           </>
         )}
