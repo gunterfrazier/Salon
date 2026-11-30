@@ -41,6 +41,8 @@ export default function TodayView({
   const tz = timezone;
   const { date, items, gaps, summary } = agenda;
   const next = nextActionable(agenda);
+  const stock = preparation?.stock;
+  const stockLabel = stock?.warnings.length ? "Check stock" : stock?.known ? "In stock" : "Unverified";
   const calendar = (id: string) => sample ? "#sample-appointment" : `/app/calendar?date=${date}&appointment=${id}`;
   const label = date === today ? "Today" : date === addDays(today, 1) ? "Tomorrow" : date === addDays(today, -1) ? "Yesterday" : formatDay(date, { weekday: "long" });
   const nav = (d: string, text: string) => (
@@ -84,39 +86,40 @@ export default function TodayView({
         </nav>}
       </div>
 
-      <div className="mt-5 grid items-start gap-5 min-[900px]:grid-cols-[minmax(0,1.14fr)_minmax(0,1fr)]">
+      <div className="mt-5 grid items-start gap-4 min-[900px]:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
         <section aria-label="Appointment preparation" className="space-y-3">
           {next ? (
             <>
-              <Link href={calendar(next.appt.id)} className="block rounded-2xl border border-transparent bg-[#2c182d] p-5 text-[#f5f0e7] hover:border-water focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-[#75546c] dark:bg-[#482737]">
-                <h2 className="text-sm font-semibold text-water">{next.when === "now" || ["checked_in", "in_service"].includes(next.appt.status) ? "Current appointment" : "Next appointment"}</h2>
+              <Link href={calendar(next.appt.id)} className="block rounded-2xl border border-transparent bg-[#2c182d] p-4 text-[#f5f0e7] hover:border-water focus-visible:outline-2 focus-visible:outline-offset-2 dark:border-[#75546c] dark:bg-[#482737]">
+                <h2 className="text-xs font-bold tracking-wide text-water uppercase">{next.when === "now" || ["checked_in", "in_service"].includes(next.appt.status) ? "Current appointment" : "Next appointment"}</h2>
                 <div className="mt-3 flex items-start gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-water text-[#2c182d]"><Icon name="calendar" className="size-5" /></span>
                   <div className="min-w-0">
                     <p className="text-xl leading-tight font-bold break-words">{next.appt.clientName}</p>
                     <p>{formatTimeRange(new Date(next.appt.start), new Date(next.appt.end), tz)}</p>
                     <p className="mt-1 break-words">{next.appt.services.map((service) => service.name).join(" + ")}</p>
+                    <p className="mt-1 text-sm font-semibold">{STATUS_LABEL[next.appt.status] ?? "Open appointment"} · <span className="underline">Details</span></p>
                   </div>
+                  <Icon name="chevron" className="ml-auto size-5 shrink-0 self-center" />
                 </div>
-                <p className="mt-3 text-sm font-semibold underline">{STATUS_LABEL[next.appt.status] ?? "Open appointment"} · Details</p>
               </Link>
               {preparation?.hasFormulaAccess && (
-                <section className="rounded-xl border border-line bg-surface p-4">
-                  <h2 className="font-semibold"><Link href={sample ? "#sample-appointment" : `/app/clients/${next.appt.clientId}#color-formulas`} className="underline">Last color formula</Link></h2>
-                  <p className="mt-1 text-sm break-words text-muted">
+                <PreparationCard icon="formula" title="Last color formula" href={sample ? "#sample-appointment" : `/app/clients/${next.appt.clientId}#color-formulas`}>
+                  <p>
                     {preparation.formula
                       ? [preparation.formula.formula_text, preparation.formula.developer].filter(Boolean).join(" · ")
                       : preparation.formula === null ? "No prior formula recorded." : "Formula unavailable."}
                   </p>
-                </section>
+                </PreparationCard>
               )}
               {preparation?.hasStockAccess && (
-                <section className="rounded-xl border border-line bg-surface p-4">
-                  <h2 className="font-semibold"><Link href={sample ? "#sample-appointment" : "/app/inventory"} className="underline">Stock check</Link></h2>
-                  {preparation.stock?.warnings.map((warning) => <p key={warning} className="mt-1 text-sm">{warning}</p>)}
-                  {!preparation.stock?.known && <p className="mt-1 text-sm text-muted">Stock not fully verified.</p>}
-                  {preparation.stock?.known && !preparation.stock.warnings.length && <p className="mt-1 text-sm text-muted">In stock for the last recorded usage.</p>}
-                </section>
+                <PreparationCard icon="inventory" title="Stock check" href={sample ? "#sample-appointment" : "/app/inventory"} status={
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${stock?.warnings.length ? "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100" : stock?.known ? "bg-water text-[#2c182d]" : "bg-background text-muted"}`}>{stockLabel}</span>
+                }>
+                  {stock?.warnings.map((warning) => <p key={warning}>{warning}</p>)}
+                  {!stock?.known && <p>Stock not fully verified.</p>}
+                  {stock?.known && !stock.warnings.length && <p>In stock for the last recorded usage.</p>}
+                </PreparationCard>
               )}
             </>
           ) : <p className="rounded-xl border border-line bg-surface p-4">No upcoming appointments for this day.</p>}
@@ -129,15 +132,17 @@ export default function TodayView({
           )}
         </section>
         <section aria-labelledby="agenda-heading" className="min-w-0 rounded-2xl border border-line bg-surface p-4">
-          <h2 id="agenda-heading" className="text-lg font-bold">{date === today ? "Today’s agenda" : "Agenda"}</h2>
+          <div className="border-b border-line pb-2.5">
+            <h2 id="agenda-heading" className="text-lg font-bold">{date === today ? "Today’s agenda" : "Agenda"}</h2>
+            {!agenda.closed && agenda.open && agenda.close && <p className="text-sm text-muted">Open {formatTimeRange(agenda.open, agenda.close, tz)}</p>}
+          </div>
           {agenda.closed && (
             <p className="mt-4 rounded-xl border border-line bg-surface p-3 text-sm">
               <strong>Closed{closureLabel ? `: ${closureLabel}` : ""}.</strong> {items.length ? "These appointments were booked anyway." : "Nothing booked."}
             </p>
           )}
-          {!agenda.closed && agenda.open && agenda.close && <p className="mt-4 text-sm text-muted">Open {formatTimeRange(agenda.open, agenda.close, tz)}</p>}
-
-          <ol className="mt-2 space-y-2">
+          {!items.length && !agenda.closed && <p className="mt-3 text-sm text-muted">Nothing booked yet.</p>}
+          <ol className="mt-3 space-y-2">
             {rows.map((r) =>
               r.kind === "gap" ? (
                 <li key={`g-${r.g.start.toISOString()}`} className="rounded-lg border border-dashed border-line px-2 py-1.5 text-xs text-muted">
@@ -148,7 +153,6 @@ export default function TodayView({
                 <AgendaRow key={r.i.appt.id} item={r.i} tz={tz} date={date} sample={sample} highlighted={next?.appt.id === r.i.appt.id} supply={supply[r.i.appt.clientId] ?? []} stylist={staffNames?.[r.i.appt.staffId] ?? null} />
               ),
             )}
-            {rows.length === 0 && !agenda.closed && <li className="rounded-xl border border-line bg-surface p-4 text-sm">Nothing booked yet.</li>}
           </ol>
         </section>
       </div>
@@ -169,6 +173,22 @@ export default function TodayView({
   );
 }
 
+function PreparationCard({ icon, title, href, status, children }: { icon: "formula" | "inventory"; title: string; href: string; status?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3 hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2">
+      <Icon name={icon} className="mt-0.5 size-6 shrink-0" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 className="font-semibold">{title}</h2>
+          {status}
+        </div>
+        <div className="mt-0.5 space-y-1 break-words text-sm text-muted">{children}</div>
+      </div>
+      <Icon name="chevron" className="size-5 shrink-0 self-center text-muted" />
+    </Link>
+  );
+}
+
 function Stat({ label, value, warn }: { label: string; value: string; warn?: boolean }) {
   return (
     <div className={`rounded-xl border bg-surface p-3 ${warn ? "border-foreground" : "border-line"}`}>
@@ -183,21 +203,19 @@ function AgendaRow({ item, tz, date, sample, highlighted, supply, stylist }: { i
   const start = new Date(a.start);
   const phone = a.clientPhone?.replace(/[^\d+]/g, "");
   return (
-    <li className={`rounded-xl border p-3 ${highlighted ? "border-accent border-s-4 border-s-[#858e23] bg-accent/8 dark:border-s-water" : "border-line bg-background"}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className="font-semibold">
-          {formatTime(start, tz)}
-          {highlighted && <span className="ml-2 text-xs font-semibold">{item.when === "now" ? "· Current" : "· Up next"}</span>}
-          {STATUS_LABEL[a.status] && <span className="ml-2 text-xs font-semibold uppercase text-muted">· {STATUS_LABEL[a.status]}</span>}
+    <li className={`rounded-xl border border-s-4 px-2.5 py-2 ${highlighted ? "border-accent border-s-[#858e23] bg-accent/10 dark:border-s-water" : "border-line border-s-transparent bg-background"}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <p className="text-sm font-semibold tabular-nums">
+          <time dateTime={a.start}>{formatTime(start, tz)}</time>
+          {highlighted && <span className="ml-2 text-xs">{item.when === "now" || ["checked_in", "in_service"].includes(a.status) ? "· Current" : "· Up next"}</span>}
         </p>
-        <p className="text-sm text-muted">
-          until {formatTime(new Date(a.end), tz)} · {money(item.total)}
-        </p>
+        {STATUS_LABEL[a.status] && <p className="text-xs font-semibold text-muted">{STATUS_LABEL[a.status]}</p>}
       </div>
-      <p className="mt-1">
-        {sample ? <strong>{a.clientName}</strong> : <Link href={`/app/clients/${a.clientId}`} className="font-semibold underline">{a.clientName}</Link>}
-        {stylist && <span className="text-sm text-muted"> with {stylist.split(" ")[0]}</span>}
-        <span className="text-muted"> — {a.services.map((s) => s.name).join(", ")}</span>
+      <p className="mt-0.5 break-words font-semibold">{a.services.map((s) => s.name).join(" + ")}</p>
+      <p className="break-words text-sm text-muted">
+        {sample ? <span>{a.clientName}</span> : <Link href={`/app/clients/${a.clientId}`} className="font-medium text-foreground underline">{a.clientName}</Link>}
+        {stylist && <span> with {stylist.split(" ")[0]}</span>}
+        <span> · until <time dateTime={a.end}>{formatTime(new Date(a.end), tz)}</time> · {money(item.total)}</span>
       </p>
       {item.chips.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-1">
@@ -210,19 +228,19 @@ function AgendaRow({ item, tz, date, sample, highlighted, supply, stylist }: { i
       {supply.map((warning) => (
         <p key={warning} className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">Stock: {warning}</p>
       ))}
-      <div className="mt-2 flex flex-wrap gap-2 text-sm">
-        {!sample && <Link href={`/app/calendar?date=${date}&appointment=${a.id}`} className="rounded-lg border border-line px-3 py-1.5 hover:bg-background">Details</Link>}
-        {!sample && phone && (
+      {!sample && <div className="mt-1 flex flex-wrap gap-x-3 text-sm">
+        <Link href={`/app/calendar?date=${date}&appointment=${a.id}`} className="inline-flex min-h-7 items-center rounded px-1 underline">Details</Link>
+        {phone && (
           <>
-            <a href={`tel:${phone}`} className="rounded-lg border border-line px-3 py-1.5 hover:bg-background">
+            <a href={`tel:${phone}`} className="inline-flex min-h-7 items-center rounded px-1 underline">
               Call
             </a>
-            <a href={`sms:${phone}`} className="rounded-lg border border-line px-3 py-1.5 hover:bg-background">
+            <a href={`sms:${phone}`} className="inline-flex min-h-7 items-center rounded px-1 underline">
               Text
             </a>
           </>
         )}
-      </div>
+      </div>}
     </li>
   );
 }

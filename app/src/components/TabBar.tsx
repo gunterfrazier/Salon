@@ -2,10 +2,12 @@ import Link from "next/link";
 import { MoreMenu } from "./MoreMenu";
 
 /** Simple line icons (24×24, currentColor). */
-export function Icon({ name, className = "size-6" }: { name: "today" | "calendar" | "clients" | "sell" | "more" | "home" | "search" | "account" | "waitlist" | "book" | "services" | "inventory" | "settings"; className?: string }) {
+export function Icon({ name, className = "size-6" }: { name: "today" | "calendar" | "clients" | "sell" | "more" | "home" | "search" | "account" | "waitlist" | "book" | "services" | "inventory" | "settings" | "formula" | "chevron"; className?: string }) {
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      {name === "formula" && <path {...p} d="M9 3h6M10 3v6l-5.4 9a2 2 0 0 0 1.7 3h11.4a2 2 0 0 0 1.7-3L14 9V3M7.4 14h9.2" />}
+      {name === "chevron" && <path {...p} d="m9 6 6 6-6 6" />}
       {name === "services" && <path {...p} d="M8 8l12 12M8 16L20 4M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />}
       {name === "inventory" && <path {...p} d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5M12 12v9" />}
       {name === "settings" && <g {...p}><path d="m10 3-.6 2.4-2 .9-2.2-1.3-2 3.4 1.8 1.7v2.3l-1.8 1.7 2 3.4 2.2-1.3 2 .9.6 2.4h4l.6-2.4 2-.9 2.2 1.3 2-3.4-1.8-1.7v-2.3l1.8-1.7-2-3.4-2.2 1.3-2-.9L14 3z" /><circle cx="12" cy="11.3" r="3" /></g>}
