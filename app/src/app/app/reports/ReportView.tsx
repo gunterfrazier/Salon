@@ -1,3 +1,4 @@
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { money } from "@/lib/format";
 import { change, type RangeKey, type Report } from "@/lib/reports/build";
@@ -113,14 +114,9 @@ export default function ReportView({ r, prev, range, zone, basePath = "/app/repo
 
   return (
     <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Reports</h1>
-        <p className="text-sm text-muted">
-          {title} · {zone} · compared with the {r.days} day{r.days === 1 ? "" : "s"} before
-        </p>
-      </div>
+      <StaffPageHeader title="Reports" description={<>{title} · {zone} · compared with the {r.days} day{r.days === 1 ? "" : "s"} before</>} />
 
-      <nav aria-label="Date range" className="flex flex-wrap gap-2">
+      <nav aria-label="Date range" className="flex flex-wrap gap-2 rounded-2xl border border-line bg-surface p-3">
         {RANGES.map((x) => (
           <Link key={x.key} href={`${basePath}?range=${x.key}`} aria-current={range === x.key ? "page" : undefined} className={`rounded-lg px-3 py-1.5 text-sm ${range === x.key ? "bg-foreground font-semibold text-background" : "border border-line hover:bg-background"}`}>
             {x.label}

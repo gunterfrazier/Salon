@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useState, useTransition } from "react";
 import { ASK_LABEL, FIELD_LABEL, type Ask, type FieldType, type FormField } from "@/lib/forms/model";
 import type { TemplateRow } from "@/lib/forms/server";
@@ -21,7 +22,7 @@ export default function FormsSettings({ templates, starters }: { templates: Temp
   return (
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
       <header>
-        <h1 className="text-2xl font-bold">Forms</h1>
+        <StaffPageHeader title="Forms" />
         <p className="text-sm text-muted">Intake, consultation and consent forms clients fill in and sign on their phone, or on the salon tablet at check-in. When a booking needs one, the client gets a link with their confirmation.</p>
       </header>
 
@@ -57,7 +58,7 @@ export default function FormsSettings({ templates, starters }: { templates: Temp
         </article>
       ))}
 
-      {msg && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{msg}</p>}
+      {msg && <p role="alert" className="staff-error text-sm font-semibold">{msg}</p>}
 
       {starters.length > 0 && (
         <section className="space-y-2">
@@ -115,7 +116,7 @@ function Editor({ t, onClose }: { t: TemplateRow; onClose: () => void }) {
   return (
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
       <button className="text-sm text-muted hover:underline" onClick={onClose}>‹ Forms</button>
-      <h1 className="text-2xl font-bold">{t.id ? "Edit form" : "New form"}</h1>
+      <StaffPageHeader title={t.id ? "Edit form" : "New form"} />
       <p className="text-sm text-muted">Changes apply to forms sent from now on. Forms clients already filled in keep the wording they saw.</p>
 
       <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
@@ -182,7 +183,7 @@ function Editor({ t, onClose }: { t: TemplateRow; onClose: () => void }) {
         <button type="button" className={btn} onClick={() => setFields((fs) => [...fs, { id: "", type: "text", label: "" }])}>+ Add a question</button>
       </section>
 
-      {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="staff-error text-sm font-semibold">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button
           className={primary}

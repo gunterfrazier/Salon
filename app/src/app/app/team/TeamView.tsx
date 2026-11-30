@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useState, useTransition } from "react";
 import { PERMISSIONS, permissionsFor, ROLES, roleLabel, type Overrides, type Permission, type Role, type RoleOverrides } from "@/lib/auth/permissions";
 import { acceptJoinRequest, addTeamMember, copyClientsToMember, createJoinCode, declineJoinRequest, reinstateMember, revokeJoinCode, saveMemberPermissions, saveRolePermissions, saveStylistSettings, saveTeamSettings, suspendMember, updateTeamMember } from "./actions";
@@ -50,10 +51,7 @@ export default function TeamView({ me, isOwner, salon, members, overrides, servi
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Team</h1>
-        <p className="text-sm text-muted">Who can sign in to {salon}, and what each role can do.</p>
-      </div>
+      <StaffPageHeader title="Team" description={<>Who can sign in to {salon}, and what each role can do.</>} />
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl border border-line bg-surface p-3 text-sm ${msg.ok ? "" : "font-semibold text-red-700 dark:text-red-300"}`}>{msg.text}</p>}
 
       {requests.length > 0 && <JoinRequests requests={requests} pending={pending} run={run} />}

@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useMemo, useState, useTransition } from "react";
 import { applyForm, type PolicyForm } from "@/lib/policy/edit";
 import { policyText } from "@/lib/policy/text";
@@ -41,10 +42,7 @@ export default function PoliciesForm({ initial, policy }: { initial: PolicyForm;
 
   return (
     <main className="mx-auto max-w-2xl space-y-4 px-4 py-4 pb-28">
-      <header>
-        <h1 className="font-display text-3xl">Policies</h1>
-        <p className="text-sm text-muted">Deposits, cancellations and no-shows. Clients agree to these when they book online; changes apply to new bookings.</p>
-      </header>
+      <StaffPageHeader title="Policies" description={<>Deposits, cancellations and no-shows. Clients agree to these when they book online; changes apply to new bookings.</>} />
 
       <section className={card}>
         <h2 className="font-semibold">Deposits for new clients</h2>

@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { lineInfo, linesFor, soldAt, SUPPLY_BRANDS } from "@/lib/inventory/supply";
 import { createContext, memo, useCallback, useContext, useDeferredValue, useMemo, useState, useTransition } from "react";
 import { money } from "@/lib/format";
@@ -83,12 +84,7 @@ export default function InventoryView({ products, can = { manage: true, count: t
   return (
     <Can.Provider value={can}>
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
-      <header className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-3xl">Inventory</h1>
-          <p className="text-sm text-muted">{location ? `Stock at ${location}` : "Stock by location"} · Counted in containers or units.</p>
-        </div>
-      </header>
+      <StaffPageHeader title="Inventory" description={location ? `Stock at ${location}` : "Stock by location"} />
       <nav aria-label="Inventory" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1 text-sm">
         {(
           [
@@ -216,7 +212,7 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
           ))}
         </div>
       </div>
-      {err && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{err}</p>}
+      {err && <p role="alert" className="staff-error text-sm font-semibold">{err}</p>}
 
       <div aria-busy={q !== deferred}>
         <StockResults groups={shown} bump={bump} canCount={can.count} setSheet={setSheet} step={step} />
@@ -390,7 +386,7 @@ function StockForm({ p, mode, onClose }: { p: Product; mode: "count" | "received
         </div>
       )}
       <input className={`${input} mt-4`} placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Note" />
-      {error && <p role="alert" className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="staff-error mt-2 text-sm font-semibold">{error}</p>}
       <button className={`${primary} mt-4 w-full py-3`} onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</button>
     </div>
   );
@@ -492,7 +488,7 @@ function ProductForm({ product, barcode, onClose }: { product: Product | null; b
           <label className={`${label} col-span-2`}>Barcode<input className={`${input} mt-1`} value={f.barcode} onChange={set("barcode")} inputMode="numeric" /></label>
         </div>
       </details>
-      {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+      {error && <p role="alert" className="staff-error text-sm font-semibold">{error}</p>}
       <div className="flex gap-2">
         {product && (
           <button
@@ -550,7 +546,7 @@ function NewBarcodeSheet({ code, products, onClose }: { code: string; products: 
               </li>
             ))}
           </ul>
-          {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+          {error && <p role="alert" className="staff-error text-sm font-semibold">{error}</p>}
           <p className="text-sm text-muted">
             Not in your inventory yet? Use <strong>+ Add</strong> and scan it there, or{" "}
             <button className="underline" onClick={() => setManual(true)}>add it by hand</button>.

@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { looksLikeTest } from "@/lib/cleanup/test-guess";
@@ -48,7 +49,7 @@ export default function CleanupView({ clients, tz }: { clients: CleanupClient[];
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4 pb-40">
       <header>
         <Link href="/app/clients" className="text-sm text-muted">‹ Clients</Link>
-        <h1 className="font-display text-3xl">Clean up test data</h1>
+        <StaffPageHeader title="Clean up test data" />
         <p className="text-sm text-muted">Made some practice clients and bookings while trying things out? Pick them here and remove them, along with their appointments, payments and messages. Reports and the calendar update right away. This can&rsquo;t be undone.</p>
       </header>
 

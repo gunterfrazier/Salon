@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import type { ClockSettings } from "@/lib/clock/rules";
@@ -81,10 +82,7 @@ export default function ClockView(p: {
 
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-4">
-      <header>
-        <h1 className="font-display text-3xl">Time clock</h1>
-        <p className="text-sm text-muted">Clock in and out at the salon. Your phone&apos;s location is checked only at that moment, never during your shift.</p>
-      </header>
+      <StaffPageHeader title="Time clock" description={<>Clock in and out at the salon. Your phone&apos;s location is checked only at that moment, never during your shift.</>} />
 
       {!p.settings.on ? (
         <p className="rounded-xl border border-line bg-surface p-4 text-sm">The time clock is off for this salon.{p.manage ? " Turn it on in the settings below." : " Ask a manager if you should be clocking in."}</p>
@@ -203,7 +201,7 @@ function EntryRow({ r, manage, showName }: { r: Row; manage: boolean; showName: 
             <input type="time" value={tout} onChange={(e) => setOut(e.target.value)} className={input} aria-label="Clock out" />
           </div>
           <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Reason (required), e.g. forgot to clock out" className={input} aria-label="Reason" />
-          {err && <p role="alert" className="font-semibold text-red-700 dark:text-red-300">{err}</p>}
+          {err && <p role="alert" className="staff-error font-semibold">{err}</p>}
           <div className="flex flex-wrap gap-2">
             <button disabled={pending} className={btn} onClick={() => start(async () => { const x = await editEntry(r.id, date, tin, tout || null, why); if (x.ok) setEditing(false); else setErr(x.error); })}>Save</button>
             <button disabled={pending} className={btn} onClick={() => setEditing(false)}>Cancel</button>

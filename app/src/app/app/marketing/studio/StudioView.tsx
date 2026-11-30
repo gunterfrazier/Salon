@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- salon photos */
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { onAccent } from "@/lib/branding";
@@ -201,13 +202,10 @@ export default function StudioView(p: Props) {
 
   return (
     <main className="mx-auto max-w-5xl space-y-5 px-4 py-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Link href="/app/marketing" className="text-sm text-muted">‹ Marketing</Link>
-          <h1 className="font-display text-3xl">Graphics studio</h1>
-          <p className="text-sm text-muted">Ready-to-post images in your colors, from your photos. Pick a design, tweak the words, then save or share.</p>
-        </div>
-      </header>
+      <div className="space-y-1">
+        <Link href="/app/marketing" className="text-sm text-muted hover:underline">‹ Marketing</Link>
+        <StaffPageHeader title="Graphics studio" description="Choose a design, customize it, then save or share it." />
+      </div>
 
       <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Design">
         {TEMPLATES.map((t) => (

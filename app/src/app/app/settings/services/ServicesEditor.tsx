@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { offeredBy, PRICE_TYPES, STAGES, type OwnInput, type PriceType, type ServiceInput, type Stage } from "@/lib/services/edit";
@@ -82,18 +83,14 @@ export default function ServicesEditor({ groups, services, stylists, stylistPric
 
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Services</h1>
-          <p className="text-sm text-muted">{live.length} services in {groups.length} groups. Clients see them in this order. Tap a service to edit it.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <StaffPageHeader title="Services" description={`${live.length} services in ${groups.length} groups, in public booking order`} actions={
+        <>
           <button className={small} disabled={pending} onClick={() => setRenaming({ id: null, name: "" })}>Add group</button>
           <button className="rounded-lg bg-foreground px-3 py-1.5 text-sm font-semibold text-background disabled:opacity-50" disabled={pending || !groups.length} onClick={() => { setNewIn(groups[0]?.id ?? null); setEditing("new"); }}>
             Add service
           </button>
-        </div>
-      </header>
+        </>
+      } />
 
       {msg && <p role="status" className={`rounded-xl border p-3 text-sm ${msg.ok ? "border-line bg-surface" : "border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"}`}>{msg.text}</p>}
 
@@ -402,7 +399,7 @@ function ServiceSheet({ service, groupId, groups, stylists, stylistPricing, onCl
             </fieldset>
           )}
         </div>
-        {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+        {error && <p role="alert" className="staff-error mt-3 text-sm font-semibold">{error}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           <button className="flex-1 rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background disabled:opacity-50" disabled={saving} onClick={save}>
             {saving ? "Saving…" : s ? "Save" : "Add service"}

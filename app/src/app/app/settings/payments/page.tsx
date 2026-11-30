@@ -1,3 +1,4 @@
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { mergeMethods } from "@/lib/payments/settings";
@@ -12,7 +13,7 @@ export default async function PaymentsPage() {
   return (
     <StaffShell current="/app/settings/payments">
       <main className="mx-auto max-w-2xl px-4 py-8">
-        <h1 className="text-2xl font-bold">Payments</h1>
+        <StaffPageHeader title="Payments" />
         <p className="mt-1 text-muted">Switch on the ways clients can pay you. Change them any time to see what works best.</p>
         <div className="mt-6">
           <PaymentSettings methods={mergeMethods(ctx.business.payment_methods)} />

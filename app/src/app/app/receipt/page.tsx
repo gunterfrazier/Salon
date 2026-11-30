@@ -67,7 +67,7 @@ export default async function ReceiptPage({ searchParams }: { searchParams: Prom
   const owed = Math.max(0, total - paid);
 
   return (
-    <main className="receipt mx-auto max-w-[80mm] bg-white p-4 font-mono text-[13px] leading-snug text-black">
+    <main className="receipt mx-auto my-4 w-full max-w-[80mm] bg-white p-4 font-mono text-[13px] leading-snug text-black shadow-md print:my-0 print:shadow-none">
       <style>{`@media print { @page { size: 80mm auto; margin: 4mm; } body { background: #fff; } .no-print { display: none; } } .receipt td { padding: 1px 0; vertical-align: top; }`}</style>
       <h1 className="text-center text-base font-bold">{ctx.business.name}</h1>
       <p className="text-center">{formatDateTime(when, tz)}</p>

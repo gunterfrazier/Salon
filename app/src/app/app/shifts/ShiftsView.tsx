@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { addDays, formatDay } from "@/lib/time/zone";
@@ -53,11 +54,7 @@ export default function ShiftsView({ manage, me, week, thisWeek, people, shifts,
 
   return (
     <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="font-display text-3xl">Staff schedule</h1>
-          <p className="text-sm text-muted">Week of {formatDay(week, { month: "long", day: "numeric" })}. {manage ? "Tap + to add a shift." : "Your shifts are first."}</p>
-        </div>
+      <StaffPageHeader title="Staff schedule" description={`Week of ${formatDay(week, { month: "long", day: "numeric" })}`} actions={
         <nav className="flex flex-wrap gap-2" aria-label="Week">
           <Link href={`/app/shifts?week=${addDays(week, -7)}`} className={btn}>‹ Earlier</Link>
           {week !== thisWeek && <Link href="/app/shifts" className={btn}>This week</Link>}
@@ -68,7 +65,7 @@ export default function ShiftsView({ manage, me, week, thisWeek, people, shifts,
           })}>Publish {drafts.length} draft shifts</button>}
           {manage && <button disabled={pending} className={btn} onClick={() => start(async () => { const r = await copyWeek(week); setMsg(r.ok ? (r.message ?? "Copied.") : r.error); })}>Copy to next week</button>}
         </nav>
-      </header>
+      } />
       {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
 
       {coverage}

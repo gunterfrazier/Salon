@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useState, useTransition } from "react";
 import { PLACEHOLDERS, renderTemplate, smsSegments } from "@/lib/notify/engine";
 import { DEFAULT_NOTIFICATIONS, describeBefore, reminderMinutes, type Channel, type NotificationSettings, type ReminderRule, type TemplateKey } from "@/lib/notify/settings";
@@ -134,10 +135,7 @@ export default function NotificationSettingsForm({ initial, salon, timezone, con
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
-      <div>
-        <h1 className="text-2xl font-semibold">Messages</h1>
-        <p className="text-sm text-muted">Reminders and notices for clients, and alerts for you. All times are salon time ({tz}).</p>
-      </div>
+      <StaffPageHeader title="Messages" description={<>Reminders and notices for clients, and alerts for you. All times are salon time ({tz}).</>} />
 
       {(!connected.sms || !connected.email) && (
         <p className="rounded-xl border border-line bg-surface p-3 text-sm">

@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { nextOccurrence, type DayOff, type HolidayDate, type HolidayRule } from "@/lib/schedule/holidays";
@@ -44,13 +45,12 @@ export default function ScheduleSettings({
 }) {
   return (
     <main className="mx-auto max-w-2xl space-y-6 px-4 py-8">
-      <div>
-        <h1 className="text-2xl font-bold">Schedule</h1>
-        <p className="mt-1 text-muted">
-          Holidays and days off. Clients can&rsquo;t book online when {businessName} is closed. You can still book those days yourself after confirming.
-        </p>
-        <p className="mt-1 text-xs text-muted">Times in {zoneLabel(timezone)}</p>
-      </div>
+      <StaffPageHeader title="Schedule" description={
+        <>
+          <p>Clients can’t book online when {businessName} is closed. Staff bookings are still available with confirmation.</p>
+          <p className="mt-1 text-xs">Times in {zoneLabel(timezone)}</p>
+        </>
+      } />
       <Holidays holidays={holidays} today={today} />
       <DaysOff daysOff={[...daysOff.map((d) => ({ ...d, who: null as string | null })), ...personal].sort((a, b) => a.start.localeCompare(b.start))} timezone={timezone} today={today} people={people} />
     </main>
