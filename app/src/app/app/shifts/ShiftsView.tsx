@@ -23,7 +23,7 @@ const t12 = (hhmm: string) => {
   return `${((h + 11) % 12) + 1}${m ? `:${String(m).padStart(2, "0")}` : ""}${h < 12 ? "a" : "p"}`;
 };
 
-export default function ShiftsView({ manage, me, week, thisWeek, people, shifts }: { manage: boolean; me: string; week: string; thisWeek: string; people: { id: string; name: string }[]; shifts: Shift[] }) {
+export default function ShiftsView({ manage, me, week, thisWeek, people, shifts, coverage }: { coverage?: React.ReactNode; manage: boolean; me: string; week: string; thisWeek: string; people: { id: string; name: string }[]; shifts: Shift[] }) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
@@ -47,6 +47,7 @@ export default function ShiftsView({ manage, me, week, thisWeek, people, shifts 
       </header>
       {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
 
+      {coverage}
       <div className="space-y-3">
         {list.map((p) => {
           const mine = shifts.filter((s) => s.staffId === p.id);
