@@ -1,3 +1,4 @@
+import { mediaUrl } from "@/lib/media";
 import { notFound, redirect } from "next/navigation";
 import { cleanWalkinSettings } from "@/lib/walkins/engine";
 import { lineBusinessBySlug } from "@/lib/walkins/server";
@@ -50,9 +51,11 @@ export default async function SalonBookPage({ params, searchParams }: Props) {
     }
   }
   const { data: look } = await createAdminClient().from("businesses").select("branding").eq("id", b.id).single();
+  const salonBrand = branding(look?.branding);
   return (
-    <div style={accentStyle(branding(look?.branding))}>
+    <div style={accentStyle(salonBrand)} data-booking-accent={salonBrand.accent ? "" : undefined}>
     <BookingWizard
+      coverUrl={mediaUrl(salonBrand.coverPath)}
       referral={referral}
       salon={b.slug}
       business={{ name: b.name, timezone: b.timezone, hours: b.hours, policy: b.policy, rules: b.rules }}

@@ -1,3 +1,4 @@
+import { TodayAccount, TodayRail } from "@/components/TodayNavigation";
 import { notFound } from "next/navigation";
 import TodayView from "@/app/app/today/TodayView";
 import type { CalAppointment } from "@/lib/data/calendar-types";
@@ -35,11 +36,20 @@ export default async function DevToday() {
       b: { onTimeVisits: [], priorVisitCount: 6, depositOverride: null, outstandingBalance: 0, flags: [{ id: "f1", type: "no_show" as const, createdAt: flagAt, appointmentStart: flagAt, permanent: false, clearedAt: null, clearNote: null, feeCharged: 12500 }] },
     },
   };
-  const agenda = buildAgenda(data, "2026-12-01", new Date(at("11:00")));
-  return <TodayView agenda={agenda} today="2026-12-01" timezone={TZ} closureLabel={null} basePath="/dev/today" preparation={{
+  const agenda = buildAgenda(data, "2026-12-01", new Date(at("10:00")));
+  const links = [
+    { href: "/app/today", label: "Today" }, { href: "/app/calendar", label: "Appointments" },
+    { href: "/app/clients", label: "Clients" }, { href: "/app/settings/services", label: "Services" },
+    { href: "/app/inventory", label: "Inventory" }, { href: "/app/settings/salon", label: "Salon" },
+    { href: "/app/waitlist", label: "Waitlist" },
+  ];
+  return <div className="min-h-dvh md:grid md:grid-cols-[10rem_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)]">
+    <TodayRail links={links} />
+    <TodayView controls={<TodayAccount salon="Juniper & Ash Salon" name="Morgan Blake" canSwitch />} agenda={agenda} today="2026-12-01" timezone={TZ} closureLabel={null} basePath="/dev/today" preparation={{
     formula: { formula_text: "Wella Koleston Perfect 5/0 + 5/73 (1:1)", developer: "20 vol" },
     stock: { known: false, warnings: [] },
     hasFormulaAccess: true,
     hasStockAccess: true,
-  }} />;
+  }} />
+  </div>;
 }

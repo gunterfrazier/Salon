@@ -72,6 +72,7 @@ export default function DemoBookingPage() {
         { id: "frankie", name: "Frankie", title: "Colorist", serviceIds: null },
         { id: "drew", name: "Drew", title: "Stylist", serviceIds: null },
       ]}
+      coverUrl="/brand/sample-salon.webp"
       demoActions={demoActions}
     />
   );

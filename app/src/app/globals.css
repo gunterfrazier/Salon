@@ -250,3 +250,33 @@ body:has([aria-label="Screen settings"]) .cv-badge {
 body:has(.public-salon) .cv-badge {
   display: none;
 }
+
+
+.booking-slot[aria-pressed="true"] {
+  background: var(--water);
+  border-color: #858e23;
+  color: #2c182d;
+}
+
+.booking-continue {
+  background: #2c182d;
+  color: #f5f0e7;
+  @variant dark {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+}
+
+[data-booking-accent] :is(.booking-continue, .booking-slot[aria-pressed="true"]) {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+
+@media (width < 64rem) {
+  .public-salon:has(.booking-action-bar) > footer,
+  body:has(.booking-action-bar) .cv-badge {
+    display: none;
+  }
+}

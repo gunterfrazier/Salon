@@ -1,3 +1,5 @@
+import { TodayAccount } from "@/components/TodayNavigation";
+import { membershipsOf } from "@/lib/setup/bootstrap";
 import { AppNav } from "@/components/AppNav";
 import { getContext } from "@/lib/context";
 import { loadCalendar } from "@/lib/data/calendar";
@@ -40,39 +42,43 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           .map((id) => [id, lastFormulaStock(ctx.supabase, ctx.business.id, id).catch(() => null)] as const)
       : [],
   );
-  const [formula, stock, supplyEntries] = await Promise.all([
+  const [formula, stock, supplyEntries, memberships] = await Promise.all([
     canSeeFormula
       ? ctx.supabase.from("color_formulas").select("formula_text,developer").eq("business_id", ctx.business.id).eq("client_id", clientId).order("created_at", { ascending: false }).limit(1).maybeSingle()
       : null,
     clientId ? stockByClient.get(clientId) ?? null : null,
     Promise.all([...stockByClient].map(async ([id, result]) => [id, (await result)?.warnings ?? []] as const)),
+    membershipsOf(ctx.user.id),
   ]);
 
   return (
-    <>
-      <AppNav current="/app/today" businessName={ctx.business.name} />
-      {needsDisplayName(ctx.staff.display_name, ctx.user.email) && (
-        <p role="status" className="mx-auto mt-4 max-w-3xl rounded-xl border border-foreground bg-surface px-4 py-3 text-sm">
-          You show up on the calendar as &ldquo;{ctx.staff.display_name}&rdquo;.{" "}
-          <Link href="/app/account?name=1#name" className="font-semibold underline">Add your name</Link> so clients and coworkers know who you are.
-        </p>
-      )}
-      {sp.denied && (
-        <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-xl border border-line bg-surface px-4 py-3 text-sm">
-          That page isn&apos;t available for your role. Ask the salon owner if you need it.
-        </p>
-      )}
-      <TodayView
-        agenda={agenda}
-        today={today}
-        timezone={tz}
-        closureLabel={closed ? closure!.label : null}
-        supply={Object.fromEntries(supplyEntries)}
-        preparation={{ formula: formula?.error ? undefined : formula?.data, stock, hasFormulaAccess: canSeeFormula, hasStockAccess: ctx.can("inventory.view") }}
-        stylists={data.can.all ? data.stylists.map((s) => ({ id: s.id, name: s.name })) : []}
-        viewStaff={data.viewStaff}
-        staffNames={data.stylists.length > 1 && !data.viewStaff ? data.staffNames : null}
-      />
-    </>
+    <div className="min-h-dvh md:grid md:grid-cols-[10rem_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)]">
+      <AppNav current="/app/today" businessName={ctx.business.name} canSwitch={memberships.length > 1} todayLayout />
+      <div className="min-w-0">
+        {needsDisplayName(ctx.staff.display_name, ctx.user.email) && (
+          <p role="status" className="mx-auto mt-4 max-w-3xl rounded-xl border border-foreground bg-surface px-4 py-3 text-sm">
+            You show up on the calendar as &ldquo;{ctx.staff.display_name}&rdquo;.{" "}
+            <Link href="/app/account?name=1#name" className="font-semibold underline">Add your name</Link> so clients and coworkers know who you are.
+          </p>
+        )}
+        {sp.denied && (
+          <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+            That page isn&apos;t available for your role. Ask the salon owner if you need it.
+          </p>
+        )}
+        <TodayView
+          controls={<TodayAccount salon={ctx.business.name} name={ctx.staff.display_name} canSwitch={memberships.length > 1} />}
+          agenda={agenda}
+          today={today}
+          timezone={tz}
+          closureLabel={closed ? closure!.label : null}
+          supply={Object.fromEntries(supplyEntries)}
+          preparation={{ formula: formula?.error ? undefined : formula?.data, stock, hasFormulaAccess: canSeeFormula, hasStockAccess: ctx.can("inventory.view") }}
+          stylists={data.can.all ? data.stylists.map((s) => ({ id: s.id, name: s.name })) : []}
+          viewStaff={data.viewStaff}
+          staffNames={data.stylists.length > 1 && !data.viewStaff ? data.staffNames : null}
+        />
+      </div>
+    </div>
   );
 }

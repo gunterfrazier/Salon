@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { BrandMark } from "@/components/Brand";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import SearchControls from "@/components/SearchControls";
 import { waterRipple } from "@/components/ripple";
 import { cleanFavorites, type Favorites, type Opening, type SearchCriteria } from "@/lib/booking/search";
@@ -51,8 +54,9 @@ function priceRange(s: PublicService, stylists: { serviceIds: string[] | null; o
 }
 
 export default function BookingWizard({
-  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null, demoActions }: {
+  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null, coverUrl = null, demoActions }: {
   demoActions?: BookingActions;
+  coverUrl?: string | null;
   /** The salon's web address (slug). */
   salon: string;
   business: { name: string; timezone: string; hours: Hours; policy: PolicySettings; rules: BundleRule[] };
@@ -71,6 +75,7 @@ export default function BookingWizard({
   /** Arrived from a friend's referral link. */
   referral?: { code: string; from: string; reward: string } | null;
 }) {
+  const stylistId = useId();
   const actions = demoActions ?? bookingActions;
   const [staffId, setStaffId] = useState<string>(initialStaff ?? "any");
   const [step, setStep] = useState<Step>(initialSlot && initialPicked.length ? "details" : "services");
@@ -103,12 +108,15 @@ export default function BookingWizard({
   const [loading, startLoading] = useTransition();
   const [saving, startSaving] = useTransition();
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const availabilityRequest = useRef(0);
+  const calendarPanel = useRef<HTMLDetailsElement>(null);
+  const timeHeading = useRef<HTMLHeadingElement>(null);
   const previousStep = useRef(step);
   useEffect(() => {
     if (previousStep.current === step) return;
     previousStep.current = step;
-    stepHeading.current?.focus();
-  }, [step]);
+    (step === "when" && error ? timeHeading.current ?? stepHeading.current : stepHeading.current)?.focus();
+  }, [error, step]);
 
   const byId = useMemo(() => new Map(services.map((s) => [s.id, s])), [services]);
   const groups = useMemo(() => {
@@ -209,22 +217,28 @@ export default function BookingWizard({
   };
 
   function toggle(id: string) {
+    availabilityRequest.current++;
+    setDate(null);
     setPromo(null);
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
     setTimes(null);
     setTime(null);
   }
 
-  function pickDate(d: string, notice: string | null = null) {
+  function pickDate(d: string, notice: string | null = null, retainTime = false) {
     setPromo(null);
     setDate(d);
-    setTime(null);
+    if (!retainTime) setTime(null);
     setTimes(null);
     setError(notice);
+    const request = ++availabilityRequest.current;
     startLoading(async () => {
       const r = await actions.getTimes(salon, d, ordered.map((s) => s.id), staffId);
-      if (r.ok) setTimes(r.times);
-      else setError(r.error);
+      if (request !== availabilityRequest.current) return;
+      if (r.ok) {
+        setTimes(r.times);
+        if (retainTime) setTime((current) => current && r.times.includes(current) ? current : null);
+      } else setError(r.error);
     });
   }
 
@@ -258,8 +272,16 @@ export default function BookingWizard({
 
   const header = (
     <header className="mb-5">
-      <p className="text-sm text-muted">Book online</p>
-      <h1 className="font-display text-3xl">{business.name}</h1>
+      <h1 className="mb-3 text-xl font-bold tracking-tight break-words">{business.name}</h1>
+      <div className={`relative isolate flex overflow-hidden rounded-2xl bg-[#2c182d] px-5 py-5 text-[#f5f0e7] ${coverUrl ? "min-h-28 items-end sm:min-h-40" : ""}`}>
+        {coverUrl && (
+          <>
+            <Image src={coverUrl} alt="" fill sizes="(min-width: 1024px) 960px, 100vw" unoptimized className="-z-20 object-cover object-[center_45%]" />
+            <span className="absolute inset-0 -z-10 bg-linear-to-t from-[#201020]/95 via-[#201020]/35 to-transparent" aria-hidden="true" />
+          </>
+        )}
+        <p className="max-w-64 text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">Book an appointment</p>
+      </div>
       {referral && (
         <p className="mt-3 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm">
           <strong>{referral.from}</strong> sent you! New clients get <strong>{referral.reward}</strong> their first visit, taken off at checkout.
@@ -335,9 +357,9 @@ export default function BookingWizard({
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-32 pt-8 lg:pb-8">
+    <main className="mx-auto max-w-5xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] pt-5 lg:pb-8">
       {header}
-      <ol className="mb-5 flex gap-2 text-sm" aria-label="Steps">
+      <ol className={`mb-5 flex gap-2 text-sm ${step === "when" ? "sr-only sm:not-sr-only" : ""}`} aria-label="Steps">
         {(["services", "when", "details"] as Step[]).map((s, i) => (
           <li key={s} className={`flex-1 rounded-full py-1 text-center ${step === s ? "bg-foreground font-semibold text-background" : "bg-surface text-muted"}`} aria-current={step === s ? "step" : undefined}>
             {i + 1}. {s === "services" ? "Services" : s === "when" ? "Day & time" : "Your details"}
@@ -347,7 +369,7 @@ export default function BookingWizard({
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8">
       <div>
-      <h2 ref={stepHeading} tabIndex={-1} className="mb-3 text-lg font-bold focus-visible:outline-2 focus-visible:outline-offset-2">{step === "services" ? "Choose services" : step === "when" ? "Choose a day and time" : "Your details"}</h2>
+      <h2 ref={stepHeading} tabIndex={-1} className={`mb-3 text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 ${step === "when" ? "sr-only sm:not-sr-only" : ""}`}>{step === "services" ? "Choose services" : step === "when" ? "Choose a time" : "Your details"}</h2>
       {error && <p className="mb-4 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-200" role="alert">{error}</p>}
       {step === "services" && savedFav && ordered.length > 0 && (
         <section className="mb-6 rounded-2xl border-2 border-accent bg-surface p-4" aria-live="polite">
@@ -400,42 +422,29 @@ export default function BookingWizard({
         </section>
       )}
 
-      {step === "when" && stylists.length > 1 && (
-        <section className="mb-4">
-          <h2 className="font-semibold">With</h2>
-          <div className="-mx-1 mt-2 flex gap-3 overflow-x-auto px-1 pb-1" role="radiogroup" aria-label="Stylist">
-            {[{ id: "any", name: "Any stylist", title: null, serviceIds: null }, ...stylists]
-              .filter((s) => s.id === "any" || !s.serviceIds || ordered.every((o) => s.serviceIds!.includes(o.id)))
-              .map((s) => {
-                const on = staffId === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => {
-                      setStaffId(s.id);
-                      setPromo(null);
-                      setDate(null);
-                      setTime(null);
-                      setTimes(null);
-                      setCounts(null);
-                    }}
-                    className="flex w-20 shrink-0 flex-col items-center gap-1 text-center text-xs"
-                  >
-                    <span className={`flex size-14 items-center justify-center rounded-full border-2 text-lg font-semibold ${on ? "border-foreground bg-foreground text-background" : "border-line bg-surface"}`}>
-                      {s.id === "any" ? (
-                        <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="9" cy="9" r="3.2" /><circle cx="16" cy="10" r="2.6" /><path d="M3.5 19c.7-3 2.8-4.6 5.5-4.6s4.8 1.6 5.5 4.6M14.5 14.6c2.6-.4 5 .9 5.8 4.2" /></svg>
-                      ) : (
-                        s.name.split(" ").map((w) => w[0]).slice(0, 2).join("")
-                      )}
-                    </span>
-                    <span className={on ? "font-semibold" : "text-muted"}>{s.name.split(" ")[0]}</span>
-                  </button>
-                );
-              })}
-          </div>
+      {step === "when" && (
+        <section className="mb-3 rounded-2xl border border-line bg-surface p-3 sm:p-4" aria-label="Booking selection">
+          <p className="font-semibold break-words">{ordered.map((service) => service.name).join(" + ")}</p>
+          {estimate && <p className="mt-1 text-sm text-muted">{duration(estimate.plan.totalMinutes)} · {estimate.plan.priceMayVary ? "From " : "Est. "}{money(estimate.priced.total)}</p>}
+          {stylists.length > 1 && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-sm font-semibold">
+              <label htmlFor={stylistId}>Stylist</label>
+              <select id={stylistId} value={staffId} className="min-h-11 max-w-full rounded-lg border border-muted bg-background px-2 text-sm" onChange={(event) => {
+                availabilityRequest.current++;
+                setStaffId(event.target.value);
+                setPromo(null);
+                setDate(null);
+                setTime(null);
+                setTimes(null);
+                setCounts(null);
+                setError(null);
+              }}>
+                <option value="any">Any stylist</option>
+                {stylists.filter((stylist) => !stylist.serviceIds || ordered.every((service) => stylist.serviceIds!.includes(service.id)))
+                  .map((stylist) => <option key={stylist.id} value={stylist.id}>{stylist.name}</option>)}
+              </select>
+            </div>
+          )}
         </section>
       )}
 
@@ -456,7 +465,7 @@ export default function BookingWizard({
       )}
       {step === "when" && (
         <details className="mb-4 rounded-2xl border border-line bg-surface p-4" open={!!savedFav || (!searching && openings?.length === 0)}>
-          <summary className="cursor-pointer font-semibold">Prefer certain days or times? Let us find one</summary>
+          <summary className="cursor-pointer font-semibold">Time preferences and waitlist</summary>
           <section className="mt-3 space-y-4" aria-live="polite">
           <SearchControls criteria={criteria} onChange={setCriteria} openDays={openDays} zone={tzAbbrev(new Date(), business.timezone)} />
           <div>
@@ -485,53 +494,37 @@ export default function BookingWizard({
       )}
 
       {step === "when" && (
-        <section className="space-y-4">
-          <div className="rounded-2xl border border-line bg-surface p-4">
-            <h2 className="font-semibold">Select date &amp; time</h2>
-            <p className="text-sm text-muted">All times are {zoneLabel(business.timezone, date ? zonedToUtc(date, 12 * 60, business.timezone) : new Date())}, the salon&rsquo;s local time.</p>
+        <section className="space-y-3 rounded-2xl border border-line bg-surface p-3 sm:p-4">
+          <details ref={calendarPanel} open={!date}>
+            <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 rounded-xl border border-muted px-3 py-2 text-sm font-semibold">
+              <span>Select a date</span>
+              <span>{date ? formatDay(date, { weekday: "short", month: "short", day: "numeric" }) : "Choose a day"} <span aria-hidden="true">⌄</span></span>
+            </summary>
             <div className="mt-3">
-              <MonthCalendar dates={dates} counts={counts} selected={date} onPick={pickDate} />
+              <MonthCalendar dates={dates} counts={counts} selected={date} onPick={(day) => {
+                pickDate(day);
+                if (calendarPanel.current) calendarPanel.current.open = false;
+                timeHeading.current?.focus();
+              }} />
             </div>
+          </details>
+          <div aria-live="polite">
+            <h2 ref={timeHeading} tabIndex={-1} className="font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">Select a time</h2>
+            <p className="mb-2 text-xs text-muted">{zoneLabel(business.timezone, date ? zonedToUtc(date, 12 * 60, business.timezone) : new Date())}, the salon’s local time</p>
+            {loading && <p className="text-sm text-muted">Finding open times…</p>}
+            {!loading && times?.length === 0 && <p className="text-sm text-muted">No open times that day. Try another day or join the waitlist under time preferences.</p>}
+            {!loading && !!times?.length && (
+              <div className="flex flex-wrap gap-2">
+                {times.map((slot) => (
+                  <button key={slot} type="button" aria-pressed={time === slot}
+                    onClick={() => { setTime(slot); setPromo(null); }}
+                    className="booking-slot min-h-11 rounded-xl border border-muted px-3 py-2 text-sm font-semibold hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
+                    {formatMinutes(parseHHMM(slot))}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-          {date && (
-            <div>
-              <h2 className="font-semibold">{formatDay(date, { weekday: "long", month: "long", day: "numeric" })}</h2>
-              {loading && <p className="mt-2 text-muted">Finding open times…</p>}
-              {!loading && times && times.length === 0 && <p className="mt-2 text-muted">No open times that day. Try another day.</p>}
-              {!loading && times && times.length > 0 && (
-                <div className="mt-2 space-y-3">
-                  {(
-                    [
-                      ["Morning", 0, 720],
-                      ["Afternoon", 720, 1020],
-                      ["Evening", 1020, 1440],
-                    ] as const
-                  ).map(([label, lo, hi]) => {
-                    const list = times.filter((t) => parseHHMM(t) >= lo && parseHHMM(t) < hi);
-                    if (!list.length) return null;
-                    return (
-                      <div key={label}>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
-                        <div className="mt-1.5 flex flex-wrap gap-2">
-                          {list.map((t) => (
-                            <button
-                              key={t}
-                              type="button"
-                              onClick={() => { setTime(t); setPromo(null); }}
-                              aria-pressed={time === t}
-                              className={`rounded-full border px-4 py-2 font-mono text-sm ${time === t ? "border-foreground bg-foreground text-background" : "border-line bg-surface hover:border-foreground"}`}
-                            >
-                              {formatMinutes(parseHHMM(t))}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
         </section>
       )}
 
@@ -651,8 +644,8 @@ export default function BookingWizard({
       </div>
 
       {/* Keep the booking estimate and actions visible when changing steps. */}
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur lg:sticky lg:top-4 lg:rounded-2xl lg:border">
-        <div className="mx-auto flex max-w-lg items-center justify-between gap-3 px-4 py-3 lg:flex-col lg:items-stretch">
+      <div className="booking-action-bar fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur lg:sticky lg:top-4 lg:rounded-2xl lg:border">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-3 px-4 pt-3 pb-2 lg:flex-col lg:items-stretch lg:pb-3">
           <div className="min-w-0 text-sm">
             {estimate ? (
               <>
@@ -666,18 +659,24 @@ export default function BookingWizard({
           <div className="flex shrink-0 gap-2">
             {step !== "services" && (
               <button className="rounded-xl px-3 py-3" onClick={() => {
-                  if (step === "details") setWaiting(false);
+                  if (step === "details") {
+                    setWaiting(false);
+                    if (date && !times) pickDate(date, null, true);
+                  }
                   setStep(step === "details" ? "when" : "services");
                 }}>Back</button>
             )}
             {step === "services" && (
-              <button disabled={!ordered.length || addOnOnly} onClick={() => setStep("when")} className="rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent disabled:opacity-40">
+              <button disabled={!ordered.length || addOnOnly} onClick={() => {
+                setStep("when");
+                if (!date && dates[0]) pickDate(dates[0]);
+              }} className="rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent disabled:opacity-40">
                 Next
               </button>
             )}
             {step === "when" && (
-              <button disabled={!time} onClick={() => setStep("details")} className="rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent disabled:opacity-40">
-                Next
+              <button disabled={!time || loading} onClick={() => setStep("details")} className="booking-continue min-h-11 rounded-xl px-5 py-3 font-semibold disabled:opacity-40">
+                Continue
               </button>
             )}
             {step === "details" && waiting && (
@@ -702,6 +701,12 @@ export default function BookingWizard({
               </button>
             )}
           </div>
+        </div>
+        <div className="flex justify-center border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden">
+          <Link href="/" className="inline-flex min-h-8 items-center gap-1.5 text-xs text-muted hover:underline">
+            <BrandMark className="h-3 w-auto dark:text-water" />
+            Powered by Chairvana
+          </Link>
         </div>
         {addOnOnly && <p className="pb-2 text-center text-xs text-muted">Add a main service to book a travel fee.</p>}
       </div>
