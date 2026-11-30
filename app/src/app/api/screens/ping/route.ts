@@ -11,12 +11,13 @@ export async function POST(req: NextRequest) {
     res.cookies.delete(DEVICE_COOKIE);
     return res;
   }
-  const b = (await req.json().catch(() => ({}))) as { slide?: unknown; saved?: unknown; total?: unknown; offline?: unknown };
+  const b = (await req.json().catch(() => ({}))) as { slide?: unknown; saved?: unknown; total?: unknown; failedMedia?: unknown };
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, Math.min(10000, Math.round(v))) : null);
   const health = {
     slide: typeof b.slide === "string" ? b.slide.slice(0, 40) : null,
     saved: n(b.saved),
     total: n(b.total),
+    failedMedia: n(b.failedMedia),
     at: new Date().toISOString(),
   };
   await createAdminClient()

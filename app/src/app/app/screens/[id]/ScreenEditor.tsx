@@ -1,20 +1,19 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element -- screen pictures */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ScheduleRule } from "@/lib/screens/playback";
 import { DEFAULT_STAGE, newSlide, SLIDE_TYPES, SLIDES, type ScreenSettings, type Slide, type SlideType } from "@/lib/screens/slides";
-import { SlideView } from "@/components/screens/ScreenPlayer";
+import { SlideFrame } from "@/components/screens/ScreenPlayer";
 import SlidePhotoPicker, { type EditorMedia } from "./SlidePhotoPicker";
-import { cleanLook } from "@/lib/screens/themes";
+import { cleanLook, themeVars } from "@/lib/screens/themes";
 import ThemePicker from "./ThemePicker";
 import StagePicker from "./StagePicker";
 import { deleteScreen, moveTv, newScreenLink, pairTv, removeTv, saveScreen, uploadScreenImage } from "../actions";
 
 type Media = EditorMedia;
-type Device = { id: string; name: string; pairedAt: string; lastSeen: string | null; slide: string | null; saved?: number | null; total?: number | null };
+type Device = { id: string; name: string; pairedAt: string; lastSeen: string | null; slide: string | null; saved?: number | null; total?: number | null; failedMedia?: number | null };
 const input = "w-full rounded-xl border border-line bg-background px-3 py-2 text-base";
 const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
 
@@ -153,7 +152,7 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
                 setSelectedId(copy.id);
               }}>Duplicate slide</button>
             </div>
-            <SlidePreview slide={selected} media={media} name={name} />
+            <SlidePreview slide={selected} media={media} name={name} settings={settings} brandAccent={brandAccent} />
             <label className="flex items-center gap-2 text-sm">
               Duration (seconds)
               <input type="number" min={5} max={600} className="w-24 rounded-lg border border-line bg-background px-2 py-1" value={selected.seconds} onChange={(event) => update(selected.id, { seconds: Number(event.target.value) })} />
@@ -206,7 +205,7 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
             <p className="break-all rounded-lg bg-background p-2 font-mono text-xs">{screen.link}</p>
             <div className="flex flex-wrap gap-2">
               <button className={btn} onClick={() => navigator.clipboard?.writeText(screen.link!).then(() => setMsg({ ok: true, text: "Link copied." }), () => {})}>Copy link</button>
-              <a className={btn} href={screen.link} target="_blank" rel="noreferrer">Preview</a>
+              <a className={btn} href={screen.link} target="_blank" rel="noreferrer">Open published screen</a>
               <button className={btn} disabled={pending} onClick={() => confirm("Make a new link? Screens using the old one will stop until you open the new link on them.") && start(async () => { const r = await newScreenLink(screen.id); setMsg(r.ok ? { ok: true, text: "New link made." } : { ok: false, text: r.error }); })}>New link</button>
             </div>
           </>
@@ -233,21 +232,26 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
   );
 }
 
-function SlidePreview({ slide, media, name }: { slide: Slide; media: Media[]; name: string }) {
-  const backdrop = media.find((asset) => asset.id === slide.bgMediaId && asset.kind !== "video");
+function SlidePreview({ slide, media, name, settings, brandAccent }: { slide: Slide; media: Media[]; name: string; settings: ScreenSettings; brandAccent: string | null }) {
+  const [portrait, setPortrait] = useState(false);
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
   const authored = ["image", "video", "message"].includes(slide.type) || (slide.type === "specials" && !!(slide.title || slide.body));
   return (
-    <div aria-label="Selected slide preview" className="relative isolate grid aspect-video min-h-40 place-items-center overflow-hidden rounded-xl bg-[#211724] p-4 text-center text-[#f5efe6] [--muted:#f5efe6]">
-      {backdrop && <><img src={backdrop.url} alt="" className={`absolute inset-0 -z-20 size-full ${slide.photoFit === "contain" ? "object-contain" : "object-cover"}`} /><div className="absolute inset-0 -z-10 bg-black/65" /></>}
-      {authored ? (
-        <div className="flex max-h-full min-w-0 max-w-full flex-col overflow-auto [&_h2]:text-2xl [&_p]:text-base [&_img]:max-h-52 [&_video]:max-h-52">
-          <SlideView slide={slide} cycle={0} now={null} onBusy={() => {}} data={{
-            salon: { name, logoUrl: null, accent: null, bookUrl: "", shortUrl: "", tz: "UTC", today: "" },
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2" aria-label="Preview orientation">
+        <button type="button" className={btn} aria-pressed={!portrait} onClick={() => setPortrait(false)}>Landscape</button>
+        <button type="button" className={btn} aria-pressed={portrait} onClick={() => setPortrait(true)}>Portrait</button>
+      </div>
+      <div aria-label="Selected slide preview" className={`relative isolate mx-auto flex min-h-40 w-full flex-col overflow-hidden rounded-xl bg-surface p-4 text-center text-foreground ${portrait ? "aspect-[9/16] max-w-64" : "aspect-video"}`}
+        style={themeVars(settings.look ?? cleanLook(null, settings.theme), brandAccent) as React.CSSProperties}>
+        <SlideFrame slide={authored ? slide : { ...slide, type: "message", title: SLIDES[slide.type].label, body: "Uses live salon data when published." }} cycle={0} now={null} onBusy={() => {}} failed={failed}
+          onMediaError={(url) => setFailed((current) => new Set([...current, url]))} className="overflow-auto [&_h2]:text-2xl [&_p]:text-base [&_img]:max-h-52 [&_video]:max-h-52"
+          data={{
+            salon: { name, logoUrl: null, accent: brandAccent, bookUrl: "", shortUrl: "", tz: "UTC", today: "" },
             stylists: [],
             media: Object.fromEntries(media.map((asset) => [asset.id, { ...asset, kind: asset.kind ?? "image" }])),
           }} />
-        </div>
-      ) : <p>{SLIDES[slide.type].label} uses live salon data when published.</p>}
+      </div>
     </div>
   );
 }
@@ -353,7 +357,7 @@ function TvSection({ screenId, devices, otherScreens, onMsg }: { screenId: strin
               <span>
                 <span className="font-medium">{d.name}</span>
                 <span className={`ml-2 rounded-full px-2 py-0.5 text-[11px] font-semibold ${online(d) ? "bg-emerald-500/20" : "bg-line"}`}>{online(d) ? "On" : "Off"}</span>
-                <span className="block text-xs text-muted">Last seen {ago(d.lastSeen)}{d.slide ? ` · showing ${d.slide}` : ""}{d.total ? ` · ${d.saved ?? 0} of ${d.total} pictures saved for offline` : ""}</span>
+                <span className="block text-xs text-muted">Last seen {ago(d.lastSeen)}{d.slide ? ` · showing ${d.slide}` : ""}{d.total ? ` · ${d.saved ?? 0} of ${d.total} pictures saved for offline` : ""}{d.failedMedia ? ` · ${d.failedMedia} media load failures` : ""}</span>
               </span>
               <span className="flex flex-wrap gap-2">
                 {otherScreens.length > 0 && (

@@ -11,7 +11,7 @@ import menuJson from "../../../../seed/service-menu.json";
 /** Development-only preview of the screen player with sample data (404 in production). ?t=window|lobby|station|desk|colorbar&s=slide index */
 export const dynamic = "force-dynamic";
 
-export default async function DevScreen({ searchParams }: { searchParams: Promise<{ t?: string; s?: string; theme?: string; r?: string; bg?: string; look?: string; accent?: string; back?: string; dim?: string; layout?: string; side?: string; tick?: string; tr?: string }> }) {
+export default async function DevScreen({ searchParams }: { searchParams: Promise<{ t?: string; s?: string; theme?: string; r?: string; bg?: string; look?: string; accent?: string; back?: string; dim?: string; layout?: string; side?: string; tick?: string; tr?: string; broken?: string }> }) {
   if (process.env.NODE_ENV === "production") notFound();
   const sp = await searchParams;
   const tpl = TEMPLATES.find((x) => x.key === sp.t) ?? TEMPLATES[0];
@@ -49,6 +49,13 @@ export default async function DevScreen({ searchParams }: { searchParams: Promis
     data.board = { columns: [], next: nextAppointmentLine({ start: at("07:15", "2026-12-05"), clientName: "Gunter Frazier", services: ["Women's Cut"] }, "2026-12-04", TZ, { anyToday: false }) };
   }
   const all: Slide[] = sp.t === "empty" ? [{ id: "b", type: "board", seconds: 30 }] : fromTemplate(tpl);
+  if (sp.broken) {
+    data.media = { broken: { url: "/brand/fixture-missing-photo.png", title: null, kind: "image" } };
+    return <ScreenPlayer name="Recovery fixture" slides={[
+      { id: "broken", type: "image", mediaId: "broken", seconds: 5 },
+      { id: "next", type: "message", title: "Next slide is playing", bgMediaId: "broken", seconds: 5 },
+    ]} settings={{ touch: true, header: false }} data={data} />;
+  }
   const picked = sp.s ? [all[Number(sp.s)] ?? all[0]] : all;
   const slides = sp.bg ? picked.map((x) => ({ ...x, bgMediaId: "bg" })) : picked;
   const theme = sp.theme === "light" || sp.theme === "brand" ? sp.theme : "dark";
