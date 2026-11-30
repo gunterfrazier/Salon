@@ -117,3 +117,44 @@ export async function publishStaffingWeek(picks: { id: string; revision: number 
   revalidatePath("/app/clock");
   return { ok: true, message: `Published ${data} shift${data === 1 ? "" : "s"}.` };
 }
+
+export async function requestStaffTimeOff(first: string, last: string, reason: string): Promise<Result> {
+  const ctx = await getContext();
+  if (!isDateStr(first) || !isDateStr(last) || first > last || last > addDays(first, 366)) {
+    return { ok: false, error: "Enter a valid date range of up to one year." };
+  }
+  if (!ctx.staff.id) return { ok: false, error: "Select a staff account." };
+  const { error } = await createAdminClient().from("staff_time_off_requests").insert({
+    business_id: ctx.business.id, staff_id: ctx.staff.id, first_day: first, last_day: last, reason: reason.trim().slice(0, 240) || null,
+  });
+  if (error) return { ok: false, error: "Couldn't submit this request." };
+  revalidatePath("/app/shifts");
+  return { ok: true, message: "Time off requested." };
+}
+
+export async function decideStaffTimeOff(id: string, status: "approved" | "declined" | "cancelled"): Promise<Result> {
+  const ctx = await getContext();
+  const manage = ctx.can("time.manage");
+  if (!["approved", "declined", "cancelled"].includes(status) || (!manage && status !== "cancelled")) return { ok: false, error: "This change requires a manager." };
+  let update = createAdminClient().from("staff_time_off_requests")
+    .update({ status, decided_by: ctx.user.id, decided_at: new Date().toISOString() })
+    .eq("business_id", ctx.business.id).eq("id", id)
+    .in("status", manage && status === "cancelled" ? ["pending", "approved"] : ["pending"]);
+  if (!manage) update = update.eq("staff_id", ctx.staff.id);
+  const { data, error } = await update.select("id").maybeSingle();
+  if (error || !data) return { ok: false, error: "This request changed or is no longer available." };
+  revalidatePath("/app/shifts");
+  return { ok: true, message: `Request ${status}.` };
+}
+
+export async function approvePlanningEntry(id: string, clockOut: string): Promise<Result> {
+  const ctx = await getContext();
+  const no = denied(ctx, "time.manage");
+  if (no) return no;
+  const { data, error } = await createAdminClient().from("time_entries")
+    .update({ planning_approved_at: new Date().toISOString(), planning_approved_by: ctx.user.id })
+    .eq("business_id", ctx.business.id).eq("id", id).eq("clock_out", clockOut).is("planning_approved_at", null).select("id").maybeSingle();
+  if (error || !data) return { ok: false, error: "That entry changed. Refresh and review it." };
+  revalidatePath("/app/shifts");
+  return { ok: true, message: "Actual hours approved for staffing projections." };
+}
