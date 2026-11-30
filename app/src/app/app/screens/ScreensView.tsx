@@ -3,13 +3,25 @@
 /* eslint-disable @next/next/no-img-element -- screen pictures */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { TEMPLATES } from "@/lib/screens/slides";
+import { SCREEN_PHOTO_ACCEPT, SCREEN_PHOTO_LIMIT, screenPhotoExtension } from "@/lib/screens/photo-upload";
 import { shrinkImage } from "@/lib/ui/resize";
 import { createScreen, deleteScreenImage, finishVideoUpload, startVideoUpload, uploadScreenImage } from "./actions";
 
 type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; tvs?: { total: number; on: number } };
 type Media = { id: string; url: string; title: string | null; source: "upload" | "studio" | "brand"; kind?: "image" | "video" };
+
+type PhotoJob = {
+  id: string;
+  file: File | null;
+  name: string;
+  source: "upload" | "brand";
+  status: "queued" | "preparing" | "uploading" | "uploaded" | "failed";
+  error?: string;
+};
+
+type QueuedPhoto = PhotoJob & { file: File };
 
 const card = "rounded-2xl border border-line bg-surface p-4";
 const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
@@ -17,9 +29,13 @@ const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-backgr
 const SOURCE: Record<Media["source"], string> = { upload: "Upload", studio: "Graphics studio", brand: "Brand material" };
 
 /** All the salon's screens, ready-made screen types, and pictures for screens. */
-export default function ScreensView({ screens, media }: { screens: ScreenRow[]; media: Media[] }) {
+export default function ScreensView({ screens, media, photoUploadAction = uploadScreenImage }: { screens: ScreenRow[]; media: Media[]; photoUploadAction?: typeof uploadScreenImage }) {
+  const helpId = useId();
   const router = useRouter();
   const [msg, setMsg] = useState<string | null>(null);
+  const [jobs, setJobs] = useState<PhotoJob[]>([]);
+  const uploadQueue = useRef<QueuedPhoto[]>([]);
+  const processing = useRef(false);
   const [pending, start] = useTransition();
 
   const add = (key: string) =>
@@ -29,16 +45,75 @@ export default function ScreensView({ screens, media }: { screens: ScreenRow[]; 
       else setMsg(r.error);
     });
 
-  const upload = (file: File, source: "upload" | "brand") =>
-    start(async () => {
-      const small = await shrinkImage(file, 1920, 0.88);
-      const f = new FormData();
-      f.set("file", small);
-      f.set("source", source);
-      f.set("title", file.name.replace(/\.[^.]+$/, "").slice(0, 80));
-      const r = await uploadScreenImage(f);
-      setMsg(r.ok ? "Picture added. Use it in a screen with a Picture slide." : r.error);
-    });
+  function updateJob(id: string, patch: Partial<PhotoJob>) {
+    setJobs((current) => current.map((job) => job.id === id ? { ...job, ...patch } : job));
+  }
+
+  async function drainUploads() {
+    if (processing.current) return;
+    processing.current = true;
+    let changed = false;
+    try {
+      for (let job = uploadQueue.current.shift(); job; job = uploadQueue.current.shift()) {
+        const { id, file, source } = job;
+        const fail = (error: string) => updateJob(id, { status: "failed", error });
+        if (file.type && !screenPhotoExtension(file.type)) {
+          fail("Use a JPG, PNG or WebP picture.");
+          continue;
+        }
+        updateJob(id, { status: "preparing" });
+        let picture: File;
+        try {
+          picture = await shrinkImage(file, 1920, 0.88);
+          if (picture.size > SCREEN_PHOTO_LIMIT) picture = await shrinkImage(file, 1440, 0.8);
+        } catch {
+          fail("Couldn't open this picture. Export it again or choose a replacement.");
+          continue;
+        }
+        if (picture.size > SCREEN_PHOTO_LIMIT) {
+          fail("The prepared picture is larger than 3.5 MB. Choose a smaller image.");
+          continue;
+        }
+        updateJob(id, { status: "uploading" });
+        const form = new FormData();
+        form.set("file", picture);
+        form.set("source", source);
+        form.set("title", file.name.replace(/\.[^.]+$/, "").slice(0, 80));
+        form.set("uploadId", id);
+        try {
+          const result = await photoUploadAction(form);
+          if (!result.ok) {
+            fail(result.error);
+            continue;
+          }
+          changed = true;
+          updateJob(id, { status: "uploaded", file: null });
+        } catch {
+          fail("Couldn't finish uploading. Check your connection and retry.");
+        }
+      }
+    } finally {
+      processing.current = false;
+      if (changed) router.refresh();
+    }
+  }
+
+  function enqueuePhotos(files: File[], source: PhotoJob["source"]) {
+    const batch = files.map((file): QueuedPhoto => ({ id: crypto.randomUUID(), file, name: file.name, source, status: "queued" }));
+    setJobs((current) => [...current, ...batch]);
+    uploadQueue.current.push(...batch);
+    void drainUploads();
+  }
+
+  function retryPhoto(job: PhotoJob, replacement?: File) {
+    // A replacement is a different asset. Keep the original ID only for an exact retry.
+    const file = replacement ?? job.file;
+    if (!file) return;
+    const queued: QueuedPhoto = { ...job, id: replacement ? crypto.randomUUID() : job.id, file, name: file.name, status: "queued", error: undefined };
+    updateJob(job.id, queued);
+    uploadQueue.current.push(queued);
+    void drainUploads();
+  }
 
   const uploadVideo = (file: File) =>
     start(async () => {
@@ -124,8 +199,11 @@ export default function ScreensView({ screens, media }: { screens: ScreenRow[]; 
           <div className="flex flex-wrap gap-2">
             <Link href="/app/marketing/studio" className={btn}>Graphics studio</Link>
             <label className={`${btn} cursor-pointer`}>
-              Upload picture
-              <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={pending} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], "upload")} />
+              Upload pictures
+              <input type="file" aria-describedby={helpId} accept={SCREEN_PHOTO_ACCEPT} multiple className="sr-only" onChange={(event) => {
+                enqueuePhotos(Array.from(event.currentTarget.files ?? []), "upload");
+                event.currentTarget.value = "";
+              }} />
             </label>
             <label className={`${btn} cursor-pointer`}>
               Upload video
@@ -133,6 +211,36 @@ export default function ScreensView({ screens, media }: { screens: ScreenRow[]; 
             </label>
           </div>
         </div>
+        <p id={helpId} className="text-xs text-muted">Select one or more JPG, PNG or WebP photos. Photos are resized before upload, with a 3.5 MB limit per prepared photo.</p>
+        {jobs.length > 0 && (
+          <div className="rounded-xl border border-line p-3">
+            <h3 className="text-sm font-semibold">Photo uploads</h3>
+            <ul className="mt-2 space-y-2">
+              {jobs.map((job) => (
+                <li key={job.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-sm">
+                  <div className="min-w-0 break-words" role="status">
+                    <p className="font-medium">{job.name}</p>
+                    <p className="text-muted">{job.error ? `Failed. ${job.error}` : {
+                      queued: "Queued", preparing: "Preparing…", uploading: "Uploading…", uploaded: "Uploaded", failed: "Failed",
+                    }[job.status]}</p>
+                  </div>
+                  {job.status === "failed" && (
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className={btn} onClick={() => retryPhoto(job)}>Retry</button>
+                      <label className={`${btn} cursor-pointer focus-within:outline-2`}>
+                        Replace file
+                        <input type="file" accept={SCREEN_PHOTO_ACCEPT} className="sr-only" onChange={(event) => {
+                          const file = event.currentTarget.files?.[0];
+                          if (file) retryPhoto(job, file);
+                        }} />
+                      </label>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {media.length ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {media.map((m) => (
@@ -164,7 +272,10 @@ export default function ScreensView({ screens, media }: { screens: ScreenRow[]; 
           <a className={btn} href="https://www.cosmoprofbeauty.com" target="_blank" rel="noreferrer">CosmoProf</a>
           <label className={`${btn} cursor-pointer`}>
             Add brand material
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={pending} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0], "brand")} />
+            <input type="file" aria-describedby={helpId} accept={SCREEN_PHOTO_ACCEPT} multiple className="sr-only" onChange={(event) => {
+              enqueuePhotos(Array.from(event.currentTarget.files ?? []), "brand");
+              event.currentTarget.value = "";
+            }} />
           </label>
         </div>
         <p className="text-xs text-muted">Use brand materials only as the brand or supplier allows (usually fine in your own salon to promote products you carry).</p>
