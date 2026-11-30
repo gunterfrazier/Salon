@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { addDays, formatDay } from "@/lib/time/zone";
-import { addShift, copyWeek, deleteShift } from "./actions";
+import { addShift, copyWeek, deleteShift, moveShift, publishStaffingWeek } from "./actions";
 
 interface Shift {
   id: string;
@@ -13,6 +13,8 @@ interface Shift {
   end: string;
   minutes: number;
   note: string | null;
+  published: boolean;
+  revision: number;
 }
 
 const input = "w-full rounded-lg border border-line bg-background px-2 py-1.5 text-base";
@@ -27,9 +29,23 @@ export default function ShiftsView({ manage, me, week, thisWeek, people, shifts,
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
+  const [moving, setMoving] = useState<Shift | null>(null);
+  const drafts = shifts.filter((shift) => !shift.published);
   const [adding, setAdding] = useState<{ staffId: string; date: string } | null>(null);
   const [form, setForm] = useState({ start: "09:00", end: "17:00", note: "" });
   const list = manage ? people : people.filter((p) => p.id === me).concat(people.filter((p) => p.id !== me));
+
+  function place(shift: Shift, staffId: string, date: string) {
+    if (shift.staffId === staffId && shift.date === date) {
+      setMoving(null);
+      return;
+    }
+    start(async () => {
+      const result = await moveShift(shift.id, shift.revision, staffId, date);
+      setMsg(result.ok ? result.message ?? "Moved." : result.error);
+      if (result.ok) setMoving(null);
+    });
+  }
 
   return (
     <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
@@ -42,12 +58,17 @@ export default function ShiftsView({ manage, me, week, thisWeek, people, shifts,
           <Link href={`/app/shifts?week=${addDays(week, -7)}`} className={btn}>‹ Earlier</Link>
           {week !== thisWeek && <Link href="/app/shifts" className={btn}>This week</Link>}
           <Link href={`/app/shifts?week=${addDays(week, 7)}`} className={btn}>Later ›</Link>
+          {manage && drafts.length > 0 && <button disabled={pending} className="rounded-lg bg-accent px-3 py-2 text-sm text-on-accent" onClick={() => start(async () => {
+            const result = await publishStaffingWeek(drafts.map(({ id, revision }) => ({ id, revision })));
+            setMsg(result.ok ? result.message ?? "Published." : result.error);
+          })}>Publish {drafts.length} draft shifts</button>}
           {manage && <button disabled={pending} className={btn} onClick={() => start(async () => { const r = await copyWeek(week); setMsg(r.ok ? (r.message ?? "Copied.") : r.error); })}>Copy to next week</button>}
         </nav>
       </header>
       {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
 
       {coverage}
+      {moving && <p role="status" className="text-sm">Choose a destination for {moving.start}–{moving.end}. <button type="button" onClick={() => setMoving(null)} className="underline">Cancel move</button></p>}
       <div className="space-y-3">
         {list.map((p) => {
           const mine = shifts.filter((s) => s.staffId === p.id);
@@ -59,16 +80,23 @@ export default function ShiftsView({ manage, me, week, thisWeek, people, shifts,
                 {days.map((d) => {
                   const here = mine.filter((s) => s.date === d);
                   return (
-                    <li key={d} className="min-h-14 rounded-lg border border-line p-2 text-sm">
+                    <li key={d} className="min-h-14 rounded-lg border border-line p-2 text-sm" onDragOver={manage ? (event) => event.preventDefault() : undefined}
+                      onDrop={manage ? (event) => {
+                        event.preventDefault();
+                        const shift = shifts.find((item) => item.id === event.dataTransfer.getData("text/plain"));
+                        if (shift) place(shift, p.id, d);
+                      } : undefined}>
                       <p className="text-xs text-muted">{formatDay(d, { weekday: "short", day: "numeric" })}</p>
                       {here.map((s) => (
-                        <p key={s.id} className="font-semibold">
-                          {t12(s.start)}–{t12(s.end)}
+                        <p key={s.id} className="font-semibold" draggable={manage && !pending} onDragStart={(event) => event.dataTransfer.setData("text/plain", s.id)}>
+                          {t12(s.start)}–{t12(s.end)}{!s.published && <span className="block text-xs text-muted">Draft</span>}
                           {s.note && <span className="block text-xs font-normal text-muted">{s.note}</span>}
-                          {manage && <button disabled={pending} onClick={() => start(async () => { const r = await deleteShift(s.id); if (!r.ok) setMsg(r.error); })} className="text-xs font-normal underline">Remove</button>}
+                          {manage && <button disabled={pending} onClick={() => start(async () => { const r = await deleteShift(s.id, s.revision); if (!r.ok) setMsg(r.error); })} className="text-xs font-normal underline">Remove</button>}
+                          {manage && <button type="button" disabled={pending} onClick={() => setMoving(s)} className="ml-1 text-xs font-normal underline">Move</button>}
                         </p>
                       ))}
-                      {manage && <button onClick={() => setAdding({ staffId: p.id, date: d })} aria-label={`Add a shift for ${p.name} on ${formatDay(d, { weekday: "long" })}`} className="text-xs underline">+</button>}
+                      {manage && moving && <button type="button" disabled={pending} className="min-h-10 text-xs underline" onClick={() => place(moving, p.id, d)} aria-label={`Move shift to ${p.name} on ${formatDay(d)}`}>Move here</button>}
+                      {manage && !moving && <button onClick={() => setAdding({ staffId: p.id, date: d })} aria-label={`Add a shift for ${p.name} on ${formatDay(d, { weekday: "long" })}`} className="text-xs underline">+</button>}
                     </li>
                   );
                 })}

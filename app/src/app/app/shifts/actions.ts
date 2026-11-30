@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { denied, getContext } from "@/lib/context";
 import { addDays, isDateStr, parseHHMM, wallParts, zonedToUtc } from "@/lib/time/zone";
 
@@ -27,18 +28,18 @@ export async function addShift(staffId: string, date: string, start: string, end
   if (!st) return { ok: false, error: "Pick the person." };
   const { data: clash } = await ctx.supabase.from("shifts").select("id").eq("staff_id", staffId).lt("starts_at", b.toISOString()).gt("ends_at", a.toISOString()).limit(1);
   if (clash?.length) return { ok: false, error: "That overlaps another shift for them." };
-  const { error } = await ctx.supabase.from("shifts").insert({ business_id: ctx.business.id, staff_id: staffId, starts_at: a.toISOString(), ends_at: b.toISOString(), note: note.trim().slice(0, 120) || null, created_by: ctx.staff.id });
+  const { error } = await ctx.supabase.from("shifts").insert({ business_id: ctx.business.id, staff_id: staffId, starts_at: a.toISOString(), ends_at: b.toISOString(), note: note.trim().slice(0, 120) || null, created_by: ctx.staff.id, published_at: null });
   if (error) return { ok: false, error: error.message };
   revalidatePath("/app/shifts");
   return { ok: true };
 }
 
-export async function deleteShift(id: string): Promise<Result> {
+export async function deleteShift(id: string, revision: number): Promise<Result> {
   const ctx = await getContext();
   const no = denied(ctx, "time.manage");
   if (no) return no;
-  const { error } = await ctx.supabase.from("shifts").delete().eq("id", id).eq("business_id", ctx.business.id);
-  if (error) return { ok: false, error: error.message };
+  const { data, error } = await ctx.supabase.from("shifts").delete().eq("id", id).eq("business_id", ctx.business.id).eq("revision", revision).select("id").maybeSingle();
+  if (error || !data) return { ok: false, error: "That shift changed. Refresh and try again." };
   revalidatePath("/app/shifts");
   return { ok: true };
 }
@@ -62,7 +63,7 @@ export async function copyWeek(week: string): Promise<Result> {
     return zonedToUtc(addDays(w.date, 7), w.minutes, tz);
   };
   const rows = (src ?? [])
-    .map((s) => ({ business_id: ctx.business.id, staff_id: s.staff_id, starts_at: shift(s.starts_at).toISOString(), ends_at: shift(s.ends_at).toISOString(), note: s.note, created_by: ctx.staff.id }))
+    .map((s) => ({ business_id: ctx.business.id, staff_id: s.staff_id, starts_at: shift(s.starts_at).toISOString(), ends_at: shift(s.ends_at).toISOString(), note: s.note, created_by: ctx.staff.id, published_at: null }))
     .filter((r) => !(next ?? []).some((n) => n.staff_id === r.staff_id && Date.parse(n.starts_at) < Date.parse(r.ends_at) && Date.parse(n.ends_at) > Date.parse(r.starts_at)));
   if (!rows.length) return { ok: true, message: "Nothing to copy." };
   const { error } = await ctx.supabase.from("shifts").insert(rows);
@@ -82,4 +83,37 @@ export async function saveStaffingRules(raw: unknown): Promise<Result> {
   if (error) return { ok: false, error: "Couldn't save staffing rules. Try again." };
   revalidatePath("/app/shifts");
   return { ok: true, message: "Staffing rules saved." };
+}
+
+export async function moveShift(id: string, revision: number, staffId: string, date: string): Promise<Result> {
+  const ctx = await getContext();
+  const no = denied(ctx, "time.manage");
+  if (no) return no;
+  if (!isDateStr(date)) return { ok: false, error: "Pick the destination day." };
+  const { data: old } = await ctx.supabase.from("shifts").select("starts_at,ends_at").eq("id", id)
+    .eq("business_id", ctx.business.id).eq("revision", revision).maybeSingle();
+  if (!old) return { ok: false, error: "That shift changed. Refresh and try again." };
+  const timezone = ctx.business.timezone;
+  const start = wallParts(new Date(old.starts_at), timezone);
+  const end = wallParts(new Date(old.ends_at), timezone);
+  const startsAt = zonedToUtc(date, start.minutes, timezone);
+  const endsAt = zonedToUtc(end.date === start.date ? date : addDays(date, 1), end.minutes, timezone);
+  const { data, error } = await ctx.supabase.from("shifts")
+    .update({ staff_id: staffId, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString(), published_at: null })
+    .eq("id", id).eq("business_id", ctx.business.id).eq("revision", revision).select("id").maybeSingle();
+  if (error || !data) return { ok: false, error: error?.message ?? "That shift changed. Refresh and try again." };
+  revalidatePath("/app/shifts");
+  return { ok: true, message: "Shift moved to the draft schedule." };
+}
+
+export async function publishStaffingWeek(picks: { id: string; revision: number }[]): Promise<Result> {
+  const ctx = await getContext();
+  const no = denied(ctx, "time.manage");
+  if (no) return no;
+  if (!Array.isArray(picks) || !picks.length || picks.length > 500) return { ok: false, error: "Select a week with draft shifts." };
+  const { data, error } = await createAdminClient().rpc("publish_staffing_week", { location: ctx.business.id, picks, actor_id: ctx.user.id });
+  if (error) return { ok: false, error: error.code === "40001" ? "The draft schedule changed. Refresh and review it." : "Couldn't publish the schedule." };
+  revalidatePath("/app/shifts");
+  revalidatePath("/app/clock");
+  return { ok: true, message: `Published ${data} shift${data === 1 ? "" : "s"}.` };
 }

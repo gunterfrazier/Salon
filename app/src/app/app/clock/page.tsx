@@ -22,7 +22,7 @@ export default async function ClockPage({ searchParams }: { searchParams: Promis
     ctx.supabase.from("staff").select("id,display_name,active").eq("business_id", ctx.business.id).order("sort").order("created_at"),
     loadEntries(ctx.supabase, ctx.business.id, tz, week, end, manage ? undefined : ctx.staff.id),
     openEntry(ctx.supabase, ctx.staff.id),
-    ctx.supabase.from("shifts").select("starts_at,ends_at,note").eq("staff_id", ctx.staff.id)
+    ctx.supabase.from("shifts").select("starts_at,ends_at,note").eq("staff_id", ctx.staff.id).not("published_at", "is", null)
       .gte("starts_at", zonedToUtc(today, 0, tz).toISOString()).lt("starts_at", zonedToUtc(addDays(today, 1), 0, tz).toISOString()).order("starts_at"),
     manage ? ctx.supabase.from("time_entries").select("id,staff_id,clock_in,in_where").eq("business_id", ctx.business.id).is("clock_out", null).order("clock_in") : Promise.resolve({ data: [] }),
   ]);

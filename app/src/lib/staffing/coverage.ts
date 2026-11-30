@@ -16,6 +16,7 @@ export interface StaffingTemplate extends CoverageBlock {
 
 export interface StaffingRules {
   templates: StaffingTemplate[];
+  dailyShiftLimit?: number;
   overrides: { date: string; closed: boolean; blocks: CoverageBlock[] }[];
 }
 
@@ -28,7 +29,7 @@ export interface CoverageShift {
 
 export function validateStaffingRules(value: unknown): StaffingRules | null {
   if (!value || typeof value !== "object") return null;
-  const { templates, overrides } = value as StaffingRules;
+  const { templates, overrides, dailyShiftLimit } = value as StaffingRules;
   const block = (raw: unknown): raw is CoverageBlock => {
     if (!raw || typeof raw !== "object") return false;
     const item = raw as CoverageBlock;
@@ -40,8 +41,10 @@ export function validateStaffingRules(value: unknown): StaffingRules | null {
   if (!Array.isArray(overrides) || overrides.length > 100 || !overrides.every((item) =>
     item && isDateStr(item.date) && typeof item.closed === "boolean" && Array.isArray(item.blocks) && item.blocks.length <= 30 && item.blocks.every(block))) return null;
   if (new Set(overrides.map((item) => item.date)).size !== overrides.length) return null;
+  if (dailyShiftLimit !== undefined && (!Number.isInteger(dailyShiftLimit) || dailyShiftLimit < 0 || dailyShiftLimit > 20)) return null;
   const strip = ({ start, end, stylist, front_desk }: CoverageBlock) => ({ start, end, stylist, front_desk });
   return {
+    ...(dailyShiftLimit === undefined ? {} : { dailyShiftLimit }),
     templates: templates.map((item) => ({ ...strip(item), weekdays: [...new Set(item.weekdays)] })),
     overrides: overrides.map(({ date, closed, blocks }) => ({ date, closed, blocks: closed ? [] : blocks.map(strip) })),
   };
