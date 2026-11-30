@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import SiteFooter from "@/components/SiteFooter";
 import { SalonLogo } from "@/components/SalonLogo";
 import { cleanWalkinSettings } from "@/lib/walkins/engine";
@@ -19,9 +20,25 @@ export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ stylist?: string }> };
 
-export async function generateMetadata({ params }: Props) {
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const s = await loadSalonProfile((await params).slug);
-  return s ? { title: s.name, description: s.about ?? `Book online with ${s.name}${s.city ? ` in ${s.city}, ${s.state}` : ""}.` } : { title: "Salon not found" };
+  if (!s) return { title: "Salon not found", openGraph: null };
+  const place = [s.city, s.state].filter(Boolean).join(", ");
+  const description = s.about || `Book online with ${s.name}${place ? ` in ${place}` : ""}.`;
+  return {
+    title: s.name,
+    description,
+    openGraph: {
+      type: "website",
+      title: s.name,
+      description,
+      url: `/s/${s.slug}`,
+      siteName: "Chairvana",
+      images: s.coverUrl
+        ? [{ url: s.coverUrl, alt: s.name }]
+        : [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Chairvana" }],
+    },
+  };
 }
 
 const DAY = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" } as const;
