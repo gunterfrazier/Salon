@@ -179,10 +179,14 @@ export default function BookingWizard({
       setOpenings(null);
       return;
     }
+    let live = true;
     startSearching(async () => {
       const r = await actions.findPublicOpenings(salon, ordered.map((s) => s.id), criteria, staffId);
-      setOpenings(r.ok ? r.openings : []);
+      if (live) setOpenings(r.ok ? r.openings : []);
     });
+    return () => {
+      live = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchKey]);
 
@@ -225,7 +229,7 @@ export default function BookingWizard({
     setTime(null);
   }
 
-  function pickDate(d: string, notice: string | null = null, retainTime = false) {
+  function pickDate(d: string, notice: string | null = null, retainTime = false, stylist = staffId) {
     setPromo(null);
     setDate(d);
     if (!retainTime) setTime(null);
@@ -233,14 +237,64 @@ export default function BookingWizard({
     setError(notice);
     const request = ++availabilityRequest.current;
     startLoading(async () => {
-      const r = await actions.getTimes(salon, d, ordered.map((s) => s.id), staffId);
+      const r = await actions.getTimes(salon, d, ordered.map((s) => s.id), stylist).catch(() => ({
+        ok: false as const,
+        error: "Couldn’t load open times. Choose a date to try again.",
+      }));
       if (request !== availabilityRequest.current) return;
       if (r.ok) {
         setTimes(r.times);
         if (retainTime) setTime((current) => current && r.times.includes(current) ? current : null);
-      } else setError(r.error);
+      } else {
+        setTime(null);
+        setError(r.error);
+      }
     });
   }
+
+  function changeStylist(stylist: string) {
+    setStaffId(stylist);
+    setCounts(null);
+    if (date) pickDate(date, null, true, stylist);
+    else {
+      availabilityRequest.current++;
+      setError(null);
+    }
+  }
+
+  function pickFirstAvailable() {
+    setError(null);
+    const request = ++availabilityRequest.current;
+    startLoading(async () => {
+      const result = await actions.findPublicOpenings(salon, ordered.map((service) => service.id), { weekdays: [], block: "any", start: { kind: "next" } }, staffId).catch(() => ({
+        ok: false as const,
+        error: "Couldn’t find the first opening. Try again.",
+      }));
+      if (request !== availabilityRequest.current) return;
+      if (result.ok && result.openings.length > 0) pickOpening(result.openings[0]);
+      else setError(result.ok ? "No openings are available right now. Try the waitlist." : result.error);
+    });
+  }
+
+  function goBack() {
+    if (step === "details") {
+      setWaiting(false);
+      if (date && !times) pickDate(date, null, true);
+      setStep("when");
+    } else {
+      availabilityRequest.current++;
+      setStep("services");
+    }
+  }
+
+  const canContinue = !loading && !!time && !!times?.includes(time);
+  const selectedStylistName = stylists.find((stylist) => stylist.id === staffId)?.name;
+  const poweredBy = (
+    <Link href="/" className="inline-flex min-h-8 items-center gap-1.5 text-xs text-muted hover:underline">
+      <BrandMark className="h-3 w-auto dark:text-water" />
+      Powered by Chairvana
+    </Link>
+  );
 
   function submit() {
     setError(null);
@@ -280,7 +334,7 @@ export default function BookingWizard({
             <span className="absolute inset-0 -z-10 bg-linear-to-t from-[#201020]/95 via-[#201020]/35 to-transparent" aria-hidden="true" />
           </>
         )}
-        <p className="max-w-64 text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">Book an appointment</p>
+        <p className="min-w-0 max-w-64 text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">Book an appointment</p>
       </div>
       {referral && (
         <p className="mt-3 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm">
@@ -357,7 +411,7 @@ export default function BookingWizard({
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] pt-5 lg:pb-8">
+    <main className={`mx-auto max-w-5xl px-4 pt-5 lg:pb-8 ${step === "when" ? "pb-[calc(1rem+env(safe-area-inset-bottom))]" : "pb-[calc(8rem+env(safe-area-inset-bottom))]"}`}>
       {header}
       <ol className={`mb-5 flex gap-2 text-sm ${step === "when" ? "sr-only sm:not-sr-only" : ""}`} aria-label="Steps">
         {(["services", "when", "details"] as Step[]).map((s, i) => (
@@ -423,109 +477,99 @@ export default function BookingWizard({
       )}
 
       {step === "when" && (
-        <section className="mb-3 rounded-2xl border border-line bg-surface p-3 sm:p-4" aria-label="Booking selection">
-          <p className="font-semibold break-words">{ordered.map((service) => service.name).join(" + ")}</p>
-          {estimate && <p className="mt-1 text-sm text-muted">{duration(estimate.plan.totalMinutes)} · {estimate.plan.priceMayVary ? "From " : "Est. "}{money(estimate.priced.total)}</p>}
-          {stylists.length > 1 && (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-sm font-semibold">
-              <label htmlFor={stylistId}>Stylist</label>
-              <select id={stylistId} value={staffId} className="min-h-11 max-w-full rounded-lg border border-muted bg-background px-2 text-sm" onChange={(event) => {
-                availabilityRequest.current++;
-                setStaffId(event.target.value);
-                setPromo(null);
-                setDate(null);
-                setTime(null);
-                setTimes(null);
-                setCounts(null);
-                setError(null);
-              }}>
-                <option value="any">Any stylist</option>
-                {stylists.filter((stylist) => !stylist.serviceIds || ordered.every((service) => stylist.serviceIds!.includes(service.id)))
-                  .map((stylist) => <option key={stylist.id} value={stylist.id}>{stylist.name}</option>)}
-              </select>
+        <>
+          <section className="space-y-3 rounded-2xl border border-line bg-surface p-3 sm:p-4" aria-label="Booking selection">
+            <div className="border-b border-line pb-3">
+              <p className="break-words font-semibold">{ordered.map((service) => service.name).join(" + ")}</p>
+              {estimate && <p className="mt-0.5 text-sm text-muted">{duration(estimate.plan.totalMinutes)} · {estimate.plan.priceMayVary ? "From " : "Est. "}{money(estimate.priced.total)}</p>}
+              {selectedStylistName && <p className="mt-0.5 break-words text-sm text-muted">With {selectedStylistName}</p>}
             </div>
-          )}
-        </section>
-      )}
-
-      {step === "when" && (
-        <button
-          type="button"
-          className="mb-3 rounded-xl border border-muted px-4 py-2 font-semibold disabled:opacity-50"
-          disabled={loading}
-          onClick={() => startLoading(async () => {
-            setError(null);
-            const result = await actions.findPublicOpenings(salon, ordered.map((service) => service.id), { weekdays: [], block: "any", start: { kind: "next" } }, staffId);
-            if (result.ok && result.openings.length > 0) pickOpening(result.openings[0]);
-            else setError(result.ok ? "No openings are available right now. Try the waitlist." : result.error);
-          })}
-        >
-          First available
-        </button>
-      )}
-      {step === "when" && (
-        <details className="mb-4 rounded-2xl border border-line bg-surface p-4" open={!!savedFav || (!searching && openings?.length === 0)}>
-          <summary className="cursor-pointer font-semibold">Time preferences and waitlist</summary>
-          <section className="mt-3 space-y-4" aria-live="polite">
-          <SearchControls criteria={criteria} onChange={setCriteria} openDays={openDays} zone={tzAbbrev(new Date(), business.timezone)} />
-          <div>
-            {searching && <p className="text-sm text-muted">Finding openings…</p>}
-            {!searching && openings && openings.length === 0 && <p className="text-sm text-muted">No openings match. Try more days or a wider time.</p>}
-            {!searching && openings && openings.length > 0 && openingsList(openings)}
-          </div>
-          {ordered.length > 0 && !addOnOnly && (
-            <div className="rounded-xl border border-dashed border-line p-3 text-sm">
-              <p className="font-semibold">Nothing that works?</p>
-              <p className="text-muted">Join the waitlist. We&rsquo;ll text or email you when a time opens on the days and times picked above.</p>
-              <button
-                onClick={() => {
-                  setWaiting(true);
-                  setError(null);
-                  setStep("details");
-                }}
-                className="mt-2 rounded-lg border border-line px-3 py-2 font-semibold hover:bg-background"
-              >
-                Join the waitlist
+            <details ref={calendarPanel} open={!date}>
+              <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-2 rounded-xl border border-muted px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
+                <span>Select a date</span>
+                <span>{date ? formatDay(date, { weekday: "short", month: "short", day: "numeric" }) : "Choose a day"} <span aria-hidden="true">⌄</span></span>
+              </summary>
+              <div className="mt-3">
+                <MonthCalendar dates={dates} counts={counts} selected={date} onPick={(day) => {
+                  pickDate(day);
+                  if (calendarPanel.current) calendarPanel.current.open = false;
+                  timeHeading.current?.focus();
+                }} />
+              </div>
+            </details>
+            <div>
+              <h2 ref={timeHeading} tabIndex={-1} className="text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-base">Select a time</h2>
+              <p className="mb-2 text-xs text-muted">{zoneLabel(business.timezone, date ? zonedToUtc(date, 12 * 60, business.timezone) : new Date())}, the salon’s local time</p>
+              <div role="status" className="text-sm text-muted">
+                {loading && <p>Finding open times…</p>}
+                {!loading && times?.length === 0 && <p>No open times that day. Try another day or join the waitlist under time preferences.</p>}
+              </div>
+              {!loading && !!times?.length && (
+                <div className="flex flex-wrap gap-2">
+                  {times.map((slot) => (
+                    <button key={slot} type="button" aria-pressed={time === slot}
+                      onClick={() => { setTime(slot); setPromo(null); }}
+                      className="booking-slot min-h-11 rounded-xl border border-muted px-3 py-2 text-sm font-semibold hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
+                      {formatMinutes(parseHHMM(slot))}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 lg:hidden">
+              <button type="button" onClick={goBack} className="min-h-11 rounded-xl px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">Back</button>
+              <button type="button" disabled={!canContinue} onClick={() => setStep("details")} className="booking-continue min-h-11 flex-auto rounded-xl px-3 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40">
+                Continue
               </button>
             </div>
-          )}
-          </section>
-        </details>
-      )}
-
-      {step === "when" && (
-        <section className="space-y-3 rounded-2xl border border-line bg-surface p-3 sm:p-4">
-          <details ref={calendarPanel} open={!date}>
-            <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 rounded-xl border border-muted px-3 py-2 text-sm font-semibold">
-              <span>Select a date</span>
-              <span>{date ? formatDay(date, { weekday: "short", month: "short", day: "numeric" }) : "Choose a day"} <span aria-hidden="true">⌄</span></span>
-            </summary>
-            <div className="mt-3">
-              <MonthCalendar dates={dates} counts={counts} selected={date} onPick={(day) => {
-                pickDate(day);
-                if (calendarPanel.current) calendarPanel.current.open = false;
-                timeHeading.current?.focus();
-              }} />
-            </div>
-          </details>
-          <div aria-live="polite">
-            <h2 ref={timeHeading} tabIndex={-1} className="font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">Select a time</h2>
-            <p className="mb-2 text-xs text-muted">{zoneLabel(business.timezone, date ? zonedToUtc(date, 12 * 60, business.timezone) : new Date())}, the salon’s local time</p>
-            {loading && <p className="text-sm text-muted">Finding open times…</p>}
-            {!loading && times?.length === 0 && <p className="text-sm text-muted">No open times that day. Try another day or join the waitlist under time preferences.</p>}
-            {!loading && !!times?.length && (
-              <div className="flex flex-wrap gap-2">
-                {times.map((slot) => (
-                  <button key={slot} type="button" aria-pressed={time === slot}
-                    onClick={() => { setTime(slot); setPromo(null); }}
-                    className="booking-slot min-h-11 rounded-xl border border-muted px-3 py-2 text-sm font-semibold hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
-                    {formatMinutes(parseHHMM(slot))}
-                  </button>
-                ))}
+            <details className="border-t border-line">
+              <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-2 pt-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
+                <span>{stylists.length > 1 ? "Stylist, time preferences and waitlist" : "Time preferences and waitlist"}</span>
+                <span aria-hidden="true">⌄</span>
+              </summary>
+              <div className="mt-2 space-y-4">
+                {stylists.length > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-semibold">
+                    <label htmlFor={stylistId}>Stylist</label>
+                    <select id={stylistId} value={staffId} className="min-h-11 max-w-full rounded-lg border border-muted bg-background px-2 text-sm" onChange={(event) => changeStylist(event.target.value)}>
+                      <option value="any">Any stylist</option>
+                      {stylists.filter((stylist) => !stylist.serviceIds || ordered.every((service) => stylist.serviceIds!.includes(service.id)))
+                        .map((stylist) => <option key={stylist.id} value={stylist.id}>{stylist.name}</option>)}
+                    </select>
+                  </div>
+                )}
+                <button type="button" className="min-h-11 rounded-xl border border-muted px-4 py-2 text-sm font-semibold disabled:opacity-50" disabled={loading} onClick={pickFirstAvailable}>
+                  First available
+                </button>
+                <SearchControls criteria={criteria} onChange={setCriteria} openDays={openDays} zone={tzAbbrev(new Date(), business.timezone)} />
+                <div role="status" className="text-sm text-muted">
+                  {searching && <p>Finding openings…</p>}
+                  {!searching && openings?.length === 0 && <p>No openings match. Try more days or a wider time.</p>}
+                </div>
+                {!loading && !searching && !!openings?.length && openingsList(openings)}
+                {ordered.length > 0 && !addOnOnly && (
+                  <div className="rounded-xl border border-dashed border-line p-3 text-sm">
+                    <p className="font-semibold">Nothing that works?</p>
+                    <p className="text-muted">Join the waitlist. We&rsquo;ll text or email you when a time opens on the days and times picked above.</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        availabilityRequest.current++;
+                        setWaiting(true);
+                        setError(null);
+                        setStep("details");
+                      }}
+                      className="mt-2 min-h-11 rounded-lg border border-line px-3 py-2 font-semibold hover:bg-background"
+                    >
+                      Join the waitlist
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        </section>
+            </details>
+          </section>
+          <div className="mt-1 flex justify-center lg:hidden">{poweredBy}</div>
+        </>
       )}
 
       {step === "details" && waiting && (
@@ -644,7 +688,7 @@ export default function BookingWizard({
       </div>
 
       {/* Keep the booking estimate and actions visible when changing steps. */}
-      <div className="booking-action-bar fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur lg:sticky lg:top-4 lg:rounded-2xl lg:border">
+      <div className={`booking-action-bar fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur lg:sticky lg:top-4 lg:rounded-2xl lg:border ${step === "when" ? "hidden lg:block" : ""}`}>
         <div className="mx-auto flex max-w-lg items-center justify-between gap-3 px-4 pt-3 pb-2 lg:flex-col lg:items-stretch lg:pb-3">
           <div className="min-w-0 text-sm">
             {estimate ? (
@@ -658,24 +702,19 @@ export default function BookingWizard({
           </div>
           <div className="flex shrink-0 gap-2">
             {step !== "services" && (
-              <button className="rounded-xl px-3 py-3" onClick={() => {
-                  if (step === "details") {
-                    setWaiting(false);
-                    if (date && !times) pickDate(date, null, true);
-                  }
-                  setStep(step === "details" ? "when" : "services");
-                }}>Back</button>
+              <button className="rounded-xl px-3 py-3" onClick={goBack}>Back</button>
             )}
             {step === "services" && (
               <button disabled={!ordered.length || addOnOnly} onClick={() => {
                 setStep("when");
-                if (!date && dates[0]) pickDate(dates[0]);
+                if (date && !times) pickDate(date, null, true);
+                else if (!date && dates[0]) pickDate(dates[0]);
               }} className="rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent disabled:opacity-40">
                 Next
               </button>
             )}
             {step === "when" && (
-              <button disabled={!time || loading} onClick={() => setStep("details")} className="booking-continue min-h-11 rounded-xl px-5 py-3 font-semibold disabled:opacity-40">
+              <button disabled={!canContinue} onClick={() => setStep("details")} className="booking-continue min-h-11 rounded-xl px-5 py-3 font-semibold disabled:opacity-40">
                 Continue
               </button>
             )}
@@ -703,10 +742,7 @@ export default function BookingWizard({
           </div>
         </div>
         <div className="flex justify-center border-t border-line pb-[env(safe-area-inset-bottom)] lg:hidden">
-          <Link href="/" className="inline-flex min-h-8 items-center gap-1.5 text-xs text-muted hover:underline">
-            <BrandMark className="h-3 w-auto dark:text-water" />
-            Powered by Chairvana
-          </Link>
+          {poweredBy}
         </div>
         {addOnOnly && <p className="pb-2 text-center text-xs text-muted">Add a main service to book a travel fee.</p>}
       </div>
