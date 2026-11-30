@@ -1,7 +1,7 @@
 "use client";
 
 import { lineInfo, linesFor, soldAt, SUPPLY_BRANDS } from "@/lib/inventory/supply";
-import { createContext, useContext, useMemo, useState, useTransition } from "react";
+import { createContext, memo, useCallback, useContext, useDeferredValue, useMemo, useState, useTransition } from "react";
 import { money } from "@/lib/format";
 import {
   CATALOG_TYPES,
@@ -125,6 +125,7 @@ export default function InventoryView({ products, can = { manage: true, count: t
 function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; barcodeProducts: Product[]; onAdd: () => void }) {
   const can = useContext(Can);
   const [q, setQ] = useState("");
+  const [rowLimit, setRowLimit] = useState(120);
   const [filter, setFilter] = useState<string>("all");
   const [sheet, setSheet] = useState<{ p: Product; mode: Mode } | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -134,19 +135,39 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
   const [, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
 
-  const low = products.filter((p) => ["low", "out"].includes(stockLevel(p))).length;
-  const kindsHere = KINDS.filter(([k]) => products.some((p) => p.kind === k));
-  const list = products.filter((p) => {
-    if (filter === "low" && !["low", "out"].includes(stockLevel(p))) return false;
-    if (filter !== "all" && filter !== "low" && p.kind !== filter) return false;
-    if (!q.trim()) return true;
-    const hay = `${p.brand} ${p.line ?? ""} ${p.shade ?? ""} ${p.name} ${p.barcode ?? ""} ${p.sku ?? ""} ${p.catalogGroup ?? ""} ${p.variantLabel ?? ""}`.toLowerCase();
-    return q.toLowerCase().split(/\s+/).every((w) => hay.includes(w));
-  });
-  const groups = new Map<string, Product[]>();
-  for (const p of list) groups.set(lineTitle(p), [...(groups.get(lineTitle(p)) ?? []), p]);
+  const deferred = useDeferredValue(q);
+  const indexed = useMemo(() => products.map((p) => ({
+    p, group: lineTitle(p), low: ["low", "out"].includes(stockLevel(p)),
+    search: `${p.brand} ${p.line ?? ""} ${p.shade ?? ""} ${p.name} ${p.barcode ?? ""} ${p.sku ?? ""} ${p.catalogGroup ?? ""} ${p.variantLabel ?? ""}`.toLowerCase(),
+  })), [products]);
+  const low = useMemo(() => indexed.filter((row) => row.low).length, [indexed]);
+  const kindsHere = useMemo(() => KINDS.filter(([kind]) => products.some((product) => product.kind === kind)), [products]);
+  const groups = useMemo(() => {
+    const words = deferred.trim().toLowerCase().split(/\s+/);
+    const result = new Map<string, Product[]>();
+    for (const row of indexed) {
+      if (filter === "low" ? !row.low : filter !== "all" && row.p.kind !== filter) continue;
+      if (!words.every((word) => row.search.includes(word))) continue;
+      const group = result.get(row.group);
+      if (group) group.push(row.p);
+      else result.set(row.group, [row.p]);
+    }
+    return result;
+  }, [deferred, filter, indexed]);
 
-  const step = (p: Product, d: number) => {
+  const matchCount = useMemo(() => [...groups.values()].reduce((count, rows) => count + rows.length, 0), [groups]);
+  const shown = useMemo(() => {
+    let remaining = rowLimit;
+    const result = new Map<string, Product[]>();
+    for (const [group, rows] of groups) {
+      if (remaining <= 0) break;
+      result.set(group, rows.slice(0, remaining));
+      remaining -= rows.length;
+    }
+    return result;
+  }, [groups, rowLimit]);
+
+  const step = useCallback((p: Product, d: number) => {
     const now = p.onHand + (bump[p.id] ?? 0);
     if (now + d < 0) return;
     setBump((b) => ({ ...b, [p.id]: (b[p.id] ?? 0) + d }));
@@ -157,7 +178,7 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
         setBump((b) => ({ ...b, [p.id]: (b[p.id] ?? 0) - d }));
       }
     });
-  };
+  }, [bump, start]);
   // Server data refreshed: drop the local adjustments.
   const [seen, setSeen] = useState(products);
   if (seen !== products) {
@@ -181,7 +202,7 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
         <div className="flex gap-2">
           <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3">
             <SearchIcon />
-            <input className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none" placeholder="Find 6N, 09V, developer…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a product" type="search" />
+            <input className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none" placeholder="Find 6N, 09V, developer…" value={q} onChange={(e) => { setQ(e.target.value); setRowLimit(120); }} aria-label="Find a product" type="search" />
           </label>
           <button className={`${btn} flex items-center gap-1.5`} onClick={() => setScanning(true)} aria-label="Scan a barcode">
             <ScanIcon /> <span className="hidden sm:inline">Scan</span>
@@ -197,6 +218,38 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
       </div>
       {err && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{err}</p>}
 
+      <div aria-busy={q !== deferred}>
+        <StockResults groups={shown} bump={bump} canCount={can.count} setSheet={setSheet} step={step} />
+        {matchCount > rowLimit && <button type="button" className={`${btn} mt-3`} onClick={() => setRowLimit((current) => current + 120)}>Show more products ({rowLimit} of {matchCount} shown)</button>}
+      </div>
+      <p className="text-xs text-muted">Tap − or + for whole tubes. Tap the number to count a partly used one (0.5, 0.25). Tap a name for details.</p>
+
+      {sheet && <ProductSheet product={sheet.p} initialMode={sheet.mode} onClose={() => setSheet(null)} />}
+      {newBarcode !== null && <NewBarcodeSheet code={newBarcode} products={barcodeProducts} onClose={() => setNewBarcode(null)} />}
+      {scanning && (
+        <BarcodeScanner
+          onClose={() => setScanning(false)}
+          onCode={(code) => {
+            setScanning(false);
+            const hit = barcodeProducts.find((p) => p.barcode === code);
+            if (hit) setSheet({ p: hit, mode: "count" });
+            else setNewBarcode(code);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+const StockResults = memo(function StockResults({ groups, bump, canCount, setSheet, step }: {
+  groups: Map<string, Product[]>;
+  bump: Record<string, number>;
+  canCount: boolean;
+  setSheet: (value: { p: Product; mode: Mode }) => void;
+  step: (product: Product, delta: number) => void;
+}) {
+  return (
+    <div className="space-y-3">
       {[...groups.entries()].map(([g, items]) => (
         <details key={g} open className="group rounded-2xl border border-line bg-surface">
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3">
@@ -216,39 +269,24 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
                     </span>
                   </button>
                   <Level p={{ ...p, onHand }} />
-                  {can.count && <div className="flex items-center rounded-full border border-line">
+                  {canCount && <div className="flex items-center rounded-full border border-line">
                     <button className="size-9 rounded-full text-lg disabled:opacity-30" onClick={() => step(p, -1)} disabled={onHand < 1} aria-label={`One less ${p.name}`}>−</button>
                     <button className="min-w-10 px-1 text-center font-mono text-base font-semibold tabular-nums" onClick={() => setSheet({ p, mode: "count" })} aria-label={`${qty(onHand)} on hand. Count ${p.name}`}>
                       {qty(onHand)}
                     </button>
                     <button className="size-9 rounded-full text-lg" onClick={() => step(p, 1)} aria-label={`One more ${p.name}`}>+</button>
                   </div>}
-                  {!can.count && <span className="min-w-10 text-center font-mono text-base font-semibold tabular-nums">{qty(onHand)}</span>}
+                  {!canCount && <span className="min-w-10 text-center font-mono text-base font-semibold tabular-nums">{qty(onHand)}</span>}
                 </li>
               );
             })}
           </ul>
         </details>
       ))}
-      {list.length === 0 && <p className="text-sm text-muted">Nothing matches.</p>}
-      <p className="text-xs text-muted">Tap − or + for whole tubes. Tap the number to count a partly used one (0.5, 0.25). Tap a name for details.</p>
-
-      {sheet && <ProductSheet product={sheet.p} initialMode={sheet.mode} onClose={() => setSheet(null)} />}
-      {newBarcode !== null && <NewBarcodeSheet code={newBarcode} products={barcodeProducts} onClose={() => setNewBarcode(null)} />}
-      {scanning && (
-        <BarcodeScanner
-          onClose={() => setScanning(false)}
-          onCode={(code) => {
-            setScanning(false);
-            const hit = barcodeProducts.find((p) => p.barcode === code);
-            if (hit) setSheet({ p: hit, mode: "count" });
-            else setNewBarcode(code);
-          }}
-        />
-      )}
-    </>
+      {groups.size === 0 && <p className="text-sm text-muted">Nothing matches.</p>}
+    </div>
   );
-}
+});
 
 function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   return (

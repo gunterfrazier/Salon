@@ -41,7 +41,7 @@ type ApptRow = {
   }[];
 };
 
-export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" | "week" | "month"; staff?: string | null }): Promise<CalendarData> {
+export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" | "week" | "month"; staff?: string | null; preferOwn?: boolean }): Promise<CalendarData> {
   // Without "see everyone's appointments", a team member only sees their own book.
   const all = ctx.can("calendar.all");
   const viewer = { staffId: ctx.staff.id, role: ctx.staff.role, all };
@@ -57,7 +57,8 @@ export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" |
   const staffRows = ((staffData ?? []) as StaffRow[]).filter((r) => canSee(viewer, { id: r.id, sharing: sharingFor(r) }));
   const stylists = toStylists(staffRows);
   const allStaffIds = staffRows.map((r) => r.id);
-  const viewStaff = all && opts.staff && allStaffIds.includes(opts.staff) ? opts.staff : all ? null : ctx.staff.id;
+  const preferred = opts.preferOwn && stylists.length > 1 && stylists.some((stylist) => stylist.id === ctx.staff.id) ? ctx.staff.id : opts.staff;
+  const viewStaff = all && preferred && allStaffIds.includes(preferred) ? preferred : all ? null : ctx.staff.id;
 
   const [appts, services, clients] = await Promise.all([
     supabase
