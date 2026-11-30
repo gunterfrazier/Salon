@@ -77,6 +77,34 @@ async function notMine(ctx: Ctx, apptStaffId: string): Promise<{ ok: false; erro
   return null;
 }
 
+export async function advanceAppointment(appointmentId: string, status: "checked_in" | "in_service") {
+  const ctx = await getContext();
+  const no = denied(ctx, "booking.manage");
+  if (no) return no;
+  if (!/^[0-9a-f-]{36}$/.test(appointmentId) || (status !== "checked_in" && status !== "in_service")) {
+    return { ok: false as const, error: "Invalid appointment update." };
+  }
+  const { supabase, business } = ctx;
+  const { data: appointment } = await supabase.from("appointments").select("staff_id,status,start_at")
+    .eq("business_id", business.id).eq("id", appointmentId).maybeSingle();
+  if (!appointment) return { ok: false as const, error: "Appointment not found." };
+  const restricted = await notMine(ctx, appointment.staff_id);
+  if (restricted) return restricted;
+  if (appointment.status === status) return { ok: true as const };
+
+  const prior = status === "checked_in" ? ["booked", "confirmed"] : ["checked_in"];
+  if (!prior.includes(appointment.status)) return { ok: false as const, error: "This appointment has changed. Reopen it to see its current status." };
+  const { data } = await supabase.from("appointments").update({ status })
+    .eq("business_id", business.id).eq("id", appointmentId)
+    .eq("staff_id", appointment.staff_id).eq("start_at", appointment.start_at).eq("status", appointment.status)
+    .select("id").maybeSingle();
+  if (!data) return { ok: false as const, error: "Couldn’t update this appointment. Reopen it and try again." };
+  revalidatePath("/app/today");
+  revalidatePath("/app/calendar");
+  if (status === "checked_in") await notifyAppointment(business.id, appointmentId, "checked_in");
+  return { ok: true as const };
+}
+
 export interface BookingRequest {
   /** Stylist; defaults to yourself (if you take appointments) or the first stylist. */
   staffId?: string | null;

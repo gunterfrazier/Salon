@@ -299,7 +299,7 @@ function Formulas({ data, date }: { data: ClientProfileData; date: DateFn }) {
   }
 
   return (
-    <section className={card}>
+    <section id="color-formulas" className={card}>
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Color formulas</h2>
         {!adding && <button className={btn} onClick={() => setAdding(true)}>+ Add formula</button>}

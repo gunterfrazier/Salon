@@ -47,6 +47,11 @@ export interface Agenda {
 
 const MIN_GAP = 30;
 
+export function nextActionable({ items }: Agenda): AgendaItem | undefined {
+  return items.find((item) => item.appt.status === "in_service" || item.appt.status === "checked_in")
+    ?? items.find((item) => item.when !== "done");
+}
+
 export function hoursOn(date: string, hours: Hours, tz: string): { open: Date; close: Date } | null {
   const w = hours[WEEKDAY_KEYS[weekday(date)]];
   if (!w) return null;

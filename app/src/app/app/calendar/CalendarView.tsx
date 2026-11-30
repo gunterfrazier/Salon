@@ -15,7 +15,7 @@ type Chip = { status: StatusKey; text?: string };
 type CloseKind = "checkout" | "cancel" | "no_show" | "move";
 const OPEN_STATUSES = new Set(["pending", "booked", "confirmed", "checked_in", "in_service"]);
 const STATUS_LABEL: Record<string, string> = { completed: "Completed", no_show: "No-show", cancelled: "Cancelled", pending: "Pending deposit" };
-import { markDepositReceived } from "./actions";
+import { advanceAppointment, markDepositReceived } from "./actions";
 import BookingSheet, { sampleTimes } from "./BookingSheet";
 import { closureForDate } from "@/lib/schedule/holidays";
 import { firstName } from "@/lib/staff/stylists";
@@ -31,19 +31,20 @@ function openWindow(data: CalendarData, date: string): [number, number] | null {
   return h ? [parseHHMM(h[0]), parseHHMM(h[1])] : null;
 }
 
-export default function CalendarView({ data, focusDate, sampleOpenTimes = false }: { data: CalendarData; focusDate: string; /** Dev preview: work out open times in the browser. */ sampleOpenTimes?: boolean }) {
+export default function CalendarView({ data, focusDate, initialAppointment, sampleOpenTimes = false }: { data: CalendarData; focusDate: string; initialAppointment?: string; /** Dev preview: work out open times in the browser. */ sampleOpenTimes?: boolean }) {
   const router = useRouter();
   const tz = data.timezone;
   const dates = useMemo(() => Array.from({ length: data.days }, (_, i) => addDays(data.from, i)), [data.from, data.days]);
   const pxPerMin = data.view === "week" ? 1 : 1.5;
   const [now, setNow] = useState<Date | null>(null);
-  const [selected, setSelected] = useState<CalAppointment | null>(null);
+  const [selection, setSelection] = useState(initialAppointment ?? null);
+  const selected = data.appointments.find((appointment) => appointment.id === selection);
   const [booking, setBooking] = useState<{ date: string; time: string; serviceIds?: string[]; clientId?: string | null; staffId?: string | null } | null>(null);
   const [finding, setFinding] = useState<FindTimeStart | null>(null);
   const [closing, setClosing] = useState<{ a: CalAppointment; kind: CloseKind } | null>(null);
   const done = () => {
     setClosing(null);
-    setSelected(null);
+    setSelection(null);
     router.refresh();
   };
 
@@ -254,7 +255,7 @@ export default function CalendarView({ data, focusDate, sampleOpenTimes = false 
                       pxPerMin={pxPerMin}
                       compact={data.view === "week"}
                       chips={chipsFor(a)}
-                      onOpen={() => setSelected(a)}
+                      onOpen={() => setSelection(a.id)}
                     />
                   ))}
                 </div>
@@ -277,7 +278,7 @@ export default function CalendarView({ data, focusDate, sampleOpenTimes = false 
       </p>
 
       {selected && !closing && (
-        <AppointmentDetails a={selected} tz={tz} chips={chipsFor(selected)} data={data} now={now} onClose={() => setSelected(null)} onAction={(kind) => setClosing({ a: selected, kind })} onDepositDone={done} />
+        <AppointmentDetails a={selected} tz={tz} chips={chipsFor(selected)} data={data} now={now} onClose={() => setSelection(null)} onAction={(kind) => setClosing({ a: selected, kind })} onDepositDone={done} onStatusChanged={() => router.refresh()} />
       )}
       {closing?.kind === "checkout" && (
         <CheckoutSheet
@@ -406,16 +407,20 @@ function DepositReceived({ a, data, onDone }: { a: CalAppointment; data: Calenda
 }
 
 function AppointmentDetails({
-  a, tz, chips, data, now, onClose, onAction, onDepositDone,
+  a, tz, chips, data, now, onClose, onAction, onDepositDone, onStatusChanged,
 }: {
   a: CalAppointment; tz: string; chips: Chip[];
-  data: CalendarData; now: Date | null; onClose: () => void; onAction: (k: CloseKind) => void; onDepositDone: () => void;
+  data: CalendarData; now: Date | null; onClose: () => void; onAction: (k: CloseKind) => void; onDepositDone: () => void; onStatusChanged: () => void;
 }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
+
+  const [error, setError] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  const nextStatus = a.status === "checked_in" ? "in_service" : ["booked", "confirmed"].includes(a.status) ? "checked_in" : null;
 
   const total = a.services.reduce((s, l) => s + l.finalPrice, 0);
   const st = data.clientStates[a.clientId];
@@ -492,8 +497,21 @@ function AppointmentDetails({
         )}
         {OPEN_STATUSES.has(a.status) && a.depositRequired > a.depositPaid && <DepositReceived a={a} data={data} onDone={onDepositDone} />}
         {a.notes && <p className="mt-3 whitespace-pre-wrap rounded-lg bg-background p-3 text-sm">{a.notes}</p>}
+        {error && <p role="alert" className="mt-3 text-sm">{error}</p>}
         {OPEN_STATUSES.has(a.status) ? (
           <div className="mt-5 flex flex-wrap gap-2">
+            {data.can.book && nextStatus && (
+              <button disabled={saving} onClick={() => {
+                setError(null);
+                startSaving(async () => {
+                  const result = await advanceAppointment(a.id, nextStatus);
+                  if (result.ok) onStatusChanged();
+                  else setError(result.error);
+                });
+              }} className="rounded-lg border border-muted px-4 py-2.5 font-semibold disabled:opacity-50">
+                {nextStatus === "checked_in" ? "Check in" : "Start service"}
+              </button>
+            )}
             {data.can.checkout && <button onClick={() => onAction("checkout")} className="flex-1 rounded-lg bg-accent px-4 py-2.5 font-semibold text-on-accent">Check out</button>}
             {data.can.change && ["pending", "booked", "confirmed"].includes(a.status) && <button onClick={() => onAction("move")} className="rounded-lg border border-line px-4 py-2.5">Move</button>}
             {data.can.change && <button onClick={() => onAction("cancel")} className="rounded-lg border border-line px-4 py-2.5">Cancel</button>}

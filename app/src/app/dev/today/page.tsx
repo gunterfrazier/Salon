@@ -36,5 +36,10 @@ export default async function DevToday() {
     },
   };
   const agenda = buildAgenda(data, "2026-12-01", new Date(at("11:00")));
-  return <TodayView agenda={agenda} today="2026-12-01" timezone={TZ} closureLabel={null} basePath="/dev/today" />;
+  return <TodayView agenda={agenda} today="2026-12-01" timezone={TZ} closureLabel={null} basePath="/dev/today" preparation={{
+    formula: { formula_text: "Wella Koleston Perfect 5/0 + 5/73 (1:1)", developer: "20 vol" },
+    stock: { known: false, warnings: [] },
+    hasFormulaAccess: true,
+    hasStockAccess: true,
+  }} />;
 }

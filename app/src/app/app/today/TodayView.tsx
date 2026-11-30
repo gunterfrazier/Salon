@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { StatusChip } from "@/components/StatusChip";
 import { duration, money } from "@/lib/format";
-import type { Agenda } from "@/lib/today/agenda";
+import { nextActionable, type Agenda } from "@/lib/today/agenda";
 import { addDays, formatDay, formatTime, formatTimeRange, zoneLabel } from "@/lib/time/zone";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -9,14 +9,23 @@ const STATUS_LABEL: Record<string, string> = {
   completed: "Checked out",
   no_show: "No-show",
   checked_in: "Checked in",
-  in_service: "In chair",
+  in_service: "In service",
+  booked: "Booked",
+  confirmed: "Confirmed",
 };
 
 /** The day at a glance: who's coming, what they're having, what's owed, and open time. */
 export default function TodayView({
-  agenda, today, timezone, closureLabel, basePath = "/app/today", supply = {}, stylists = [], viewStaff = null, staffNames = null,
+  agenda, today, timezone, closureLabel, basePath = "/app/today", preparation, supply = {}, stylists = [], viewStaff = null, staffNames = null,
 }: {
-  agenda: Agenda; today: string; timezone: string; closureLabel: string | null; basePath?: string; supply?: Record<string, string[]>;
+  agenda: Agenda; today: string; timezone: string; closureLabel: string | null; basePath?: string;
+  supply?: Record<string, readonly string[]>;
+  preparation?: {
+    formula?: { formula_text: string; developer: string | null } | null;
+    stock: { known: boolean; warnings: string[] } | null;
+    hasFormulaAccess: boolean;
+    hasStockAccess: boolean;
+  };
   /** Whose day to show (owners/managers with several stylists). */
   stylists?: { id: string; name: string }[];
   viewStaff?: string | null;
@@ -27,6 +36,8 @@ export default function TodayView({
   const q = (d: string) => `${basePath}?date=${d}${stylists.length > 1 ? `&staff=${who}` : ""}`;
   const tz = timezone;
   const { date, items, gaps, summary } = agenda;
+  const next = nextActionable(agenda);
+  const calendar = (id: string) => `/app/calendar?date=${date}&appointment=${id}`;
   const label = date === today ? "Today" : date === addDays(today, 1) ? "Tomorrow" : date === addDays(today, -1) ? "Yesterday" : formatDay(date, { weekday: "long" });
   const nav = (d: string, text: string) => (
     <Link href={q(d)} className="rounded-lg border border-line px-3 py-2 text-sm hover:bg-background">
@@ -41,7 +52,7 @@ export default function TodayView({
   ].sort((a, b) => a.t.localeCompare(b.t));
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-4">
+    <main className="mx-auto max-w-6xl px-4 py-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-2xl font-semibold">{label}</h1>
@@ -81,6 +92,40 @@ export default function TodayView({
         </p>
       )}
 
+      <div className="mt-5 grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
+        <section aria-label="Appointment preparation" className="space-y-3">
+          {next ? (
+            <>
+              <Link href={calendar(next.appt.id)} className="block rounded-2xl bg-[#2c182d] p-5 text-[#f5f0e7] focus-visible:outline-2 focus-visible:outline-offset-2">
+                <h2 className="text-sm font-semibold text-water">{next.when === "now" || ["checked_in", "in_service"].includes(next.appt.status) ? "Current appointment" : "Next appointment"}</h2>
+                <p className="mt-2 text-xl font-bold">{next.appt.clientName}</p>
+                <p>{formatTimeRange(new Date(next.appt.start), new Date(next.appt.end), tz)}</p>
+                <p className="mt-1">{next.appt.services.map((service) => service.name).join(" + ")}</p>
+                <p className="mt-3 text-sm font-semibold underline">{STATUS_LABEL[next.appt.status] ?? "Open appointment"} · Details</p>
+              </Link>
+              {preparation?.hasFormulaAccess && (
+                <section className="rounded-xl border border-line bg-surface p-4">
+                  <h2 className="font-semibold"><Link href={`/app/clients/${next.appt.clientId}#color-formulas`} className="underline">Last color formula</Link></h2>
+                  <p className="mt-1 text-sm break-words text-muted">
+                    {preparation.formula
+                      ? [preparation.formula.formula_text, preparation.formula.developer].filter(Boolean).join(" · ")
+                      : preparation.formula === null ? "No prior formula recorded." : "Formula unavailable."}
+                  </p>
+                </section>
+              )}
+              {preparation?.hasStockAccess && (
+                <section className="rounded-xl border border-line bg-surface p-4">
+                  <h2 className="font-semibold"><Link href="/app/inventory" className="underline">Stock check</Link></h2>
+                  {preparation.stock?.warnings.map((warning) => <p key={warning} className="mt-1 text-sm">{warning}</p>)}
+                  {!preparation.stock?.known && <p className="mt-1 text-sm text-muted">Stock not fully verified.</p>}
+                  {preparation.stock?.known && !preparation.stock.warnings.length && <p className="mt-1 text-sm text-muted">In stock for the last recorded usage.</p>}
+                </section>
+              )}
+            </>
+          ) : <p className="rounded-xl border border-line bg-surface p-4">No upcoming appointments for this day.</p>}
+        </section>
+        <section aria-labelledby="agenda-heading">
+          <h2 id="agenda-heading" className="text-xl font-bold">{date === today ? "Today’s agenda" : "Agenda"}</h2>
       {agenda.closed && (
         <p className="mt-4 rounded-xl border border-line bg-surface p-3 text-sm">
           <strong>Closed{closureLabel ? `: ${closureLabel}` : ""}.</strong> {items.length ? "These appointments were booked anyway." : "Nothing booked."}
@@ -98,11 +143,13 @@ export default function TodayView({
               </Link>
             </li>
           ) : (
-            <AgendaRow key={r.i.appt.id} item={r.i} tz={tz} date={date} supply={supply[r.i.appt.id] ?? []} stylist={staffNames?.[r.i.appt.staffId] ?? null} />
+            <AgendaRow key={r.i.appt.id} item={r.i} tz={tz} date={date} supply={supply[r.i.appt.clientId] ?? []} stylist={staffNames?.[r.i.appt.staffId] ?? null} />
           ),
         )}
         {rows.length === 0 && !agenda.closed && <li className="rounded-xl border border-line bg-surface p-4 text-sm">Nothing booked yet.</li>}
       </ol>
+        </section>
+      </div>
     </main>
   );
 }
@@ -116,7 +163,7 @@ function Stat({ label, value, warn }: { label: string; value: string; warn?: boo
   );
 }
 
-function AgendaRow({ item, tz, date, supply, stylist }: { item: Agenda["items"][number]; tz: string; date: string; supply: string[]; stylist: string | null }) {
+function AgendaRow({ item, tz, date, supply, stylist }: { item: Agenda["items"][number]; tz: string; date: string; supply: readonly string[]; stylist: string | null }) {
   const a = item.appt;
   const start = new Date(a.start);
   const phone = a.clientPhone?.replace(/[^\d+]/g, "");
@@ -147,11 +194,11 @@ function AgendaRow({ item, tz, date, supply, stylist }: { item: Agenda["items"][
         </div>
       )}
       {a.notes && <p className="mt-1 text-sm">Note: {a.notes}</p>}
-      {supply.map((w) => (
-        <p key={w} className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">Stock: {w}</p>
+      {supply.map((warning) => (
+        <p key={warning} className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">Stock: {warning}</p>
       ))}
       <div className="mt-2 flex flex-wrap gap-2 text-sm">
-        <Link href={`/app/calendar?date=${date}`} className="rounded-lg border border-line px-3 py-1.5 hover:bg-background">
+        <Link href={`/app/calendar?date=${date}&appointment=${a.id}`} className="rounded-lg border border-line px-3 py-1.5 hover:bg-background">
           Details
         </Link>
         {phone && (
