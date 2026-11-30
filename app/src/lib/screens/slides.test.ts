@@ -15,6 +15,17 @@ describe("screen playlists", () => {
     expect(cleanPlaylist(raw, "staff").map((s) => s.type)).toEqual(["today", "hours", "clientcard"]);
   });
 
+  it("keeps custom Specials text and framing without changing legacy defaults", () => {
+    const bgMediaId = "00000000-0000-0000-0000-000000000001";
+    const [custom, legacy] = cleanPlaylist([
+      { type: "specials", title: "Winter Color", body: "Book today", bgMediaId, photoFit: "contain" },
+      { type: "specials", photoFit: "stretch" },
+    ], "public");
+    expect(custom).toMatchObject({ title: "Winter Color", body: "Book today", bgMediaId, photoFit: "contain" });
+    expect(legacy.photoFit).toBeUndefined();
+    expect(legacy.title).toBeUndefined();
+  });
+
   it("cleans times, text and references", () => {
     const [m, i] = cleanPlaylist(
       [

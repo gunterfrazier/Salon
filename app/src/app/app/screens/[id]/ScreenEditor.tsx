@@ -6,29 +6,33 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { ScheduleRule } from "@/lib/screens/playback";
 import { DEFAULT_STAGE, newSlide, SLIDE_TYPES, SLIDES, type ScreenSettings, type Slide, type SlideType } from "@/lib/screens/slides";
+import { SlideView } from "@/components/screens/ScreenPlayer";
+import SlidePhotoPicker, { type EditorMedia } from "./SlidePhotoPicker";
 import { cleanLook } from "@/lib/screens/themes";
 import ThemePicker from "./ThemePicker";
 import StagePicker from "./StagePicker";
-import { deleteScreen, moveTv, newScreenLink, pairTv, removeTv, saveScreen } from "../actions";
+import { deleteScreen, moveTv, newScreenLink, pairTv, removeTv, saveScreen, uploadScreenImage } from "../actions";
 
-type Media = { id: string; url: string; title: string | null; kind?: "image" | "video" };
+type Media = EditorMedia;
 type Device = { id: string; name: string; pairedAt: string; lastSeen: string | null; slide: string | null; saved?: number | null; total?: number | null };
 const input = "w-full rounded-xl border border-line bg-background px-3 py-2 text-base";
 const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
 
 /** Name, who can see it, touch, and the playlist of a screen. */
-export default function ScreenEditor({ screen, media, stylists, devices = [], otherScreens = [], brandAccent = null, fonts = "" }: { screen: { id: string; name: string; audience: "public" | "staff"; playlist: Slide[]; settings: ScreenSettings; link: string | null }; media: Media[]; stylists: { id: string; name: string }[]; devices?: Device[]; otherScreens?: { id: string; name: string }[]; brandAccent?: string | null; fonts?: string }) {
+export default function ScreenEditor({ screen, media, stylists, devices = [], otherScreens = [], brandAccent = null, fonts = "", uploadPhotoAction }: { screen: { id: string; name: string; audience: "public" | "staff"; playlist: Slide[]; settings: ScreenSettings; link: string | null }; media: Media[]; stylists: { id: string; name: string }[]; devices?: Device[]; otherScreens?: { id: string; name: string }[]; brandAccent?: string | null; fonts?: string; uploadPhotoAction?: typeof uploadScreenImage }) {
   const router = useRouter();
   const [name, setName] = useState(screen.name);
   const [audience, setAudience] = useState(screen.audience);
   const [settings, setSettings] = useState(screen.settings);
   const [slides, setSlides] = useState<Slide[]>(screen.playlist);
+  const [selectedId, setSelectedId] = useState(screen.playlist[0]?.id);
+  const selected = slides.find((slide) => slide.id === selectedId) ?? slides[0];
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
   const hidden = audience === "public" ? slides.filter((s) => SLIDES[s.type].audience === "staff") : [];
-  const update = (i: number, patch: Partial<Slide>) => setSlides(slides.map((s, j) => (j === i ? { ...s, ...patch } : s)));
+  const update = (id: string, patch: Partial<Slide>) => setSlides((current) => current.map((s) => s.id === id ? { ...s, ...patch } : s));
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
     if (j < 0 || j >= slides.length) return;
@@ -44,6 +48,7 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
     if (t === "video" && videos[0]) s.mediaId = videos[0].id;
     if (t === "message") s.title = "Holiday hours";
     setSlides([...slides, s]);
+    setSelectedId(s.id);
     setAdding(false);
   };
 
@@ -129,37 +134,55 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
               <li key={s.id} className={`rounded-xl border p-3 ${audience === "public" && staffOnly ? "border-amber-400 opacity-60" : "border-line"}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="w-5 text-sm text-muted">{i + 1}.</span>
-                  <span className="flex-1 font-medium">{info.label}{staffOnly && <span className="ml-1 text-xs text-muted">(staff)</span>}</span>
-                  <label className="flex items-center gap-1 text-sm">
-                    <input type="number" min={5} max={600} className="w-16 rounded-lg border border-line bg-background px-2 py-1 text-right" value={s.seconds} onChange={(e) => update(i, { seconds: Number(e.target.value) })} aria-label={`${info.label} seconds on screen`} />s
-                  </label>
-                  <button type="button" className="px-2" aria-label="Move up" onClick={() => move(i, -1)}>↑</button>
-                  <button type="button" className="px-2" aria-label="Move down" onClick={() => move(i, 1)}>↓</button>
-                  <button type="button" className="px-2" aria-label="Remove" onClick={() => setSlides(slides.filter((_, j) => j !== i))}>×</button>
+                  <button type="button" className="min-h-11 flex-1 text-left font-medium aria-pressed:underline" aria-pressed={s.id === selected?.id} onClick={() => setSelectedId(s.id)}>{s.title || info.label}{staffOnly && <span className="ml-1 text-xs text-muted">(staff)</span>}</button>
+                  <button type="button" className="min-h-11 min-w-11" disabled={i === 0} aria-label="Move up" onClick={() => move(i, -1)}>↑</button>
+                  <button type="button" className="min-h-11 min-w-11" disabled={i === slides.length - 1} aria-label="Move down" onClick={() => move(i, 1)}>↓</button>
+                  <button type="button" className="min-h-11 min-w-11" aria-label="Remove" onClick={() => setSlides(slides.filter((_, j) => j !== i))}>×</button>
                 </div>
-                <SlideOptions slide={s} media={media} stylists={stylists} onChange={(p) => update(i, p)} />
-                {s.type !== "image" && s.type !== "video" && pictures.length > 0 && (
-                  <label className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-                    Background picture
-                    <select className="rounded-lg border border-line bg-background px-2 py-1 text-sm" value={s.bgMediaId ?? ""} onChange={(e) => update(i, { bgMediaId: e.target.value || undefined })}>
-                      <option value="">None</option>
-                      {pictures.map((m) => <option key={m.id} value={m.id}>{m.title ?? "Picture"}</option>)}
-                    </select>
-                  </label>
-                )}
               </li>
             );
           })}
         </ol>
+        {selected && (
+          <section aria-label="Slide inspector" className="space-y-3 rounded-xl border border-line p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">Edit {SLIDES[selected.type].label}</h3>
+              <button type="button" className={btn} disabled={slides.length >= 40} onClick={() => {
+                const copy = { ...selected, id: newSlide(selected.type).id };
+                setSlides((current) => current.flatMap((slide) => slide.id === selected.id ? [slide, copy] : [slide]));
+                setSelectedId(copy.id);
+              }}>Duplicate slide</button>
+            </div>
+            <SlidePreview slide={selected} media={media} name={name} />
+            <label className="flex items-center gap-2 text-sm">
+              Duration (seconds)
+              <input type="number" min={5} max={600} className="w-24 rounded-lg border border-line bg-background px-2 py-1" value={selected.seconds} onChange={(event) => update(selected.id, { seconds: Number(event.target.value) })} />
+            </label>
+            <SlideOptions slide={selected} media={media} stylists={stylists} onChange={(patch) => update(selected.id, patch)} />
+            {selected.type !== "video" && (
+              <>
+                <SlidePhotoPicker key={selected.id} media={media} selected={selected.type === "image" ? selected.mediaId : selected.bgMediaId}
+                  onSelect={(id) => update(selected.id, selected.type === "image" ? { mediaId: id } : { bgMediaId: id })} uploadPhotoAction={uploadPhotoAction} />
+                <label className="flex flex-wrap items-center gap-2 text-sm">
+                  Photo framing
+                  <select className="rounded-lg border border-line bg-background px-2 py-1" value={selected.photoFit ?? (selected.type === "image" ? "contain" : "cover")}
+                    onChange={(event) => update(selected.id, { photoFit: event.target.value === "contain" ? "contain" : "cover" })}>
+                    <option value="contain">Fit whole photo</option><option value="cover">Fill and crop</option>
+                  </select>
+                </label>
+              </>
+            )}
+          </section>
+        )}
         {adding ? (
           <div className="rounded-xl border border-line p-3">
             <p className="text-sm font-medium">Add a slide</p>
             <ul className="mt-2 grid gap-2 sm:grid-cols-2">
               {SLIDE_TYPES.filter((t) => audience === "staff" || SLIDES[t].audience === "public").map((t) => (
                 <li key={t}>
-                  <button type="button" onClick={() => add(t)} disabled={(t === "image" && !pictures.length) || (t === "video" && !videos.length)} className="h-full w-full rounded-lg border border-line p-2 text-left text-sm hover:border-accent disabled:opacity-40">
+                  <button type="button" onClick={() => add(t)} disabled={slides.length >= 40 || (t === "video" && !videos.length)} className="h-full w-full rounded-lg border border-line p-2 text-left text-sm hover:border-accent disabled:opacity-40">
                     <span className="font-medium">{SLIDES[t].label}</span>
-                    <span className="block text-xs text-muted">{t === "image" && !pictures.length ? "Add a picture on the Screens page first." : t === "video" && !videos.length ? "Upload a video on the Screens page first." : SLIDES[t].hint}</span>
+                    <span className="block text-xs text-muted">{t === "video" && !videos.length ? "Upload a video on the Screens page first." : SLIDES[t].hint}</span>
                   </button>
                 </li>
               ))}
@@ -210,6 +233,25 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
   );
 }
 
+function SlidePreview({ slide, media, name }: { slide: Slide; media: Media[]; name: string }) {
+  const backdrop = media.find((asset) => asset.id === slide.bgMediaId && asset.kind !== "video");
+  const authored = ["image", "video", "message"].includes(slide.type) || (slide.type === "specials" && !!(slide.title || slide.body));
+  return (
+    <div aria-label="Selected slide preview" className="relative isolate grid aspect-video min-h-40 place-items-center overflow-hidden rounded-xl bg-[#211724] p-4 text-center text-[#f5efe6] [--muted:#f5efe6]">
+      {backdrop && <><img src={backdrop.url} alt="" className={`absolute inset-0 -z-20 size-full ${slide.photoFit === "contain" ? "object-contain" : "object-cover"}`} /><div className="absolute inset-0 -z-10 bg-black/65" /></>}
+      {authored ? (
+        <div className="flex max-h-full min-w-0 max-w-full flex-col overflow-auto [&_h2]:text-2xl [&_p]:text-base [&_img]:max-h-52 [&_video]:max-h-52">
+          <SlideView slide={slide} cycle={0} now={null} onBusy={() => {}} data={{
+            salon: { name, logoUrl: null, accent: null, bookUrl: "", shortUrl: "", tz: "UTC", today: "" },
+            stylists: [],
+            media: Object.fromEntries(media.map((asset) => [asset.id, { ...asset, kind: asset.kind ?? "image" }])),
+          }} />
+        </div>
+      ) : <p>{SLIDES[slide.type].label} uses live salon data when published.</p>}
+    </div>
+  );
+}
+
 function SlideOptions({ slide, media, stylists, onChange }: { slide: Slide; media: Media[]; stylists: { id: string; name: string }[]; onChange: (p: Partial<Slide>) => void }) {
   const t = slide.type;
   const until = (
@@ -218,7 +260,7 @@ function SlideOptions({ slide, media, stylists, onChange }: { slide: Slide; medi
       <input type="date" className={`${input} mt-1 text-sm`} value={slide.until ?? ""} onChange={(e) => onChange({ until: e.target.value || undefined })} />
     </label>
   );
-  if (t === "message") {
+  if (t === "message" || t === "specials") {
     return (
       <div className="mt-2 grid gap-2">
         <input className={input} value={slide.title ?? ""} maxLength={80} onChange={(e) => onChange({ title: e.target.value })} placeholder="Headline, e.g. Holiday hours" aria-label="Headline" />
@@ -241,13 +283,6 @@ function SlideOptions({ slide, media, stylists, onChange }: { slide: Slide; medi
   if (t === "image") {
     return (
       <div className="mt-2 space-y-2">
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {media.filter((m) => m.kind !== "video").map((m) => (
-            <button key={m.id} type="button" onClick={() => onChange({ mediaId: m.id })} aria-pressed={slide.mediaId === m.id} className={`shrink-0 overflow-hidden rounded-lg border ${slide.mediaId === m.id ? "border-accent ring-2 ring-accent" : "border-line"}`}>
-              <img src={m.url} alt={m.title ?? ""} className="size-20 bg-background object-contain" />
-            </button>
-          ))}
-        </div>
         <input className={input} value={slide.title ?? ""} maxLength={80} onChange={(e) => onChange({ title: e.target.value })} placeholder="Caption (optional)" aria-label="Caption" />
         {until}
       </div>
@@ -264,7 +299,7 @@ function SlideOptions({ slide, media, stylists, onChange }: { slide: Slide; medi
       </label>
     );
   }
-  if (t === "specials" || t === "products") return <div className="mt-2">{until}</div>;
+  if (t === "products") return <div className="mt-2">{until}</div>;
   return null;
 }
 

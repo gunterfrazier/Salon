@@ -55,6 +55,8 @@ export interface Slide {
   mediaId?: string;
   /** A picture behind the slide (dimmed so the words stay readable). */
   bgMediaId?: string;
+  /** Optional override for the legacy picture or backdrop framing. */
+  photoFit?: "contain" | "cover";
   /** portfolio / board / today: only this stylist. */
   staffId?: string;
   /** Stop showing after this date (YYYY-MM-DD), e.g. holiday hours. */
@@ -188,6 +190,7 @@ export function cleanPlaylist(raw: unknown, audience: Audience): Slide[] {
     if (body) slide.body = body;
     if (typeof s.mediaId === "string" && UUID.test(s.mediaId)) slide.mediaId = s.mediaId;
     if (typeof s.bgMediaId === "string" && UUID.test(s.bgMediaId) && type !== "image" && type !== "video") slide.bgMediaId = s.bgMediaId;
+    if (s.photoFit === "contain" || s.photoFit === "cover") slide.photoFit = s.photoFit;
     if (typeof s.staffId === "string" && UUID.test(s.staffId)) slide.staffId = s.staffId;
     if (typeof s.until === "string" && DATE.test(s.until)) slide.until = s.until;
     if ((type === "image" || type === "video") && !slide.mediaId) continue;

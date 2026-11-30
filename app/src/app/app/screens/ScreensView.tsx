@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { TEMPLATES } from "@/lib/screens/slides";
-import { SCREEN_PHOTO_ACCEPT, SCREEN_PHOTO_LIMIT, screenPhotoExtension } from "@/lib/screens/photo-upload";
-import { shrinkImage } from "@/lib/ui/resize";
+import { SCREEN_PHOTO_ACCEPT } from "@/lib/screens/photo-upload";
+import { prepareScreenPhoto } from "@/lib/screens/prepare-photo";
 import { createScreen, deleteScreenImage, finishVideoUpload, startVideoUpload, uploadScreenImage } from "./actions";
 
 type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; tvs?: { total: number; on: number } };
@@ -57,21 +57,12 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
       for (let job = uploadQueue.current.shift(); job; job = uploadQueue.current.shift()) {
         const { id, file, source } = job;
         const fail = (error: string) => updateJob(id, { status: "failed", error });
-        if (file.type && !screenPhotoExtension(file.type)) {
-          fail("Use a JPG, PNG or WebP picture.");
-          continue;
-        }
         updateJob(id, { status: "preparing" });
         let picture: File;
         try {
-          picture = await shrinkImage(file, 1920, 0.88);
-          if (picture.size > SCREEN_PHOTO_LIMIT) picture = await shrinkImage(file, 1440, 0.8);
-        } catch {
-          fail("Couldn't open this picture. Export it again or choose a replacement.");
-          continue;
-        }
-        if (picture.size > SCREEN_PHOTO_LIMIT) {
-          fail("The prepared picture is larger than 3.5 MB. Choose a smaller image.");
+          picture = await prepareScreenPhoto(file);
+        } catch (error) {
+          fail(error instanceof Error ? error.message : "Couldn't prepare this picture.");
           continue;
         }
         updateJob(id, { status: "uploading" });
