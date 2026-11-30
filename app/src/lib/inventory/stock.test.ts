@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { catalogLines, containersUsed, productsFromCatalog, reorderList, stockLevel, supplyCheck, usageLabel, type Product, catalogItems, inInventory, searchCatalog } from "./stock";
+import { catalogType, sellableProduct, catalogLines, containersUsed, productsFromCatalog, reorderList, stockLevel, supplyCheck, usageLabel, type Product, catalogItems, inInventory, searchCatalog } from "./stock";
 
 const base: Product = {
   id: "", kind: "color", brand: "Redken", line: "Shades EQ Gloss", shade: null, name: "", size: 2, unit: "oz", barcode: null,
   saloncentricItem: null, cosmoprofItem: null, vendor: "saloncentric", costCents: 1150, priceCents: null, onHand: 0, minQty: null, maxQty: null, archived: false,
 };
 const p = (id: string, x: Partial<Product>): Product => ({ ...base, id, shade: id, name: id, ...x });
+
+it("preserves legacy stock and POS eligibility while respecting explicit types and hidden variants", () => {
+  expect(catalogType(p("color", {}))).toBe("professional");
+  expect(catalogType(p("retail", { kind: "retail" }))).toBe("retail");
+  expect(sellableProduct(p("care", { kind: "care" }))).toBe(true);
+  expect(sellableProduct(p("tote", { catalogType: "merchandise" }))).toBe(true);
+  expect(sellableProduct(p("tote", { catalogType: "merchandise", posHidden: true, priceCents: 1800 }))).toBe(false);
+});
 
 describe("stock levels and reordering", () => {
   it("flags out and low", () => {

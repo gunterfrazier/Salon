@@ -12,6 +12,7 @@ export default function DevInventory() {
   if (process.env.NODE_ENV === "production") notFound();
   return (
     <InventoryView
+      location="Juniper & Ash Salon"
       products={[
         P("09V", "09V Platinum Ice", { onHand: 0.5, saloncentricItem: "RK-P1234" }),
         P("010N", "010N Delicate Natural", { onHand: 3 }),
@@ -19,6 +20,8 @@ export default function DevInventory() {
         P("6N", "6N", { brand: "Kenra Professional", line: "Kenra Color Permanent", size: 3, vendor: "cosmoprof", cosmoprofItem: "CP-55021", costCents: 1095, onHand: 1, minQty: 2, maxQty: 4 }),
         P("7NB", "7NB", { brand: "Kenra Professional", line: "Kenra Color Permanent", size: 3, vendor: "cosmoprof", onHand: 2.25, minQty: 1, maxQty: 3 }),
         P("dev20", "20 Volume", { kind: "developer", brand: "Kenra Professional", line: "Developer", shade: null, size: 32, onHand: 1, minQty: null, maxQty: null, vendor: null }),
+        P("care", "Travel shampoo", { kind: "retail", catalogGroup: "Daily care", variantLabel: "Travel", sku: "CARE-TRAVEL", priceCents: 1600 }),
+        P("tote", "Salon tote", { kind: "supply", catalogType: "merchandise", variantLabel: "Plum", sku: "TOTE-PLUM", priceCents: 1800, unit: "each" }),
       ]}
     />
   );

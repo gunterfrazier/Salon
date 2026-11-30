@@ -2,7 +2,7 @@ import { AppNav } from "@/components/AppNav";
 import { requirePermission } from "@/lib/context";
 import { MANUAL_METHODS } from "@/lib/data/calendar";
 import { loadProducts } from "@/lib/data/inventory";
-import { lineTitle } from "@/lib/inventory/stock";
+import { salesProductLabel, sellableProduct } from "@/lib/inventory/stock";
 import { mergeMethods } from "@/lib/payments/settings";
 import SellView from "./SellView";
 
@@ -22,8 +22,8 @@ export default async function SellPage() {
       <AppNav current="/app/sell" businessName={ctx.business.name} />
       <SellView
         products={products
-          .filter((p) => p.kind === "retail" || p.kind === "care" || p.priceCents !== null)
-          .map((p) => ({ id: p.id, label: `${lineTitle(p)} ${p.name}`, priceCents: p.priceCents, onHand: p.onHand, barcode: p.barcode, retail: p.kind === "retail" }))}
+          .filter(sellableProduct)
+          .map((p) => ({ id: p.id, label: salesProductLabel(p), priceCents: p.priceCents, onHand: p.onHand, barcode: p.barcode, retail: p.kind === "retail" }))}
         clients={(clients ?? []).map((c) => ({ id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(" "), phone: c.phone }))}
         templates={(tpls ?? []).map((t) => ({ id: t.id, name: t.name, visits: t.visits, priceCents: t.price_cents, expireMonths: t.expire_months, serviceName: (t.services as unknown as { name: string } | null)?.name ?? "service" }))}
         methods={MANUAL_METHODS.filter((m) => m.key === "cash" || m.key === "other" || enabled.has(m.key))}

@@ -25,7 +25,7 @@ import { canBookFor, sharingFor } from "@/lib/staff/sharing";
 import { asDoneBy, hoursFor, offersAll, STAFF_COLS, toStylists, type StaffRow, type Stylist } from "@/lib/staff/stylists";
 import { parseRange } from "@/lib/data/calendar";
 import { loadProducts, supplyWarnings } from "@/lib/data/inventory";
-import { lineTitle } from "@/lib/inventory/stock";
+import { lineTitle, salesProductLabel, sellableProduct } from "@/lib/inventory/stock";
 import { money } from "@/lib/format";
 
 export async function fetchClientState(clientId: string): Promise<ClientStateJSON | null> {
@@ -394,9 +394,9 @@ export async function sellableProducts(): Promise<{ id: string; label: string; p
   const ctx = await getContext();
   const all = await loadProducts(ctx.supabase, ctx.business.id);
   return all
-    .filter((p) => p.kind === "retail" || p.kind === "care" || p.priceCents !== null)
+    .filter(sellableProduct)
     .sort((a, b) => Number(b.kind === "retail") - Number(a.kind === "retail"))
-    .map((p) => ({ id: p.id, label: `${lineTitle(p)} ${p.name}`, priceCents: p.priceCents, onHand: p.onHand, kind: p.kind, barcode: p.barcode }));
+    .map((p) => ({ id: p.id, label: salesProductLabel(p), priceCents: p.priceCents, onHand: p.onHand, kind: p.kind, barcode: p.barcode }));
 }
 
 /** Checks retail lines against the salon's products; returns the rows for the database or an error. */
@@ -405,7 +405,7 @@ async function retailRows(ctx: Ctx, lines: RetailLine[] | undefined): Promise<{ 
   if (list.length > 30) return { error: "Too many products." };
   if (list.some((l) => !/^[0-9a-f-]{36}$/.test(l.productId) || !Number.isFinite(l.qty) || l.qty > 100 || !Number.isInteger(l.priceCents) || l.priceCents < 0 || l.priceCents > 1_000_000)) return { error: "Check the products: each needs a quantity and price." };
   if (!list.length) return { rows: [], cents: 0, names: [] };
-  const { data, error } = await ctx.supabase.from("products").select("id,brand,line,name,price_cents").eq("business_id", ctx.business.id).in("id", list.map((l) => l.productId));
+  const { data, error } = await ctx.supabase.from("products").select("id,brand,line,name,price_cents").eq("business_id", ctx.business.id).eq("pos_hidden", false).eq("archived", false).in("id", list.map((l) => l.productId));
   if (error) return { error: error.message };
   const byId = new Map((data ?? []).map((p) => [p.id as string, p]));
   if (list.some((l) => !byId.has(l.productId))) return { error: "A product is no longer in inventory. Refresh and try again." };

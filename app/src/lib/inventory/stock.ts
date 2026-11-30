@@ -3,9 +3,21 @@ import catalog from "../../../seed/color-catalog.json";
 export type Unit = "oz" | "ml" | "g" | "each";
 export type Vendor = "saloncentric" | "cosmoprof" | "other";
 
+export const CATALOG_TYPES = { professional: "Professional stock", retail: "Retail", merchandise: "Merchandise" } as const;
+export type CatalogType = keyof typeof CATALOG_TYPES;
+
+export function catalogType(product: { kind: string; catalogType?: CatalogType | null }): CatalogType {
+  return product.catalogType ?? (product.kind === "retail" ? "retail" : "professional");
+}
+
 export interface Product {
   id: string;
   kind: string;
+  catalogType?: CatalogType | null;
+  catalogGroup?: string | null;
+  variantLabel?: string | null;
+  sku?: string | null;
+  posHidden?: boolean;
   brand: string;
   line: string | null;
   shade: string | null;
@@ -22,6 +34,14 @@ export interface Product {
   minQty: number | null;
   maxQty: number | null;
   archived: boolean;
+}
+
+export function sellableProduct(product: Product): boolean {
+  return !product.posHidden && (product.kind === "retail" || product.kind === "care" || catalogType(product) === "merchandise" || catalogType(product) === "retail" || product.priceCents !== null);
+}
+
+export function salesProductLabel(product: Product): string {
+  return [`${lineTitle(product)} ${product.name}`, product.variantLabel].filter(Boolean).join(" · ");
 }
 
 export const VENDOR_LABEL: Record<Vendor, string> = { saloncentric: "SalonCentric", cosmoprof: "CosmoProf", other: "Other" };
