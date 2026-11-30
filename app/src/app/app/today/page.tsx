@@ -1,12 +1,13 @@
 import { TodayAccount } from "@/components/TodayNavigation";
 import { membershipsOf } from "@/lib/setup/bootstrap";
+import { toBookable } from "@/lib/booking/build";
 import { AppNav } from "@/components/AppNav";
 import { getContext } from "@/lib/context";
 import { loadCalendar } from "@/lib/data/calendar";
 import { lastFormulaStock } from "@/lib/data/inventory";
 import { closureForDate } from "@/lib/schedule/holidays";
 import { buildAgenda, nextActionable } from "@/lib/today/agenda";
-import { hoursFor } from "@/lib/staff/stylists";
+import { asDoneBy, hoursFor, offersAll } from "@/lib/staff/stylists";
 import { isDateStr, todayIn } from "@/lib/time/zone";
 import Link from "next/link";
 import { needsDisplayName } from "@/lib/staff/names";
@@ -30,7 +31,17 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const viewed = data.stylists.find((s) => s.id === data.viewStaff) ?? (data.stylists.length === 1 ? data.stylists[0] : null);
   const closure = closureForDate(date, tz, data.holidays, data.daysOff);
   const closed = !!closure && closure.kind !== "blocked_hours";
-  const agenda = buildAgenda({ ...data, hours: hoursFor(viewed, data.hours) }, date, new Date(), closed, !!viewed);
+  const now = new Date();
+  const agenda = buildAgenda({ ...data, hours: hoursFor(viewed, data.hours) }, date, now, closed, !!viewed);
+  const gap = viewed && ctx.can("settings.salon") ? agenda.gaps.find((item) => item.start >= now) : undefined;
+  const eligible = gap && viewed ? asDoneBy(data.services
+    .filter((service) => service.bookable_online && !service.is_add_on && offersAll(viewed, [service.id]))
+    .map(toBookable), viewed) : [];
+  const suggestion = eligible
+    .map((service) => ({ name: service.name, minutes: service.active + service.processing + service.finish }))
+    .filter((service) => service.minutes > 0 && service.minutes <= (gap?.minutes ?? 0))
+    .sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name))[0];
+  const offer = gap && suggestion ? { start: gap.start, minutes: gap.minutes, service: suggestion } : undefined;
   const next = nextActionable(agenda);
   const visible = await visibleClientIds(ctx);
   const clientId = next?.appt.clientId;
@@ -69,6 +80,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <TodayView
           controls={<TodayAccount salon={ctx.business.name} name={ctx.staff.display_name} canSwitch={memberships.length > 1} />}
           agenda={agenda}
+          offer={offer}
           today={today}
           timezone={tz}
           closureLabel={closed ? closure!.label : null}
