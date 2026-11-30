@@ -1,5 +1,6 @@
 "use server";
 
+import { screenPhotoError, screenPhotoExtension } from "@/lib/screens/photo-upload";
 import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/context";
 import { cleanPlaylist, cleanSettings, fromTemplate, TEMPLATES } from "@/lib/screens/slides";
@@ -125,7 +126,6 @@ export async function newScreenLink(id: string): Promise<Result> {
   return { ok: true };
 }
 
-const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 /** Add a picture for screens: a Graphics studio design, an upload, or brand material. */
 export async function uploadScreenImage(form: FormData): Promise<Result<{ id: string }>> {
@@ -135,18 +135,39 @@ export async function uploadScreenImage(form: FormData): Promise<Result<{ id: st
   const file = form.get("file");
   const source = ["upload", "studio", "brand"].includes(String(form.get("source"))) ? String(form.get("source")) : "upload";
   const title = String(form.get("title") ?? "").trim().slice(0, 80) || null;
-  if (!(file instanceof File) || !TYPES[file.type]) return { ok: false, error: "Use a JPG, PNG or WebP picture." };
-  if (file.size > 5 * 1024 * 1024) return { ok: false, error: "That picture is too large (5 MB max)." };
-  const path = `${ctx.business.id}/screens/${crypto.randomUUID()}.${TYPES[file.type]}`;
+  if (!(file instanceof File)) return { ok: false, error: "Use a JPG, PNG or WebP picture." };
+  const problem = await screenPhotoError(file);
+  if (problem) return { ok: false, error: problem };
+  const requestedId = form.get("uploadId");
+  if (requestedId !== null && (typeof requestedId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestedId))) {
+    return { ok: false, error: "Invalid picture upload. Select the file again." };
+  }
+  const id = requestedId ?? crypto.randomUUID();
+  const existing = () => ctx.supabase.from("signage_media").select("id")
+    .eq("business_id", ctx.business.id).eq("id", id).maybeSingle();
+  if (requestedId) {
+    const result = await existing();
+    if (result.error) return { ok: false, error: "Couldn't check the previous upload. Try again." };
+    if (result.data) {
+      refresh();
+      revalidatePath("/app/screens/[id]", "page");
+      return { ok: true, id };
+    }
+  }
+  const path = `${ctx.business.id}/screens/${crypto.randomUUID()}.${screenPhotoExtension(file.type)}`;
   const { error } = await ctx.supabase.storage.from("salon-media").upload(path, file, { contentType: file.type, cacheControl: "31536000" });
-  if (error) return { ok: false, error: `Upload failed: ${error.message}` };
-  const { data, error: e2 } = await ctx.supabase.from("signage_media").insert({ business_id: ctx.business.id, path, title, source }).select("id").single();
-  if (e2) {
-    await ctx.supabase.storage.from("salon-media").remove([path]);
-    return { ok: false, error: "Couldn't save the picture." };
+  if (error) return { ok: false, error: "Couldn't upload the picture. Try again." };
+  const { error: saveError } = await ctx.supabase.from("signage_media").insert({ id, business_id: ctx.business.id, path, title, source });
+  if (saveError) {
+    // A retry can overlap a prior request. Remove only the object that this request did not publish.
+    const result = await ctx.supabase.from("signage_media").select("path")
+      .eq("business_id", ctx.business.id).eq("id", id).maybeSingle();
+    if (!result.error && result.data?.path !== path) await ctx.supabase.storage.from("salon-media").remove([path]);
+    if (!result.data) return { ok: false, error: "Couldn't save the picture. Try again." };
   }
   refresh();
-  return { ok: true, id: data.id as string };
+  revalidatePath("/app/screens/[id]", "page");
+  return { ok: true, id };
 }
 
 export async function deleteScreenImage(id: string): Promise<Result> {

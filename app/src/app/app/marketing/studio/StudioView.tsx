@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { onAccent } from "@/lib/branding";
 import type { Wrapped } from "@/lib/studio/wrapped";
 import { draw, type Fonts, type Template } from "./draw";
+import { SCREEN_PHOTO_LIMIT } from "@/lib/screens/photo-upload";
 import { uploadScreenImage } from "../../screens/actions";
 
 type Props = {
@@ -167,18 +168,21 @@ export default function StudioView(p: Props) {
   /** Save the design to the picture library for salon screens. */
   async function toScreens() {
     setBusy(true);
-    const b = await blob();
-    if (!b) {
+    try {
+      const b = await blob();
+      if (!b) return setNote("That photo can't be saved into an image. Try a different one.");
+      if (b.size > SCREEN_PHOTO_LIMIT) return setNote("This design is larger than 3.5 MB. Try a smaller photo or layout.");
+      const f = new FormData();
+      f.set("file", new File([b], fileName, { type: "image/png" }));
+      f.set("source", "studio");
+      f.set("title", `${TEMPLATES.find((t) => t.key === template)?.label ?? "Design"}${story ? " (story)" : ""}`);
+      const r = await uploadScreenImage(f);
+      setNote(r.ok ? "Sent to Screens. Add it to a playlist with a Picture slide." : r.error);
+    } catch {
+      setNote("Couldn't send the design to Screens. Check your connection and try again.");
+    } finally {
       setBusy(false);
-      return setNote("That photo can't be saved into an image. Try a different one.");
     }
-    const f = new FormData();
-    f.set("file", new File([b], fileName, { type: "image/png" }));
-    f.set("source", "studio");
-    f.set("title", `${TEMPLATES.find((t) => t.key === template)?.label ?? "Design"}${story ? " (story)" : ""}`);
-    const r = await uploadScreenImage(f);
-    setBusy(false);
-    setNote(r.ok ? "Sent to Screens. Add it to a playlist with a Picture slide." : r.error);
   }
 
   async function share() {

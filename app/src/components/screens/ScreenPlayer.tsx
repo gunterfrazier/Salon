@@ -203,7 +203,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       <main className={`relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-line p-5 sm:p-8 ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
         {current?.bgMediaId && data.media?.[current.bgMediaId]?.kind === "image" && (
           <>
-            <img src={data.media[current.bgMediaId].url} alt="" className="cv-photo absolute inset-0 size-full object-cover" />
+            <img src={data.media[current.bgMediaId].url} alt="" className={`cv-photo absolute inset-0 size-full ${current.photoFit === "contain" ? "object-contain" : "object-cover"}`} />
             <div className="absolute inset-0 bg-[#0f0f11]/70" aria-hidden="true" />
           </>
         )}
@@ -353,7 +353,7 @@ function Title({ children, sub }: { children: React.ReactNode; sub?: React.React
   );
 }
 
-function SlideView({ slide, data, cycle, now, clientCard, onBusy }: { slide: Slide; data: ScreenData; cycle: number; now: Date | null; clientCard?: ClientCardApi; onBusy: (b: boolean) => void }) {
+export function SlideView({ slide, data, cycle, now, clientCard, onBusy }: { slide: Slide; data: ScreenData; cycle: number; now: Date | null; clientCard?: ClientCardApi; onBusy: (b: boolean) => void }) {
   const tz = data.salon.tz;
   const firstName = (id?: string) => (id ? data.stylists.find((s) => s.id === id)?.name.split(" ")[0] : undefined);
   switch (slide.type) {
@@ -387,6 +387,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy }: { slide: Sli
         </div>
       );
     case "specials": {
+      if (slide.title || slide.body) return <MessageSlide slide={slide} />;
       const list = pick(data.specials ?? [], cycle, 3);
       if (!list.length) return <Empty text="No specials running right now." />;
       return (
@@ -457,7 +458,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy }: { slide: Sli
       if (!m || m.kind === "video") return <Empty text="This picture was removed." />;
       return (
         <figure className="flex flex-1 flex-col items-center justify-center">
-          <img src={m.url} alt={slide.title ?? m.title ?? ""} className="max-h-[70dvh] w-auto max-w-full rounded-2xl object-contain" />
+          <img src={m.url} alt={slide.title ?? m.title ?? ""} className={slide.photoFit === "cover" ? "aspect-video max-h-[70dvh] w-full rounded-2xl object-cover" : "max-h-[70dvh] w-auto max-w-full rounded-2xl object-contain"} />
           {slide.title && <figcaption className="mt-3 text-2xl">{slide.title}</figcaption>}
         </figure>
       );
@@ -473,12 +474,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy }: { slide: Sli
       );
     }
     case "message":
-      return (
-        <div className="mx-auto max-w-4xl text-center">
-          {slide.title && <h2 className="font-display text-5xl leading-tight sm:text-7xl">{slide.title}</h2>}
-          {slide.body && <p className="mt-5 whitespace-pre-line text-2xl leading-relaxed text-muted sm:text-3xl">{slide.body}</p>}
-        </div>
-      );
+      return <MessageSlide slide={slide} />;
     case "openings": {
       const list = data.openings ?? [];
       return (
@@ -635,6 +631,15 @@ const LOAD: Record<string, string> = {
   full: "border-line",
   closed: "border-line text-muted",
 };
+
+function MessageSlide({ slide }: { slide: Slide }) {
+  return (
+    <div className="mx-auto max-w-4xl text-center">
+      {slide.title && <h2 className="font-display text-5xl leading-tight break-words sm:text-7xl">{slide.title}</h2>}
+      {slide.body && <p className="mt-5 whitespace-pre-line break-words text-2xl leading-relaxed text-muted sm:text-3xl">{slide.body}</p>}
+    </div>
+  );
+}
 
 function DayTile({ d, label, onOpen }: { d: { load: string; booked: number; freeMinutes: number; closedReason: string | null }; label: string; onOpen?: () => void }) {
   const body = (
