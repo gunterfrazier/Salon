@@ -78,7 +78,7 @@ export default function RevenueChart({ buckets, unit }: { buckets: Bucket[]; uni
               <span>$0</span>
             </div>
             <div ref={box} className="min-w-0 flex-1">
-              <svg width={W} height={H + 20} role="img" aria-label={`Money received by ${unit}, total ${money(total)}`} className="block">
+              <svg width="100%" height={H + 20} viewBox={`0 0 ${W} ${H + 20}`} role="img" aria-label={`Money received by ${unit}, total ${money(total)}`} className="block">
                 {[0, 0.5, 1].map((f) => (
                   <line key={f} x1={0} x2={W} y1={H - f * H + 0.5} y2={H - f * H + 0.5} className="stroke-line" strokeWidth={1} />
                 ))}

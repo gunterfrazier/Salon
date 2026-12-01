@@ -118,20 +118,20 @@ export default function ReportView({ r, prev, range, zone, basePath = "/app/repo
 
       <nav aria-label="Date range" className="staff-filter space-y-2">
         <div className="flex flex-wrap gap-2">
-        {RANGES.map((x) => (
-          <Link key={x.key} href={`${basePath}?range=${x.key}`} aria-current={range === x.key ? "page" : undefined} className="staff-control aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background">
-            {x.label}
-          </Link>
-        ))}
+          {RANGES.map((x) => (
+            <Link key={x.key} href={`${basePath}?range=${x.key}`} aria-current={range === x.key ? "page" : undefined} className="staff-control aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background">
+              {x.label}
+            </Link>
+          ))}
         </div>
         <details open={range === "custom"}>
-          <summary className="inline-block cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold focus-visible:outline-2">Custom dates</summary>
+          <summary className="w-fit cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold focus-visible:outline-2">Custom dates</summary>
           <form action={basePath} className="mt-1 flex flex-wrap items-center gap-2 text-sm">
-          <input type="hidden" name="range" value="custom" />
-          <input type="date" name="from" defaultValue={r.from} aria-label="From" className="rounded-lg border border-line bg-background px-2 py-1" />
-          <span>to</span>
-          <input type="date" name="to" defaultValue={r.to} aria-label="To" className="rounded-lg border border-line bg-background px-2 py-1" />
-          <button className="staff-control">Apply dates</button>
+            <input type="hidden" name="range" value="custom" />
+            <input type="date" name="from" defaultValue={r.from} aria-label="From" className="rounded-lg border border-line bg-background px-2 py-1" />
+            <span>to</span>
+            <input type="date" name="to" defaultValue={r.to} aria-label="To" className="rounded-lg border border-line bg-background px-2 py-1" />
+            <button className="staff-control">Apply dates</button>
           </form>
         </details>
       </nav>
