@@ -92,14 +92,14 @@ export function TabBar({ tabs, current, more = [], moreGroups = [], label = "Mai
   const active = (href: string) => current === href || (href !== "/app" && current.startsWith(`${href}/`));
   const groups = more.length ? [{ label: "", links: more }, ...moreGroups] : moreGroups;
   const moreActive = groups.some((group) => group.links.some((link) => active(link.href)));
-  const item = "flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px]";
+  const item = "flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-center text-[11px] focus-visible:outline-2 focus-visible:-outline-offset-2";
   return (
     <>
       <nav aria-label={label} className={`tabbar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur ${staff ? "staff-tabbar md:hidden" : "sm:hidden"}`}>
         <div className="mx-auto flex max-w-lg items-stretch gap-1 px-2 pt-1.5 pb-1.5">
           {tabs.map((t) => (
             <Link key={t.href} href={t.href} aria-current={active(t.href) ? "page" : undefined} className={`${item} ${active(t.href) ? "font-semibold text-foreground" : "text-muted"}`}>
-              <span className={`flex h-7 w-12 items-center justify-center rounded-full ${active(t.href) ? "bg-accent/20" : ""}`}>
+              <span className={`flex h-7 w-12 max-w-full items-center justify-center rounded-full ${active(t.href) ? "bg-accent/20" : ""}`}>
                 <Icon name={t.icon} className="size-[22px]" />
               </span>
               {t.label}
@@ -107,10 +107,10 @@ export function TabBar({ tabs, current, more = [], moreGroups = [], label = "Mai
           ))}
           {groups.length > 0 && (
             <MoreMenu
-              className="group relative flex flex-1"
+              className="group relative flex min-w-0 flex-1"
               summary={
               <summary className={`${item} cursor-pointer list-none ${moreActive ? "font-semibold text-foreground" : "text-muted"}`}>
-                <span className={`flex h-7 w-12 items-center justify-center rounded-full ${moreActive ? "bg-accent/20" : ""}`}>
+                <span className={`flex h-7 w-12 max-w-full items-center justify-center rounded-full ${moreActive ? "bg-accent/20" : ""}`}>
                   <Icon name="more" className="size-[22px]" />
                 </span>
                 More

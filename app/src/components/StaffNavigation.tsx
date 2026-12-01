@@ -39,7 +39,7 @@ export function StaffFrame({ links, current, salon, name, canSwitch, accountInCo
 }) {
   const primaryLinks = Object.entries(primary).flatMap(([href, icon]) => {
     const link = links.find((candidate) => candidate.href === href);
-    return link ? [{ ...link, icon, label: href === "/app/settings/salon" ? "Settings" : href === "/app/calendar" ? "Appointments" : link.label }] : [];
+    return link ? [{ ...link, icon, label: href === "/app/settings/salon" ? "Settings" : link.label }] : [];
   });
   const tabs = ["/app/today", "/app/calendar", "/app/clients", links.some((link) => link.href === "/app/sell") ? "/app/sell" : "/app/waitlist"]
     .flatMap((href) => {
@@ -79,12 +79,12 @@ export function StaffFrame({ links, current, salon, name, canSwitch, accountInCo
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 md:hidden">
-          <Link href="/app" aria-label={`${salon} on Chairvana, home`} className="flex min-w-0 items-center gap-2">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line bg-surface px-4 py-2 md:hidden">
+          <Link href="/app" aria-label={`${salon} on Chairvana, home`} className="flex min-w-0 flex-1 basis-40 items-center gap-2">
             <BrandMark className="h-7 w-auto shrink-0 dark:text-water" />
-            <span className="min-w-0 truncate font-semibold">{salon}</span>
+            <span className="min-w-0 wrap-anywhere font-semibold">{salon}</span>
           </Link>
-          {canSwitch && <Link href="/app/switch" aria-current={current === "/app/switch" ? "page" : undefined} className="shrink-0 rounded-lg border border-line px-3 py-2 text-sm">Switch salon</Link>}
+          {canSwitch && <Link href="/app/switch" aria-current={current === "/app/switch" ? "page" : undefined} className="staff-control shrink-0">Switch salon</Link>}
         </header>
         <TabBar tabs={tabs} current={current} moreGroups={moreGroups} label="Staff navigation" staff />
         {!accountInContent && <div className="hidden px-6 pt-4 md:flex md:justify-end lg:px-8">
@@ -109,7 +109,7 @@ export function StaffAccount({ salon, name, canSwitch, current }: { salon: strin
   const initials = name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]).join("").toUpperCase();
   return (
     <div className="hidden min-w-0 flex-wrap items-center gap-2 md:flex">
-      {canSwitch ? <Link href="/app/switch" aria-current={current === "/app/switch" ? "page" : undefined} aria-label={`Switch salon, current salon ${salon}`} className="rounded-xl border border-line bg-surface px-3 py-3 text-sm font-semibold break-words hover:border-muted">{salon} <span aria-hidden="true">⌄</span></Link>
+      {canSwitch ? <Link href="/app/switch" aria-current={current === "/app/switch" ? "page" : undefined} aria-label={`Switch salon, current salon ${salon}`} className="staff-control wrap-anywhere">{salon} <span aria-hidden="true">⌄</span></Link>
         : <span className="rounded-xl border border-line bg-surface px-3 py-3 text-sm font-semibold break-words">{salon}</span>}
       <Link href="/app/account" aria-current={current === "/app/account" ? "page" : undefined} aria-label="Account" className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-sm font-semibold hover:border-muted">{initials || "A"}</Link>
     </div>

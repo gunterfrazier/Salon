@@ -227,6 +227,18 @@ body {
   }
 }
 
+@utility staff-control {
+  @apply inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50;
+}
+
+@utility staff-primary {
+  @apply inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50;
+}
+
+@utility staff-filter {
+  @apply rounded-2xl border border-line bg-surface p-2.5;
+}
+
 @utility staff-error {
   @apply rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-100;
 }
