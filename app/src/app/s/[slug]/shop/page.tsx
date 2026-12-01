@@ -36,6 +36,9 @@ export default async function ShopPage({ params, searchParams }: Props) {
         source={sp.from ? sp.from.replace(/[^a-z0-9:-]/gi, "").slice(0, 80) : null}
         products={products.map((p) => ({ ...p, stock: stockLabel(p.available) }))}
       />
+      {s.shopLinks.length > 0 && (
+        <p className="text-sm">Also from {s.name}: {s.shopLinks.map((l, i) => <span key={l.key}>{i > 0 && " · "}<a href={`/s/${s.slug}/go/${l.key}`} rel="noopener" className="underline">{l.label} ↗</a></span>)}</p>
+      )}
     </main>
   );
 }

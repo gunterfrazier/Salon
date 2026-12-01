@@ -3,6 +3,7 @@ import { branding, type Branding } from "../branding";
 import { mediaUrl } from "../media";
 import type { Hours } from "../context";
 import { createAdminClient } from "../supabase/admin";
+import { cleanLinks } from "../store/links";
 import { STAFF_COLS, onlineBookable, toStylists, type StaffRow } from "../staff/stylists";
 import { loadPublicServices, type PublicService } from "./public-booking";
 
@@ -30,6 +31,8 @@ export interface SalonProfile {
   stories: { slug: string; title: string; subtitle: string | null; staffId: string | null; afterUrl: string }[];
   /** The online store has something to sell. */
   shopOpen: boolean;
+  /** The salon's other shops (its own merch sites), opened through a click-counting link. */
+  shopLinks: { key: string; label: string }[];
   services: PublicService[];
 }
 
@@ -38,7 +41,7 @@ export async function loadSalonProfile(slug: string): Promise<SalonProfile | nul
   const db = createAdminClient();
   const { data: b } = await db
     .from("businesses")
-    .select("id,slug,name,timezone,business_hours,street,city,state,zip,phone,about,lat,lng,social,branding")
+    .select("id,slug,name,timezone,business_hours,street,city,state,zip,phone,about,lat,lng,social,branding,store_settings")
     .eq("slug", slug.toLowerCase())
     .eq("status", "approved")
     .maybeSingle();
@@ -62,5 +65,6 @@ export async function loadSalonProfile(slug: string): Promise<SalonProfile | nul
     stylists, services,
     stories: (storyRows ?? []).map((r) => ({ slug: r.slug as string, title: r.title as string, subtitle: r.subtitle as string | null, staffId: r.staff_id as string | null, afterUrl: mediaUrl(r.after_path as string)! })),
     shopOpen: (listed ?? 0) > 0,
+    shopLinks: cleanLinks((b.store_settings as { links?: unknown } | null)?.links).map(({ key, label }) => ({ key, label })),
   };
 }
