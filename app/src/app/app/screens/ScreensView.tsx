@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- screen pictures */
+import { StaffDialog } from "@/components/StaffDialog";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +11,7 @@ import { SCREEN_PHOTO_ACCEPT } from "@/lib/screens/photo-upload";
 import { prepareScreenPhoto } from "@/lib/screens/prepare-photo";
 import { createScreen, deleteScreenImage, finishVideoUpload, startVideoUpload, uploadScreenImage } from "./actions";
 
-type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; tvs?: { total: number; on: number } };
+type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; playback?: string; tvs?: { total: number; on: number } };
 type Media = { id: string; url: string; title: string | null; source: "upload" | "studio" | "brand"; kind?: "image" | "video" };
 
 type PhotoJob = {
@@ -25,7 +26,7 @@ type PhotoJob = {
 type QueuedPhoto = PhotoJob & { file: File };
 
 const card = "rounded-2xl border border-line bg-surface p-4";
-const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
+const btn = "staff-control";
 
 const SOURCE: Record<Media["source"], string> = { upload: "Upload", studio: "Graphics studio", brand: "Brand material" };
 
@@ -33,6 +34,9 @@ const SOURCE: Record<Media["source"], string> = { upload: "Upload", studio: "Gra
 export default function ScreensView({ screens, media, photoUploadAction = uploadScreenImage }: { screens: ScreenRow[]; media: Media[]; photoUploadAction?: typeof uploadScreenImage }) {
   const helpId = useId();
   const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [jobs, setJobs] = useState<PhotoJob[]>([]);
   const uploadQueue = useRef<QueuedPhoto[]>([]);
@@ -41,9 +45,10 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
 
   const add = (key: string) =>
     start(async () => {
-      const r = await createScreen(key, "");
+      setAddError(null);
+      const r = await createScreen(key, newName);
       if (r.ok) router.push(`/app/screens/${r.id}`);
-      else setMsg(r.error);
+      else setAddError(r.error);
     });
 
   function updateJob(id: string, patch: Partial<PhotoJob>) {
@@ -129,12 +134,17 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
 
   return (
     <main className="mx-auto max-w-4xl space-y-5 px-4 py-4">
-      <StaffPageHeader title="Screens" description={<>TVs, tablets and smart boards around the salon, each with its own playlist. To put one on a TV, open <strong>chairvana.app/tv</strong> on the TV and pair it from the screen&rsquo;s page. Public screens never show client details.</>} />
+      <StaffPageHeader title="Screens" description="Open playback or manage a playlist." actions={
+        <>
+          <a href="#screen-media" className={btn}>Media library</a>
+          <button type="button" className="staff-primary" onClick={() => { setNewName(""); setAddError(null); setAdding(true); }}>Add screen</button>
+        </>
+      } />
       {msg && <p role="status" className="rounded-xl border border-line bg-surface p-3 text-sm">{msg}</p>}
 
       <section className="space-y-2">
-        <h2 className="font-semibold">Your screens</h2>
-        {screens.length === 0 && <p className="text-sm text-muted">No screens yet. Add one below.</p>}
+        <h2 className="font-semibold">Playback</h2>
+        {screens.length === 0 && <p className="text-sm text-muted">No screens yet. Use Add screen to choose a playlist template.</p>}
         <ul className="grid gap-3 sm:grid-cols-2">
           {screens.map((s) => (
             <li key={s.id} className={card}>
@@ -149,14 +159,16 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
                       {s.tvs.on} of {s.tvs.total} TV{s.tvs.total === 1 ? "" : "s"} on{s.tvs.on < s.tvs.total ? ": check the one that's off" : ""}
                     </p>
                   )}
-                  {s.slides === 0 && <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Empty playlist</p>}
+                  <p className={`mt-1 text-xs font-semibold ${s.slides ? "text-muted" : "text-amber-700 dark:text-amber-300"}`}>
+                    {s.playback ?? (s.slides ? "Playlist ready" : "Empty playlist")}
+                  </p>
                 </div>
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.audience === "public" ? "bg-accent/15" : "bg-amber-400/20"}`}>{s.audience === "public" ? "Anyone can see" : "Staff"}</span>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Link href={`/app/screens/${s.id}`} className={btn}>Edit</Link>
-                <Link href={`/app/screens/${s.id}/play`} className={btn} target="_blank">Open here</Link>
+                <Link href={`/app/screens/${s.id}/play`} className="staff-primary" target="_blank">Open playback</Link>
                 <Link href={`/app/screens/${s.id}/remote`} className={btn}>Remote</Link>
+                <Link href={`/app/screens/${s.id}`} className={btn}>Edit</Link>
                 {s.link && <button className={btn} onClick={() => copy(s.link!)}>Copy TV link</button>}
               </div>
             </li>
@@ -164,37 +176,44 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
         </ul>
       </section>
 
-      <section className="space-y-2">
-        <h2 className="font-semibold">Add a screen</h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {adding && <StaffDialog title="Add screen" onClose={() => setAdding(false)}>
+        <label className="block text-sm font-semibold">
+          Screen name (optional)
+          <input value={newName} onChange={(event) => setNewName(event.target.value)} maxLength={60}
+            className="mt-1 w-full rounded-xl border border-line bg-background p-2.5 text-base" />
+        </label>
+        <p className="mt-3 text-sm font-semibold">Choose a playlist template</p>
+        <ul className="mt-2 grid gap-2 sm:grid-cols-2">
           {TEMPLATES.map((t) => (
             <li key={t.key}>
-              <button disabled={pending} onClick={() => add(t.key)} className={`${card} h-full w-full text-left hover:border-accent disabled:opacity-50`}>
+              <button type="button" disabled={pending} onClick={() => add(t.key)} className={`${card} h-full w-full text-left hover:border-accent focus-visible:outline-2 disabled:opacity-50`}>
                 <span className="block font-semibold">{t.name}</span>
                 <span className="block text-sm text-muted">{t.hint}</span>
-                <span className="mt-2 block text-xs text-muted">{t.audience === "public" ? "Public" : "Staff only"}{t.touch ? " · touch" : ""}</span>
+                <span className="mt-1 block text-xs text-muted">{t.audience === "public" ? "Public" : "Staff only"}{t.touch ? " · touch" : ""}</span>
               </button>
             </li>
           ))}
         </ul>
-      </section>
+        {pending && <p role="status" className="mt-2 text-sm">Creating screen…</p>}
+        {addError && <p role="alert" className="staff-error mt-2">{addError}</p>}
+      </StaffDialog>}
 
-      <section className={`${card} space-y-3`}>
+      <section id="screen-media" className={`${card} space-y-3`}>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="font-semibold">Pictures for screens</h2>
+            <h2 className="font-semibold">Media library</h2>
             <p className="text-sm text-muted">Designs from the Graphics studio land here automatically. You can also upload your own pictures, short silent videos (MP4 or WebM, up to 50 MB), or brand material from your suppliers.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Link href="/app/marketing/studio" className={btn}>Graphics studio</Link>
-            <label className={`${btn} cursor-pointer`}>
+            <label className={`${btn} cursor-pointer focus-within:outline-2`}>
               Upload pictures
               <input type="file" aria-describedby={helpId} accept={SCREEN_PHOTO_ACCEPT} multiple className="sr-only" onChange={(event) => {
                 enqueuePhotos(Array.from(event.currentTarget.files ?? []), "upload");
                 event.currentTarget.value = "";
               }} />
             </label>
-            <label className={`${btn} cursor-pointer`}>
+            <label className={`${btn} cursor-pointer focus-within:outline-2`}>
               Upload video
               <input type="file" accept="video/mp4,video/webm" className="sr-only" disabled={pending} onChange={(e) => e.target.files?.[0] && uploadVideo(e.target.files[0])} />
             </label>
@@ -259,7 +278,7 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
         <div className="flex flex-wrap gap-2">
           <a className={btn} href="https://www.saloncentric.com" target="_blank" rel="noreferrer">SalonCentric</a>
           <a className={btn} href="https://www.cosmoprofbeauty.com" target="_blank" rel="noreferrer">CosmoProf</a>
-          <label className={`${btn} cursor-pointer`}>
+          <label className={`${btn} cursor-pointer focus-within:outline-2`}>
             Add brand material
             <input type="file" aria-describedby={helpId} accept={SCREEN_PHOTO_ACCEPT} multiple className="sr-only" onChange={(event) => {
               enqueuePhotos(Array.from(event.currentTarget.files ?? []), "brand");
