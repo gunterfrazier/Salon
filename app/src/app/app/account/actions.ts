@@ -64,3 +64,22 @@ export async function setMySharing(_: SharingState, form: FormData): Promise<Sha
   revalidatePath("/app", "layout");
   return { status: "saved" };
 }
+
+export type PinState = { status: "idle" | "saved" | "cleared" | "error"; message?: string };
+
+/** Your PIN for the staff time clock tablet at this salon. */
+export async function setMyClockPin(_: PinState, form: FormData): Promise<PinState> {
+  const { cleanKioskPin, weakPin } = await import("@/lib/kiosk/device");
+  const { setClockPin } = await import("@/lib/kiosk/server");
+  const ctx = await getContext();
+  if (form.get("clear") === "1") {
+    const r = await setClockPin(createAdminClient(), ctx.business.id, ctx.staff.id, null);
+    return r.ok ? { status: "cleared" } : { status: "error", message: r.error };
+  }
+  const pin = cleanKioskPin(form.get("pin"));
+  if (!pin) return { status: "error", message: "Use 4 to 6 digits." };
+  if (weakPin(pin)) return { status: "error", message: "Pick something harder to guess than 1234 or 1111." };
+  if (pin !== String(form.get("confirm") ?? "").trim()) return { status: "error", message: "The two PINs don't match." };
+  const r = await setClockPin(createAdminClient(), ctx.business.id, ctx.staff.id, pin);
+  return r.ok ? { status: "saved" } : { status: "error", message: r.error };
+}

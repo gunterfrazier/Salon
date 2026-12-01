@@ -4,6 +4,13 @@ import { BrandMark } from "@/components/Brand";
 import { useEffect, useState, useTransition } from "react";
 import { kioskCheckIn, kioskJoin, kioskLookup, type KioskMatch } from "./actions";
 
+/** The three things the kiosk asks the server; a locked tablet passes its own. */
+export interface KioskApi {
+  lookup: typeof kioskLookup;
+  checkIn: typeof kioskCheckIn;
+  join: typeof kioskJoin;
+}
+
 type Step = { kind: "phone" } | { kind: "pick"; matches: KioskMatch[] } | { kind: "none" } | { kind: "done"; name: string; time: string; forms?: { token: string; title: string }[] } | { kind: "error"; text: string } | { kind: "walkin" } | { kind: "inline"; place: number; wait: string; name: string };
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
@@ -15,7 +22,8 @@ function pretty(d: string) {
 }
 
 /** Big-button check-in for the waiting area. Resets itself after a short while. */
-export default function Kiosk({ salon, walkins = false }: { salon: string; walkins?: boolean }) {
+export default function Kiosk({ salon, walkins = false, api, footer }: { salon: string; walkins?: boolean; api?: KioskApi; footer?: React.ReactNode }) {
+  const { lookup, checkIn: checkInAt, join: joinLine } = api ?? { lookup: kioskLookup, checkIn: kioskCheckIn, join: kioskJoin };
   const [digits, setDigits] = useState("");
   const [name, setName] = useState("");
   const [step, setStep] = useState<Step>({ kind: "phone" });
@@ -37,7 +45,7 @@ export default function Kiosk({ salon, walkins = false }: { salon: string; walki
   };
   const find = () =>
     start(async () => {
-      const r = await kioskLookup(digits);
+      const r = await lookup(digits);
       if (!r.ok) return setStep({ kind: "error", text: r.error });
       const open = r.matches.filter((m) => !m.checkedIn);
       if (r.matches.length && !open.length) return setStep({ kind: "done", name: r.matches[0].name, time: r.matches[0].time });
@@ -45,12 +53,12 @@ export default function Kiosk({ salon, walkins = false }: { salon: string; walki
     });
   const checkIn = (m: KioskMatch) =>
     start(async () => {
-      const r = await kioskCheckIn(m.appointmentId, digits);
+      const r = await checkInAt(m.appointmentId, digits);
       setStep(r.ok ? { kind: "done", name: m.name, time: m.time, forms: r.forms } : { kind: "error", text: r.error });
     });
   const join = () =>
     start(async () => {
-      const r = await kioskJoin(name, digits);
+      const r = await joinLine(name, digits);
       setStep(r.ok ? { kind: "inline", place: r.place, wait: r.wait, name } : { kind: "error", text: r.error });
       setName("");
     });
@@ -161,6 +169,7 @@ export default function Kiosk({ salon, walkins = false }: { salon: string; walki
           <button type="button" onClick={reset} className={`${big} border border-line px-6 py-3`}>Start over</button>
         </>
       )}
+      {footer}
     </main>
   );
 }

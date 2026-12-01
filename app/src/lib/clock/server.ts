@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, wallParts, zonedToUtc } from "../time/zone";
+import { breakMinutes, cleanBreaks, type Break } from "./breaks";
 import { cleanClockSettings, hoursBy, weekOf, type ClockSettings, type Hours, type Worked } from "./rules";
 
 export interface Entry {
@@ -13,16 +14,20 @@ export interface Entry {
   overridden: boolean;
   note: string | null;
   edited: boolean;
+  /** Unpaid breaks; their minutes don't count as worked. */
+  breaks: Break[];
+  source: string;
 }
 
-const ENTRY_COLS = "id,staff_id,clock_in,clock_out,in_where,out_where,override_by,note,edits";
+const ENTRY_COLS = "id,staff_id,clock_in,clock_out,in_where,out_where,override_by,note,edits,breaks,source";
 
-type Row = { id: string; staff_id: string; clock_in: string; clock_out: string | null; in_where: { onSite?: boolean } | null; out_where: { onSite?: boolean } | null; override_by: string | null; note: string | null; edits: unknown[] };
+type Row = { id: string; staff_id: string; clock_in: string; clock_out: string | null; in_where: { onSite?: boolean } | null; out_where: { onSite?: boolean } | null; override_by: string | null; note: string | null; edits: unknown[]; breaks?: unknown; source?: string };
 
 export const toEntry = (r: Row): Entry => ({
   id: r.id, staffId: r.staff_id, clockIn: r.clock_in, clockOut: r.clock_out,
   inOnSite: r.in_where?.onSite ?? null, outOnSite: r.out_where?.onSite ?? null,
   overridden: !!r.override_by, note: r.note, edited: Array.isArray(r.edits) && r.edits.length > 0,
+  breaks: cleanBreaks(r.breaks), source: r.source ?? "app",
 });
 
 /** Shifts clocked in between two salon dates (inclusive), optionally for one person. */
@@ -42,7 +47,9 @@ export async function openEntry(db: SupabaseClient, staffId: string): Promise<En
 }
 
 const toWorked = (e: Entry, tz: string): Worked | null =>
-  e.clockOut ? { staffId: e.staffId, date: wallParts(new Date(e.clockIn), tz).date, minutes: Math.round((Date.parse(e.clockOut) - Date.parse(e.clockIn)) / 60000) } : null;
+  e.clockOut
+    ? { staffId: e.staffId, date: wallParts(new Date(e.clockIn), tz).date, minutes: Math.max(0, Math.round((Date.parse(e.clockOut) - Date.parse(e.clockIn)) / 60000) - breakMinutes(e.breaks, e.clockOut)) }
+    : null;
 
 /**
  * Hours per person for [from, to], with weekly overtime that counts the

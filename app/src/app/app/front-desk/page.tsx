@@ -5,6 +5,8 @@ import { StaffShell } from "@/components/StaffShell";
 import { calendarStaff } from "@/lib/data/calendar";
 import { addDays, formatTime, todayIn, zonedToUtc } from "@/lib/time/zone";
 import { requirePermission } from "@/lib/context";
+import { unreadCount } from "@/lib/inbox/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Front desk" };
 export const dynamic = "force-dynamic";
@@ -34,6 +36,18 @@ export default async function FrontDeskPage() {
     })().catch(() => ({ data: null, error: true })),
   ]);
   const screens = screenResult.data ?? [];
+  // What's waiting on someone: approvals, unread client messages, time-off requests.
+  const admin = createAdminClient();
+  const [approvalsWaiting, unread, timeOff] = await Promise.all([
+    ctx.can("approvals.decide") ? admin.from("approvals").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).eq("status", "pending").then((r) => r.count ?? 0) : Promise.resolve(null),
+    ctx.can("inbox.use") ? unreadCount(admin, ctx.business.id, ctx.staff.id).catch(() => 0) : Promise.resolve(null),
+    ctx.can("time.manage") ? admin.from("staff_time_off_requests").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).eq("status", "pending").then((r) => r.count ?? 0) : Promise.resolve(null),
+  ]);
+  const attention = [
+    approvalsWaiting !== null && { href: "/app/approvals", label: "Approvals waiting", count: approvalsWaiting },
+    unread !== null && { href: "/app/inbox", label: "Unread client messages", count: unread },
+    timeOff !== null && { href: "/app/shifts", label: "Time off to review", count: timeOff },
+  ].filter((x): x is { href: string; label: string; count: number } => !!x);
   const rows = (appointments.data ?? []) as unknown as { id: string; start_at: string; status: string; clients: { first_name: string; last_name: string | null } | null; appointment_services: { services: { name: string } | null }[] }[];
   const arrivals = rows.filter((row) => ["booked", "confirmed", "pending"].includes(row.status));
   const visits = rows.filter((row) => ["checked_in", "in_service"].includes(row.status));
@@ -45,6 +59,16 @@ export default async function FrontDeskPage() {
           <Link href="/app/walkins" className="staff-primary">Walk-ins</Link>
         )} />
         {kiosk && <Link href="/app/waitlist" className={btn}>Waitlist</Link>}
+        {attention.length > 0 && (
+          <section aria-label="Needs attention" className="grid gap-3 sm:grid-cols-3">
+            {attention.map((a) => (
+              <Link key={a.href} href={a.href} className={`${card} block hover:bg-background`}>
+                <span className="block font-display text-3xl tabular-nums">{a.count}</span>
+                <span className="text-sm font-semibold">{a.label}</span>
+              </Link>
+            ))}
+          </section>
+        )}
         {appointments.error ? <p role="alert" className="staff-error">Couldn’t load today’s visits. <Link href="/app/calendar" className="underline">Open Calendar</Link> to try there.</p> : (
           <div className="grid gap-3 lg:grid-cols-2">
             {[{ title: "Arrivals", rows: arrivals }, { title: "Checked in and in service", rows: visits }].map((group) => (
@@ -79,7 +103,10 @@ export default async function FrontDeskPage() {
                   <h2 className="text-lg font-semibold">Check-in kiosk</h2>
                   <p className="text-sm text-muted">Clients can check in and complete outstanding forms on this device.</p>
                 </div>
-                <Link href="/app/kiosk" className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent">Open kiosk</Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/app/kiosk" className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent">Open kiosk</Link>
+                  {(ctx.can("settings.salon") || ctx.can("time.manage")) && <Link href="/app/devices" className={btn}>Lock a tablet</Link>}
+                </div>
               </section>
             )}
             <section className="space-y-2">

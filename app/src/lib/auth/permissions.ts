@@ -12,6 +12,7 @@ export const PERMISSIONS = [
   { key: "deposits.override", group: "Calendar", label: "Change or waive a deposit when booking", hint: "Only if the salon's deposit policy allows it" },
   { key: "checkout", group: "Calendar", label: "Check out, take payments and deposits" },
   { key: "pricing.adjust", group: "Calendar", label: "Lower prices and give discounts", hint: "Off: can raise a price, never lower it below the quote" },
+  { key: "inbox.use", group: "Clients", label: "Read and answer client messages in the Inbox" },
   { key: "clients.view_all", group: "Clients", label: "See all clients", hint: "Off: only clients they've seen or are booked with" },
   { key: "clients.edit", group: "Clients", label: "Add, edit and import clients" },
   { key: "clients.policy", group: "Clients", label: "Clear flags, deposit rules and balances" },
@@ -60,7 +61,7 @@ export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
   owner: ALL,
   manager: ALL.filter((p) => p !== "team.manage" && p !== "settings.payments"),
   stylist: ["booking.manage", "deposits.override", "checkout", "pricing.adjust", "clients.view_all", "clients.edit", "formulas", "sell", "inventory.view"],
-  front_desk: ["calendar.all", "booking.manage", "checkout", "clients.view_all", "clients.edit", "sell", "inventory.view"],
+  front_desk: ["calendar.all", "booking.manage", "checkout", "clients.view_all", "clients.edit", "sell", "inventory.view", "inbox.use"],
   renter: ["booking.manage", "deposits.override", "checkout", "pricing.adjust", "clients.edit", "formulas", "sell"],
 };
 
@@ -123,6 +124,7 @@ export const NAV: { href: string; label: string; need?: Permission | Permission[
   { href: "/app/calendar", label: "Calendar" },
   { href: "/app/waitlist", label: "Waitlist", need: "booking.manage" },
   { href: "/app/clients", label: "Clients" },
+  { href: "/app/inbox", label: "Inbox", need: "inbox.use" },
   { href: "/app/front-desk", label: "Front desk", need: ["booking.manage", "calendar.all"] },
   { href: "/app/walkins", label: "Walk-ins", need: "booking.manage" },
   { href: "/app/reports", label: "Reports", need: "reports.view" },
