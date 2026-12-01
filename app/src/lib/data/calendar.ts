@@ -41,20 +41,24 @@ type ApptRow = {
   }[];
 };
 
+/** Staff whose appointment times this viewer may see, including renter sharing. */
+export async function calendarStaff(ctx: Ctx) {
+  const viewer = { staffId: ctx.staff.id, role: ctx.staff.role, all: ctx.can("calendar.all") };
+  const { data, error } = await ctx.supabase.from("staff").select(STAFF_COLS).eq("business_id", ctx.business.id);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as StaffRow[]).filter((staff) => canSee(viewer, { id: staff.id, sharing: sharingFor(staff) }));
+}
+
 export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" | "week" | "month"; staff?: string | null; preferOwn?: boolean }): Promise<CalendarData> {
   // Without "see everyone's appointments", a team member only sees their own book.
   const all = ctx.can("calendar.all");
-  const viewer = { staffId: ctx.staff.id, role: ctx.staff.role, all };
   const { supabase, business } = ctx;
   const tz = business.timezone;
   const days = opts.view === "month" ? 42 : opts.view === "week" ? 7 : 1;
   const rangeStart = zonedToUtc(opts.from, 0, tz).toISOString();
   const rangeEnd = zonedToUtc(addDays(opts.from, days), 0, tz).toISOString();
 
-  const { data: staffData, error: staffErr } = await supabase.from("staff").select(STAFF_COLS).eq("business_id", business.id);
-  if (staffErr) throw new Error(staffErr.message);
-  // Booth renters can keep their book to themselves (or the front desk); everyone else follows "everyone's appointments".
-  const staffRows = ((staffData ?? []) as StaffRow[]).filter((r) => canSee(viewer, { id: r.id, sharing: sharingFor(r) }));
+  const staffRows = await calendarStaff(ctx);
   const stylists = toStylists(staffRows);
   const allStaffIds = staffRows.map((r) => r.id);
   const preferred = opts.preferOwn && stylists.length > 1 && stylists.some((stylist) => stylist.id === ctx.staff.id) ? ctx.staff.id : opts.staff;

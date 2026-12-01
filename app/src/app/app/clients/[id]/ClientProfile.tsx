@@ -8,7 +8,7 @@ import { StatusChip } from "@/components/StatusChip";
 import type { ClientProfileData } from "@/lib/clients/profile-types";
 import { reviveClientState } from "@/lib/data/clients-shared";
 import { fullName, money } from "@/lib/format";
-import { formatDateTime, zoneLabel } from "@/lib/time/zone";
+import { formatDateTime, wallParts, zoneLabel } from "@/lib/time/zone";
 import { clientChips } from "@/lib/ui/standing";
 import { shrinkImage } from "@/lib/ui/resize";
 import { containersUsed, usageLabel } from "@/lib/inventory/stock";
@@ -42,9 +42,9 @@ function useAction() {
   return { run, pending, error };
 }
 
-const Err = ({ msg }: { msg: string | null }) => (msg ? <p className="mt-2 text-sm text-red-700 dark:text-red-300" role="alert">{msg}</p> : null);
+const Err = ({ msg }: { msg: string | null }) => (msg ? <p className="staff-error mt-2" role="alert">{msg}</p> : null);
 
-export default function ClientProfile({ data, formsSlot }: { data: ClientProfileData; formsSlot?: React.ReactNode }) {
+export default function ClientProfile({ data, formsSlot, canWaitlist = false }: { data: ClientProfileData; formsSlot?: React.ReactNode; canWaitlist?: boolean }) {
   const { client, timezone: tz } = data;
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
@@ -56,6 +56,10 @@ export default function ClientProfile({ data, formsSlot }: { data: ClientProfile
   if (data.client.quiet) chips.push({ status: "quiet", text: "Prefers quiet visits" });
   const date: DateFn = (iso, opts) => formatDateTime(new Date(iso), tz, opts);
   const openBalances = data.balances.filter((b) => !b.settled);
+  const upcoming = now ? data.visits.filter((visit) => ["booked", "confirmed", "pending"].includes(visit.status) && Date.parse(visit.start) >= now.getTime())
+    .sort((a, b) => a.start.localeCompare(b.start))[0] : null;
+  const visit = data.visits.find((entry) => ["checked_in", "in_service"].includes(entry.status)) ?? upcoming;
+  const formula = data.can.formulas ? data.formulas[0] : null;
 
   return (
     <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
@@ -67,8 +71,6 @@ export default function ClientProfile({ data, formsSlot }: { data: ClientProfile
             {client.phone && client.email && " · "}
             {client.email && <a href={`mailto:${client.email}`} className="underline">{client.email}</a>}
           </p>
-        } actions={
-          <Link href={`/app/waitlist?client=${client.id}`} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm hover:bg-background">Add to waitlist</Link>
         } />
         <p className="text-sm text-muted">
           {state.onTimeVisits.length + state.priorVisitCount} visits{state.priorVisitCount ? ` (${state.priorVisitCount} before Chairvana)` : ""} · client since {date(client.createdAt)}
@@ -77,13 +79,37 @@ export default function ClientProfile({ data, formsSlot }: { data: ClientProfile
         <p className="mt-1 text-xs text-muted">Times in {zoneLabel(tz)}</p>
       </div>
 
+      <section aria-label="Visit preparation" className="grid gap-3 sm:grid-cols-2">
+        <div className={card}>
+          <h2 className="font-semibold">{visit && ["checked_in", "in_service"].includes(visit.status) ? "Current appointment" : "Next appointment"}</h2>
+          {visit ? <>
+            <p className="mt-1 text-sm">{visit.services.join(" + ") || "Appointment"} · {STATUS[visit.status]}</p>
+            <p className="text-sm text-muted">{date(visit.start)}</p>
+            <Link href={`/app/calendar?date=${wallParts(new Date(visit.start), tz).date}&view=day&appointment=${visit.id}`} className="staff-control mt-2">Open appointment</Link>
+          </> : <p className="mt-1 text-sm text-muted">No upcoming appointment.</p>}
+        </div>
+        {data.can.formulas && <div className={card}>
+          <h2 className="font-semibold">Last color formula</h2>
+          <p className="mt-1 text-sm text-muted wrap-anywhere">{formula ? [formula.formula, formula.developer].filter(Boolean).join(" · ") : "No formula recorded."}</p>
+          <a href="#color-formulas" className="staff-control mt-2">View formulas</a>
+        </div>}
+      </section>
+
       {(openBalances.length > 0 || data.refundsOwed.length > 0) && (data.can.checkout || data.can.policy) && <Money data={data} date={date} />}
 
       {formsSlot}
       {data.can.edit ? <Contact data={data} /> : data.client.notes && <section className={card}><h2 className="font-semibold">Notes</h2><p className="mt-2 whitespace-pre-wrap text-sm">{data.client.notes}</p></section>}
-      {data.can.edit && <FavoritesCard data={data} />}
-      {data.can.policy && <DepositRule data={data} />}
-      {standing.history.length > 0 && data.can.policy && <Flags data={data} history={standing.history} date={date} />}
+      {(canWaitlist || data.can.edit || data.can.policy) && (
+        <details className={card}>
+          <summary className="cursor-pointer font-semibold focus-visible:outline-2">Client preferences and policies</summary>
+          <div className="mt-3 space-y-3">
+            {canWaitlist && <Link href={`/app/waitlist?client=${client.id}`} className="staff-control">Add to waitlist</Link>}
+            {data.can.edit && <FavoritesCard data={data} />}
+            {data.can.policy && <DepositRule data={data} />}
+            {standing.history.length > 0 && data.can.policy && <Flags data={data} history={standing.history} date={date} />}
+          </div>
+        </details>
+      )}
       {data.can.formulas && <Formulas data={data} date={date} />}
       <Visits data={data} date={date} />
     </main>
