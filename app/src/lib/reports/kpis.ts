@@ -27,12 +27,12 @@ export const KPIS = [
   { key: "net_sales", label: "Net sales", unit: "money", numerator: "Services and retail after discounts and refunds, before tax and tips", dateBasis: "sale_completed", better: "higher" },
   { key: "retail_net_sales", label: "Retail net sales", unit: "money", numerator: "Retail after discounts and refunds, before tax", dateBasis: "sale_completed", better: "higher" },
   { key: "completed_visits", label: "Completed visits", unit: "count", numerator: "Distinct checked-out appointments", dateBasis: "appointment_start", better: "higher" },
-  { key: "average_order", label: "Average order value", unit: "money", numerator: "Net sales", denominator: "Finalized sale orders", dateBasis: "sale_completed", better: "higher", minimumVolume: 10 },
-  { key: "chair_utilization", label: "Chair utilization", unit: "percent", numerator: "Booked service hours", denominator: "Bookable provider hours", dateBasis: "appointment_start", better: "higher", minimumVolume: 8 },
-  { key: "rebooked_7d", label: "Rebooked in 7 days", unit: "percent", numerator: "Completed visits with a next visit booked within 7 days", denominator: "Completed visits at least 7 days old", dateBasis: "appointment_start", better: "higher", minimumVolume: 10, maturityDays: 7 },
+  { key: "average_ticket", label: "Average service ticket", unit: "money", numerator: "Service sales", denominator: "Completed visits", dateBasis: "appointment_start", better: "higher", minimumVolume: 10 },
+  { key: "chair_utilization", label: "Chair utilization", unit: "percent", numerator: "Hands-on booked minutes", denominator: "Open salon minutes", dateBasis: "appointment_start", better: "higher", minimumVolume: 480 },
+  { key: "rebooked_at_visit", label: "Rebooked at the visit", unit: "percent", numerator: "Completed visits with a later visit booked by the next day", denominator: "Completed visits", dateBasis: "appointment_start", better: "higher", minimumVolume: 10 },
   { key: "retail_attachment", label: "Retail attachment", unit: "percent", numerator: "Completed visits with a retail sale", denominator: "Completed visits", dateBasis: "appointment_start", better: "higher", minimumVolume: 10 },
-  { key: "no_show_rate", label: "No-show rate", unit: "percent", numerator: "No-shows", denominator: "Scheduled appointments", dateBasis: "appointment_start", better: "lower", minimumVolume: 10 },
-  { key: "booked_online", label: "Booked online", unit: "percent", numerator: "Appointments booked online", denominator: "Appointments", dateBasis: "appointment_start", better: "higher", minimumVolume: 10 },
+  { key: "no_show_rate", label: "No-show rate", unit: "percent", numerator: "No-shows", denominator: "Completed visits plus no-shows", dateBasis: "appointment_start", better: "lower", minimumVolume: 10 },
+  { key: "booked_online", label: "Booked online", unit: "percent", numerator: "Appointments booked online", denominator: "Appointments booked online or by the salon", dateBasis: "appointment_start", better: "higher", minimumVolume: 10 },
   { key: "first_return_60d", label: "60-day first return", unit: "percent", numerator: "First-time clients with a completed second visit within 60 days", denominator: "First-time clients at least 60 days past their first visit", dateBasis: "first_visit", better: "higher", minimumVolume: 10, maturityDays: 60 },
 ] as const satisfies readonly KpiDefinition[];
 

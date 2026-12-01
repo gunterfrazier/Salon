@@ -10,7 +10,7 @@ import { loadDaysOff } from "./schedule";
 const PAGE = 1000;
 
 /** Every row of a query, fetched 1,000 at a time (the API's page size). */
-async function all<T>(make: () => { range: (a: number, b: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> }): Promise<T[]> {
+export async function all<T>(make: () => { range: (a: number, b: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> }): Promise<T[]> {
   const out: T[] = [];
   for (let start = 0; ; start += PAGE) {
     const { data, error } = await make().range(start, start + PAGE - 1);
