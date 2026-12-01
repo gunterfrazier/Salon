@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Stars, { RatingSummary } from "@/components/Stars";
 import type { ReviewSummary } from "@/lib/reviews/summary";
 import { replyToReview, setReviewVisible } from "./actions";
@@ -15,22 +16,21 @@ export default function ReviewsView({ rows, summary, waiting, slug, tz }: { rows
   const privateCount = rows.filter((r) => r.status === "private").length;
   return (
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
-      <header>
-        <h1 className="font-display text-3xl">Reviews</h1>
-        <p className="text-sm text-muted">Clients get a rating link after checkout (Settings → Messages). 4–5 stars they agree to share show on your page{slug ? <> (<Link href={`/s/${slug}#reviews`} className="underline">see it</Link>)</> : ""}; lower ratings come only to you.</p>
-      </header>
+      <StaffPageHeader title="Reviews" description="Read public reviews and follow up on private client feedback." actions={slug && (
+        <Link href={`/s/${slug}#reviews`} className="staff-control">View public reviews</Link>
+      )} />
       <section className="rounded-2xl border border-line bg-surface p-4">
         <RatingSummary {...summary} />
         {waiting > 0 && <p className="mt-3 text-xs text-muted">{waiting} client{waiting === 1 ? " hasn't" : "s haven't"} rated their visit yet.</p>}
       </section>
-      <div className="flex gap-2 text-sm">
+      <div role="group" aria-label="Filter reviews" className="staff-filter flex flex-wrap gap-2">
         {(
           [
             ["all", `All · ${rows.length}`],
             ["private", `Private feedback · ${privateCount}`],
           ] as const
         ).map(([k, l]) => (
-          <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)} className={`rounded-full border px-3 py-1.5 ${filter === k ? "border-foreground bg-foreground text-background" : "border-line"}`}>{l}</button>
+          <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)} className="staff-control aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background">{l}</button>
         ))}
       </div>
       {!list.length && <p className="text-sm text-muted">No reviews yet.</p>}
@@ -68,20 +68,20 @@ function ReviewCard({ r, tz }: { r: Row; tz: string }) {
       )}
       {replying && (
         <div className="space-y-2">
-          <textarea className="w-full rounded-xl border border-line bg-background px-3 py-2 text-base" rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Thank you so much! See you next time." />
+          <textarea aria-label="Reply to review" className="w-full rounded-xl border border-line bg-background px-3 py-2 text-base" rows={3} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Thank you so much! See you next time." />
           <div className="flex gap-2">
-            <button className="rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background disabled:opacity-50" disabled={pending} onClick={() => start(async () => { const x = await replyToReview(r.id, reply); if (x.ok) setReplying(false); else setErr(x.error); })}>Save reply</button>
-            <button className="rounded-full border border-line px-4 py-2 text-sm" onClick={() => setReplying(false)}>Cancel</button>
+            <button className="staff-primary" disabled={pending} onClick={() => start(async () => { const x = await replyToReview(r.id, reply); if (x.ok) setReplying(false); else setErr(x.error); })}>Save reply</button>
+            <button className="staff-control" onClick={() => setReplying(false)}>Cancel</button>
           </div>
         </div>
       )}
       <div className="flex flex-wrap gap-2 text-sm">
-        {!replying && r.status !== "private" && <button className="rounded-full border border-line px-3 py-1.5" onClick={() => setReplying(true)}>{r.reply ? "Edit reply" : "Reply"}</button>}
-        {r.status === "published" && <button className="rounded-full border border-line px-3 py-1.5" disabled={pending} onClick={() => start(async () => { const x = await setReviewVisible(r.id, false); if (!x.ok) setErr(x.error); })}>Hide from page</button>}
-        {r.status === "hidden" && <button className="rounded-full border border-line px-3 py-1.5" disabled={pending} onClick={() => start(async () => { const x = await setReviewVisible(r.id, true); if (!x.ok) setErr(x.error); })}>Show on page</button>}
-        {r.status === "private" && r.clientId && <Link href={`/app/clients/${r.clientId}`} className="rounded-full border border-line px-3 py-1.5">Reach out</Link>}
+        {!replying && r.status !== "private" && <button className="staff-control" onClick={() => setReplying(true)}>{r.reply ? "Edit reply" : "Reply"}</button>}
+        {r.status === "published" && <button className="staff-control" disabled={pending} onClick={() => start(async () => { const x = await setReviewVisible(r.id, false); if (!x.ok) setErr(x.error); })}>Hide from page</button>}
+        {r.status === "hidden" && <button className="staff-control" disabled={pending} onClick={() => start(async () => { const x = await setReviewVisible(r.id, true); if (!x.ok) setErr(x.error); })}>Show on page</button>}
+        {r.status === "private" && r.clientId && <Link href={`/app/clients/${r.clientId}`} className="staff-control">Reach out</Link>}
       </div>
-      {err && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{err}</p>}
+      {err && <p role="alert" className="staff-error">{err}</p>}
     </article>
   );
 }

@@ -20,7 +20,7 @@ interface Shift {
 }
 
 const input = "w-full rounded-lg border border-line bg-background px-2 py-1.5 text-base";
-const btn = "rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
+const btn = "staff-control";
 const hm = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 const t12 = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -59,14 +59,14 @@ export default function ShiftsView({ manage, me, week, thisWeek, people, shifts,
           <Link href={`/app/shifts?week=${addDays(week, -7)}`} className={btn}>‹ Earlier</Link>
           {week !== thisWeek && <Link href="/app/shifts" className={btn}>This week</Link>}
           <Link href={`/app/shifts?week=${addDays(week, 7)}`} className={btn}>Later ›</Link>
-          {manage && drafts.length > 0 && <button disabled={pending} className="rounded-lg bg-accent px-3 py-2 text-sm text-on-accent" onClick={() => start(async () => {
+          {manage && drafts.length > 0 && <button disabled={pending} className="staff-primary" onClick={() => start(async () => {
             const result = await publishStaffingWeek(drafts.map(({ id, revision }) => ({ id, revision })));
             setMsg(result.ok ? result.message ?? "Published." : result.error);
           })}>Publish {drafts.length} draft shifts</button>}
           {manage && <button disabled={pending} className={btn} onClick={() => start(async () => { const r = await copyWeek(week); setMsg(r.ok ? (r.message ?? "Copied.") : r.error); })}>Copy to next week</button>}
         </nav>
       } />
-      {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
+      {msg && <p role="status" className="staff-filter text-sm font-semibold">{msg}</p>}
 
       {coverage}
       {timeOff}

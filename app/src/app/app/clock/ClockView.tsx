@@ -22,8 +22,8 @@ export interface Row {
 }
 
 const input = "w-full rounded-lg border border-line bg-background px-3 py-2 text-base";
-const btn = "rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
-const primary = "w-full rounded-2xl bg-foreground px-6 py-5 text-xl font-semibold text-background disabled:opacity-60";
+const btn = "staff-control";
+const primary = "staff-primary w-full px-6 py-5 text-xl";
 const hm = (m: number) => `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 const t12 = (hhmm: string) => {
   const [h, m] = hhmm.split(":").map(Number);
@@ -97,7 +97,7 @@ export default function ClockView(p: {
             </label>
           )}
           <button onClick={punch} disabled={pending} className={primary}>{pending ? "One moment…" : p.open ? "Clock out" : "Clock in"}</button>
-          {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
+          {msg && <p role="status" className="staff-filter text-sm font-semibold">{msg}</p>}
           {myTotal && <p className="text-sm text-muted">This week: {hm(myTotal.minutes)}{myTotal.overtimeMinutes ? ` (${hm(myTotal.overtimeMinutes)} overtime)` : ""}</p>}
         </section>
       )}
@@ -107,7 +107,7 @@ export default function ClockView(p: {
       <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">{p.manage ? "Timesheets" : "Your hours"}</h2>
-          <nav className="flex gap-2 text-sm" aria-label="Week">
+          <nav className="flex flex-wrap gap-2" aria-label="Week">
             <Link href={`/app/clock?week=${addDays(p.week, -7)}`} className={btn}>‹ Earlier</Link>
             {p.week !== p.thisWeek && <Link href="/app/clock" className={btn}>This week</Link>}
             <Link href={`/app/clock?week=${addDays(p.week, 7)}`} className={btn}>Later ›</Link>
@@ -165,7 +165,7 @@ function OnClockNow({ onClock, people, today }: { onClock: { id: string; staffId
         <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Note (required), e.g. phone died" className={input} aria-label="Note" />
         <button disabled={pending || !who} onClick={() => run(who, "in")} className={btn}>Clock in</button>
       </div>
-      {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
+      {msg && <p role="status" className="staff-filter text-sm font-semibold">{msg}</p>}
     </section>
   );
 }
@@ -229,7 +229,7 @@ function SettingsForm({ initial, hasAddress }: { initial: ClockSettings; hasAddr
         <label className="text-sm font-medium">Overtime pay (× hourly)<input type="number" min={1} max={3} step={0.25} className={`${input} mt-1`} value={s.overtimeRate} onChange={(e) => setS({ ...s, overtimeRate: Number(e.target.value) })} /></label>
       </div>
       <p className="text-xs text-muted">Hourly rates are set per person on the Pay page. Weeks run Monday to Sunday. Check your state&apos;s overtime rules; some count daily overtime too.</p>
-      {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
+      {msg && <p role="status" className="staff-filter text-sm font-semibold">{msg}</p>}
       <button disabled={pending} onClick={() => start(async () => { const r = await saveClockSettings(s); setMsg(r.ok ? "Saved." : r.error); })} className="rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background disabled:opacity-60">Save settings</button>
     </section>
   );

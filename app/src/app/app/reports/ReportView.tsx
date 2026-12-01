@@ -116,19 +116,24 @@ export default function ReportView({ r, prev, range, zone, basePath = "/app/repo
     <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
       <StaffPageHeader title="Reports" description={<>{title} · {zone} · compared with the {r.days} day{r.days === 1 ? "" : "s"} before</>} />
 
-      <nav aria-label="Date range" className="flex flex-wrap gap-2 rounded-2xl border border-line bg-surface p-3">
+      <nav aria-label="Date range" className="staff-filter space-y-2">
+        <div className="flex flex-wrap gap-2">
         {RANGES.map((x) => (
-          <Link key={x.key} href={`${basePath}?range=${x.key}`} aria-current={range === x.key ? "page" : undefined} className={`rounded-lg px-3 py-1.5 text-sm ${range === x.key ? "bg-foreground font-semibold text-background" : "border border-line hover:bg-background"}`}>
+          <Link key={x.key} href={`${basePath}?range=${x.key}`} aria-current={range === x.key ? "page" : undefined} className="staff-control aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background">
             {x.label}
           </Link>
         ))}
-        <form action={basePath} className="flex flex-wrap items-center gap-1 text-sm">
+        </div>
+        <details open={range === "custom"}>
+          <summary className="inline-block cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold focus-visible:outline-2">Custom dates</summary>
+          <form action={basePath} className="mt-1 flex flex-wrap items-center gap-2 text-sm">
           <input type="hidden" name="range" value="custom" />
           <input type="date" name="from" defaultValue={r.from} aria-label="From" className="rounded-lg border border-line bg-background px-2 py-1" />
           <span>to</span>
           <input type="date" name="to" defaultValue={r.to} aria-label="To" className="rounded-lg border border-line bg-background px-2 py-1" />
-          <button className="rounded-lg border border-line px-3 py-1.5">Go</button>
-        </form>
+          <button className="staff-control">Apply dates</button>
+          </form>
+        </details>
       </nav>
 
       <section aria-label="Totals" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
