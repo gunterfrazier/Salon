@@ -78,21 +78,31 @@ const Can = createContext<InventoryCan>({ manage: true, count: true, order: true
 
 export default function InventoryView({ products, can = { manage: true, count: true, order: true }, location, markup, batches = [] }: { markup?: Markup; batches?: { id: string; created_at: string }[]; location?: string; products: Product[]; can?: InventoryCan }) {
   const [type, setType] = useState<CatalogType | "all">("all");
-  const [tab, setTab] = useState<Tab>(products.length || !can.manage ? "stock" : "add");
+  const [tab, setTab] = useState<Tab>("stock");
+  const [addPath, setAddPath] = useState<"color" | "general" | null>(null);
+  const openAdd = () => {
+    setAddPath(null);
+    setTab("add");
+  };
+  const closeAdd = () => {
+    setTab("stock");
+    setAddPath(null);
+  };
   const reorder = useMemo(() => reorderList(products), [products]);
   const lowCount = reorder.reduce((n, g) => n + g.lines.length, 0);
 
   return (
     <Can.Provider value={can}>
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
-      <StaffPageHeader title="Inventory" description={location ? `Stock at ${location}` : "Stock by location"} />
+      <StaffPageHeader title="Inventory" description={location ? `Stock at ${location}` : "Stock by location"} actions={
+        can.manage && tab !== "add" && <button type="button" className="staff-primary" onClick={openAdd}>Add product</button>
+      } />
       <nav aria-label="Inventory" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1 text-sm">
         {(
           [
             ...(can.manage && markup ? [["pricing", "Pricing"] as const] : []),
             ["stock", `Stock · ${products.length}`],
             ...(can.order ? [["reorder", `Reorder${lowCount ? ` · ${lowCount}` : ""}`] as const] : []),
-            ...(can.manage ? [["add", "+ Add"] as const] : []),
           ] as [Tab, string][]
         ).map(([k, label]) => (
           <button key={k} type="button" onClick={() => setTab(k)} aria-pressed={tab === k} className={`flex-1 rounded-full px-3 py-2 ${tab === k ? "bg-foreground font-semibold text-background" : "text-muted"}`}>
@@ -107,11 +117,34 @@ export default function InventoryView({ products, can = { manage: true, count: t
             <button key={value} type="button" aria-pressed={type === value} onClick={() => setType(value)} className={`${btn} aria-pressed:border-accent aria-pressed:font-semibold`}>{label}</button>
           ))}
         </nav>
-        <StockTab key={type} products={type === "all" ? products : products.filter((product) => catalogType(product) === type)} barcodeProducts={products} onAdd={() => setTab("add")} />
+        <StockTab key={type} products={type === "all" ? products : products.filter((product) => catalogType(product) === type)} barcodeProducts={products} onAdd={openAdd} />
       </>}
       {tab === "pricing" && markup && can.manage && <CatalogPricing products={products} markup={markup} batches={batches} />}
       {tab === "reorder" && <ReorderTab groups={reorder} />}
-      {tab === "add" && can.manage && <AddTab products={products} onDone={() => setTab("stock")} />}
+      {tab === "add" && can.manage && (
+        <>
+          <button type="button" className="staff-control" onClick={addPath ? () => setAddPath(null) : closeAdd}>
+            {addPath ? "Back to product types" : "Back to stock"}
+          </button>
+          {!addPath && <section className="staff-filter space-y-3" aria-label="Add product">
+            <h2 className="font-bold">Add product</h2>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <button type="button" className="staff-control flex-col items-start text-left" onClick={() => setAddPath("color")}>
+                Color catalog
+                <span className="text-xs font-normal text-muted">Search by brand, line or shade, then add one or more colors.</span>
+              </button>
+              <button type="button" className="staff-control flex-col items-start text-left" onClick={() => setAddPath("general")}>
+                General product
+                <span className="text-xs font-normal text-muted">Enter a retail product, treatment or salon supply.</span>
+              </button>
+            </div>
+          </section>}
+          {addPath === "color" && <AddTab products={products} onDone={closeAdd} />}
+          {addPath === "general" && <StaffDialog title="Add a product" onClose={() => setAddPath(null)}>
+            <ProductForm product={null} onClose={closeAdd} />
+          </StaffDialog>}
+        </>
+      )}
     </main>
     </Can.Provider>
   );
@@ -183,15 +216,6 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
     setBump({});
   }
 
-  if (!products.length) {
-    return (
-      <div className="rounded-2xl border border-dashed border-line p-6 text-center">
-        <p className="font-semibold">No products yet</p>
-        <p className="mt-1 text-sm text-muted">Add your Kenra and Redken shades from the catalog, or scan a box.</p>
-        {can.manage && <button className={`${primary} mt-3`} onClick={onAdd}>Add products</button>}
-      </div>
-    );
-  }
 
   return (
     <>
@@ -199,7 +223,7 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
         <div className="flex gap-2">
           <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3">
             <SearchIcon />
-            <input className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none" placeholder="Find 6N, 09V, developer…" value={q} onChange={(e) => { setQ(e.target.value); setRowLimit(120); }} aria-label="Find a product" type="search" />
+            <input className="min-w-0 flex-1 bg-transparent py-2.5 text-base outline-none" placeholder="Find a shade, product or barcode" value={q} onChange={(e) => { setQ(e.target.value); setRowLimit(120); }} aria-label="Find a product" type="search" />
           </label>
           <button className={`${btn} flex items-center gap-1.5`} onClick={() => setScanning(true)} aria-label="Scan a barcode">
             <ScanIcon /> <span className="hidden sm:inline">Scan</span>
@@ -215,11 +239,20 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
       </div>
       {err && <p role="alert" className="staff-error text-sm font-semibold">{err}</p>}
 
-      <div aria-busy={q !== deferred}>
-        <StockResults groups={shown} bump={bump} canCount={can.count} setSheet={setSheet} step={step} />
-        {matchCount > rowLimit && <button type="button" className={`${btn} mt-3`} onClick={() => setRowLimit((current) => current + 120)}>Show more products ({rowLimit} of {matchCount} shown)</button>}
-      </div>
-      <p className="text-xs text-muted">Tap − or + for whole tubes. Tap the number to count a partly used one (0.5, 0.25). Tap a name for details.</p>
+      {products.length ? (
+        <>
+          <div aria-busy={q !== deferred}>
+            <StockResults groups={shown} bump={bump} canCount={can.count} setSheet={setSheet} step={step} />
+            {matchCount > rowLimit && <button type="button" className={`${btn} mt-3`} onClick={() => setRowLimit((current) => current + 120)}>Show more products ({rowLimit} of {matchCount} shown)</button>}
+          </div>
+          <p className="text-xs text-muted">Tap − or + for whole units. Tap the number to count a partly used one. Tap a name for details.</p>
+        </>
+      ) : <section className="rounded-2xl border border-dashed border-line p-5" aria-label="Empty stock">
+        <h2 className="font-semibold">No stock here yet</h2>
+        <p className="mt-1 text-sm text-muted">{can.manage ? "Scan a barcode, or add a shade or general product." : "Products appear here once they’re added to stock."}</p>
+        {can.manage && <button type="button" className="staff-control mt-3" onClick={onAdd}>Add a product</button>}
+      </section>}
+
 
       {sheet && <ProductSheet product={sheet.p} initialMode={sheet.mode} onClose={() => setSheet(null)} />}
       {newBarcode !== null && <NewBarcodeSheet code={newBarcode} products={barcodeProducts} onClose={() => setNewBarcode(null)} />}

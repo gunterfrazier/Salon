@@ -73,7 +73,7 @@ export default function SellView({ products, clients, methods, templates = [] }:
   return (
     <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
       <StaffPageHeader title="Sell" description="Sell retail, gift cards and packages outside an appointment." />
-      <div className="rounded-2xl border border-line bg-surface p-3">
+      <div className="staff-filter">
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Sale type">
           {(
             [
@@ -128,6 +128,13 @@ export default function SellView({ products, clients, methods, templates = [] }:
               ))}
             </ul>
           )}
+        </section>
+      )}
+
+      {lines.length > 0 && (
+        <>
+        <section aria-label="Cart" className="space-y-2 rounded-2xl border border-line bg-surface p-4">
+          <h2 className="text-lg font-bold">Cart</h2>
           {lines.map((l, i) => {
             const p = products.find((x) => x.id === l.productId)!;
             return (
@@ -142,10 +149,14 @@ export default function SellView({ products, clients, methods, templates = [] }:
             );
           })}
         </section>
-      )}
 
-      {lines.length > 0 && (
-        <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
+        <section aria-label="Payment" className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+          <h2 className="text-lg font-bold">Payment</h2>
+          <dl className="rounded-xl bg-background p-3 text-sm">
+            <div className="flex justify-between gap-2"><dt>Cart total</dt><dd>{Number.isFinite(total) ? money(total) : "—"}</dd></div>
+            {giftCents > 0 && <div className="mt-1 flex justify-between gap-2"><dt>Gift card</dt><dd>−{money(giftCents)}</dd></div>}
+            <div className="mt-2 flex justify-between gap-2 border-t border-line pt-2 font-bold"><dt>Due now</dt><dd>{Number.isFinite(total) ? money(total - giftCents) : "—"}</dd></div>
+          </dl>
           <div>
             <label className="text-sm font-semibold" htmlFor="sale-client">Client (optional)</label>
             {client ? (
@@ -203,10 +214,12 @@ export default function SellView({ products, clients, methods, templates = [] }:
             <input className={input} placeholder="Reference (optional)" value={reference} onChange={(e) => setReference(e.target.value)} aria-label="Reference" />
           </div>
           {msg && !msg.ok && <p role="alert" className="staff-error text-sm font-semibold">{msg.text}</p>}
-          <button type="button" disabled={!valid || saving} onClick={save} className="w-full rounded-lg bg-accent px-4 py-3 font-semibold text-on-accent disabled:opacity-40">
-            {saving ? "Saving…" : `Record ${Number.isFinite(total) ? money(total) : ""} sale`}
+          {saving && <p role="status" className="text-sm text-muted">Recording payment…</p>}
+          <button type="button" disabled={!valid || saving} onClick={save} className="staff-primary w-full">
+            {saving ? "Recording payment…" : `Record ${Number.isFinite(total) ? money(total) : ""} sale`}
           </button>
         </section>
+        </>
       )}
 
       </>
