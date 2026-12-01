@@ -44,7 +44,8 @@ export default function TodayView({
   const next = nextActionable(agenda);
   const stock = preparation?.stock;
   const stockLabel = stock?.warnings.length ? "Check stock" : stock?.known ? "In stock" : "Unverified";
-  const calendar = (id: string) => sample ? "#sample-appointment" : `/app/calendar?date=${date}&appointment=${id}`;
+  const calendarDay = `/app/calendar?date=${date}&view=day${viewStaff ? `&staff=${viewStaff}` : ""}`;
+  const calendar = (id: string) => sample ? "#sample-appointment" : `${calendarDay}&appointment=${id}`;
   const label = date === today ? "Today" : date === addDays(today, 1) ? "Tomorrow" : date === addDays(today, -1) ? "Yesterday" : formatDay(date, { weekday: "long" });
   const nav = (d: string, text: string) => (
     <Link href={q(d)} className="staff-control">
@@ -66,23 +67,27 @@ export default function TodayView({
             `${formatDay(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · ${zoneLabel(tz, new Date(`${date}T18:00:00Z`))}`
           } actions={controls} />
         </div>
-        {stylists.length > 1 && (
-          <nav aria-label="Whose day" className="flex w-full flex-wrap gap-2 text-sm">
-            {[{ id: "all", name: "Everyone" }, ...stylists].map((s) => (
-              <Link key={s.id} href={`${basePath}?date=${date}&staff=${s.id}`} aria-current={who === s.id ? "page" : undefined} className={`rounded-lg px-3 py-1.5 ${who === s.id ? "bg-foreground font-semibold text-background" : "border border-line"}`}>
-                {s.name.split(" ")[0]}
-              </Link>
-            ))}
-          </nav>
-        )}
-        {!sample && <nav aria-label="Day" className="flex w-full flex-wrap gap-2">
-          {nav(addDays(date, -1), "‹ Previous")}
-          {date !== today && nav(today, "Today")}
-          {nav(addDays(date, 1), "Next ›")}
-          <Link href={`/app/calendar?date=${date}`} className="staff-control">
-            Open in calendar
-          </Link>
-        </nav>}
+        {!sample && <details className="w-full">
+          <summary className="w-fit cursor-pointer rounded-lg px-1 py-2 text-sm font-semibold text-muted focus-visible:outline-2">
+            Day options{stylists.length > 1 ? ` · ${stylists.find((stylist) => stylist.id === who)?.name ?? "Everyone"}` : ""}
+          </summary>
+          <div className="staff-filter mt-1 space-y-2">
+            <nav aria-label="Day" className="flex flex-wrap gap-2">
+              {nav(addDays(date, -1), "‹ Previous")}
+              {date !== today && nav(today, "Today")}
+              {nav(addDays(date, 1), "Next ›")}
+              <Link href={calendarDay} className="staff-control">Open in calendar</Link>
+            </nav>
+            {stylists.length > 1 && <nav aria-label="Whose day" className="flex flex-wrap gap-2 text-sm">
+              {[{ id: "all", name: "Everyone" }, ...stylists].map((s) => (
+                <Link key={s.id} href={`${basePath}?date=${date}&staff=${s.id}`} aria-current={who === s.id ? "page" : undefined} className={who === s.id ? "staff-primary" : "staff-control"}>
+                  {s.name}
+                </Link>
+              ))}
+            </nav>}
+          </div>
+        </details>}
+
       </div>
 
       <div className="mt-5 grid items-start gap-4 min-[900px]:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
@@ -149,7 +154,7 @@ export default function TodayView({
                   {!sample && <Link href={`/app/calendar?date=${date}&time=${toHHMM(wallParts(r.g.start, tz).minutes)}${viewStaff ? `&staff=${viewStaff}` : ""}`} className="ml-2 underline">Book this gap</Link>}
                 </li>
               ) : (
-                <AgendaRow key={r.i.appt.id} item={r.i} tz={tz} date={date} sample={sample} highlighted={next?.appt.id === r.i.appt.id} supply={supply[r.i.appt.clientId] ?? []} stylist={staffNames?.[r.i.appt.staffId] ?? null} />
+                <AgendaRow key={r.i.appt.id} item={r.i} tz={tz} calendarHref={calendar(r.i.appt.id)} sample={sample} highlighted={next?.appt.id === r.i.appt.id} supply={supply[r.i.appt.clientId] ?? []} stylist={staffNames?.[r.i.appt.staffId] ?? null} />
               ),
             )}
           </ol>
@@ -197,7 +202,7 @@ function Stat({ label, value, warn }: { label: string; value: string; warn?: boo
   );
 }
 
-function AgendaRow({ item, tz, date, sample, highlighted, supply, stylist }: { item: Agenda["items"][number]; tz: string; date: string; sample: boolean; highlighted: boolean; supply: readonly string[]; stylist: string | null }) {
+function AgendaRow({ item, tz, calendarHref, sample, highlighted, supply, stylist }: { item: Agenda["items"][number]; tz: string; calendarHref: string; sample: boolean; highlighted: boolean; supply: readonly string[]; stylist: string | null }) {
   const a = item.appt;
   const start = new Date(a.start);
   const phone = a.clientPhone?.replace(/[^\d+]/g, "");
@@ -228,7 +233,7 @@ function AgendaRow({ item, tz, date, sample, highlighted, supply, stylist }: { i
         <p key={warning} className="mt-1 rounded-lg bg-amber-50 px-2 py-1 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">Stock: {warning}</p>
       ))}
       {!sample && <div className="mt-1 flex flex-wrap gap-x-3 text-sm">
-        <Link href={`/app/calendar?date=${date}&appointment=${a.id}`} className="inline-flex min-h-7 items-center rounded px-1 underline">Details</Link>
+        <Link href={calendarHref} className="inline-flex min-h-7 items-center rounded px-1 underline">Details</Link>
         {phone && (
           <>
             <a href={`tel:${phone}`} className="inline-flex min-h-7 items-center rounded px-1 underline">

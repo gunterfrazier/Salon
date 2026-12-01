@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { StatusChip } from "@/components/StatusChip";
 import type { CalAppointment, CalendarData } from "@/lib/data/calendar-types";
@@ -77,6 +77,42 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
   }, [dates, data, tz]);
   const height = (endMin - startMin) * pxPerMin;
   const hoursMarks = Array.from({ length: (endMin - startMin) / 60 + 1 }, (_, i) => startMin + i * 60);
+  const dayScroll = useRef<HTMLDivElement>(null);
+  const positioned = useRef<string | null>(null);
+  const scrollKey = `chairvana:calendar:${data.me}:${data.from}:${data.viewStaff ?? "all"}`;
+  const linkedAppointment = data.appointments.find((appointment) => appointment.id === initialAppointment);
+  const linkedMinute = initialTime ? parseHHMM(initialTime) : linkedAppointment ? wallParts(new Date(linkedAppointment.start), tz).minutes : null;
+  const firstAppointment = data.appointments.find((appointment) => !["cancelled", "no_show"].includes(appointment.status));
+  const firstMinute = firstAppointment ? wallParts(new Date(firstAppointment.start), tz).minutes : null;
+  const period = openWindow(data, data.from);
+  const openMinute = period?.[0] ?? null;
+  const closeMinute = period?.[1] ?? null;
+
+  useLayoutEffect(() => {
+    const grid = dayScroll.current;
+    if (!grid || data.view !== "day") {
+      positioned.current = null;
+      return;
+    }
+    const visit = `${scrollKey}:${linkedMinute ?? ""}`;
+    if (positioned.current === visit) return;
+    positioned.current = visit;
+    try {
+      const saved = linkedMinute === null ? sessionStorage.getItem(scrollKey) : null;
+      if (saved !== null && Number.isFinite(Number(saved))) {
+        grid.scrollTop = Number(saved);
+        return;
+      }
+    } catch {
+      // Private browsing may disable storage.
+    }
+    const clock = wallParts(new Date(), tz);
+    const duringHours = clock.date === data.from && openMinute !== null && closeMinute !== null
+      && clock.minutes >= openMinute && clock.minutes < closeMinute;
+    const target = linkedMinute ?? (duringHours ? clock.minutes : firstMinute ?? openMinute ?? startMin);
+    grid.scrollTop = Math.max(0, (target - startMin - 30) * pxPerMin);
+  }, [closeMinute, data.from, data.view, firstMinute, linkedMinute, openMinute, pxPerMin, scrollKey, startMin, tz]);
+
 
   const monthFirst = `${focusDate.slice(0, 8)}01`;
   const prevDate = data.view === "month" ? addMonths(monthFirst, -1) : addDays(data.from, -data.days);
@@ -107,79 +143,70 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-4">
-      <StaffPageHeader title="Calendar" actions={
-        <>
-          <button type="button" onClick={() => setFinding({})} className="staff-control">
-            Find a time
-          </button>
-          {data.can.book && (
-            <button
-              type="button"
-              onClick={() => setBooking({ date: data.view === "day" ? data.from : focusDate, time: "" })}
-              className="staff-primary"
-            >
-              + New appointment
-            </button>
-          )}
-        </>
-      } />
-      <section aria-label="Calendar controls" className="mt-4 flex flex-wrap items-center justify-between gap-2 staff-filter">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex items-center gap-1" role="group" aria-label="Change calendar period">
+      <StaffPageHeader title="Calendar" actions={data.can.book && (
+        <button type="button" onClick={() => setBooking({ date: data.view === "day" ? data.from : focusDate, time: "" })} className="staff-primary">
+          New appointment
+        </button>
+      )} />
+      <section aria-label="Calendar controls" className="staff-filter mt-3 space-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Change calendar period">
             <Link aria-label="Previous" href={href(prevDate)} className="staff-control">‹</Link>
-            <Link href={href(data.today)} className="staff-control">Today</Link>
             <Link aria-label="Next" href={href(nextDate)} className="staff-control">›</Link>
           </div>
-          <div className="min-w-0">
-            <h2 className="break-words text-base font-bold sm:text-lg">{title}</h2>
+          <div className="min-w-0 flex-1 basis-36">
+            <h2 className="wrap-anywhere text-base font-bold">{title}</h2>
             <p className="text-xs text-muted">{zoneLabel(tz, zonedToUtc(dates[0], 12 * 60, tz))}</p>
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-line bg-surface p-0.5 text-sm" role="group" aria-label="View">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap rounded-xl border border-line p-0.5 text-sm" role="group" aria-label="View">
             {(["day", "week", "month"] as const).map((v) => (
-              <Link
-                key={v}
-                href={href(focusDate, v)}
-                aria-current={data.view === v ? "page" : undefined}
-                className={`rounded-md px-3 py-1.5 capitalize ${data.view === v ? "bg-foreground font-semibold text-background" : ""}`}
-              >
+              <Link key={v} href={href(focusDate, v)} aria-current={data.view === v ? "page" : undefined}
+                className={`inline-flex min-h-10 items-center rounded-lg px-2.5 capitalize focus-visible:outline-2 ${data.view === v ? "bg-foreground font-semibold text-background" : ""}`}>
                 {v}
               </Link>
             ))}
           </div>
-          <label className="flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-sm">
-            <span className="sr-only sm:not-sr-only">Go to</span>
-            <input
-              type="date"
-              defaultValue={focusDate}
-              key={focusDate}
-              onChange={(e) => isDateStr(e.target.value) && router.push(href(e.target.value, data.view === "week" ? "week" : data.view === "month" ? "month" : "day"))}
-              className="bg-transparent py-1"
-              aria-label="Go to date"
-            />
-          </label>
           {manyStylists && data.can.all && (
-            <select
-              value={data.viewStaff ?? ""}
-              onChange={(e) => router.push(href(focusDate, data.view, e.target.value || null))}
-              className="rounded-lg border border-line bg-surface px-2 py-2 text-sm"
-              aria-label="Whose calendar"
-            >
+            <select value={data.viewStaff ?? ""} onChange={(e) => router.push(href(focusDate, data.view, e.target.value || null))}
+              className="staff-control min-w-0" aria-label="Whose calendar">
               <option value="">Everyone</option>
               {data.stylists.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           )}
+          <details>
+            <summary className="staff-control cursor-pointer">Calendar options</summary>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {focusDate !== data.today && <Link href={href(data.today)} className="staff-control">Today</Link>}
+              <label className="staff-control">
+                <span>Go to</span>
+                <input type="date" defaultValue={focusDate} key={focusDate}
+                  onChange={(e) => isDateStr(e.target.value) && router.push(href(e.target.value))}
+                  className="min-w-0 bg-transparent" aria-label="Go to date" />
+              </label>
+              <button type="button" onClick={() => setFinding({})} className="staff-control">Find a time</button>
+            </div>
+          </details>
         </div>
       </section>
 
       {data.view === "month" ? (
         <MonthGrid data={data} dates={dates} monthFirst={monthFirst} href={href} />
       ) : (
-      <div className="mt-3 overflow-x-auto rounded-2xl border border-line bg-surface">
+      <div
+        ref={data.view === "day" ? dayScroll : undefined}
+        role={data.view === "day" ? "region" : undefined}
+        aria-label={data.view === "day" ? "Day schedule" : undefined}
+        tabIndex={data.view === "day" ? 0 : undefined}
+        className={`mt-3 overflow-x-auto rounded-2xl border border-line bg-surface focus-visible:outline-2 ${data.view === "day" ? "max-h-[clamp(14rem,55dvh,40rem)] overflow-y-auto overscroll-contain" : ""}`}
+        onScroll={data.view === "day" && linkedMinute === null ? (event) => {
+          try { sessionStorage.setItem(scrollKey, String(event.currentTarget.scrollTop)); } catch {}
+        } : undefined}
+      >
         <div className={data.view === "week" ? "min-w-[760px]" : ""}>
           {/* Day headers */}
-          <div className="flex border-b border-line">
+          <div className={`flex border-b border-line bg-surface ${data.view === "day" ? "sticky top-0 z-30" : ""}`}>
             <div className="flex w-14 shrink-0 items-end justify-end px-1 pb-2 text-[11px] font-semibold text-muted" title={zoneLabel(tz, zonedToUtc(dates[0], 12 * 60, tz))}>
               {tzAbbrev(zonedToUtc(dates[0], 12 * 60, tz), tz)}
             </div>
