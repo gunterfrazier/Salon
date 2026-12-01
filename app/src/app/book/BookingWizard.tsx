@@ -519,7 +519,7 @@ export default function BookingWizard({
                 <div className="flex flex-wrap gap-2">
                   {times.map((slot) => (
                     <button key={slot} type="button" aria-pressed={time === slot}
-                      onClick={() => { setTime(slot); setPromo(null); }}
+                      onClick={() => { setTime(slot); setPromo(null); setError(null); }}
                       className="booking-slot min-h-11 rounded-xl border border-muted px-3 py-2 text-sm font-semibold hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
                       {formatMinutes(parseHHMM(slot))}
                     </button>
