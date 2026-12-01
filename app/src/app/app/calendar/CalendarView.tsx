@@ -109,26 +109,26 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
     <main className="mx-auto max-w-6xl px-4 py-4">
       <StaffPageHeader title="Calendar" actions={
         <>
-          <button type="button" onClick={() => setFinding({})} className="min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold">
+          <button type="button" onClick={() => setFinding({})} className="staff-control">
             Find a time
           </button>
           {data.can.book && (
             <button
               type="button"
               onClick={() => setBooking({ date: data.view === "day" ? data.from : focusDate, time: "" })}
-              className="min-h-11 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-on-accent"
+              className="staff-primary"
             >
               + New appointment
             </button>
           )}
         </>
       } />
-      <section aria-label="Calendar controls" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3">
+      <section aria-label="Calendar controls" className="mt-4 flex flex-wrap items-center justify-between gap-2 staff-filter">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <div className="flex items-center gap-1" role="group" aria-label="Change calendar period">
-            <Link aria-label="Previous" href={href(prevDate)} className="rounded-lg border border-line px-3 py-2">‹</Link>
-            <Link href={href(data.today)} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold">Today</Link>
-            <Link aria-label="Next" href={href(nextDate)} className="rounded-lg border border-line px-3 py-2">›</Link>
+            <Link aria-label="Previous" href={href(prevDate)} className="staff-control">‹</Link>
+            <Link href={href(data.today)} className="staff-control">Today</Link>
+            <Link aria-label="Next" href={href(nextDate)} className="staff-control">›</Link>
           </div>
           <div className="min-w-0">
             <h2 className="break-words text-base font-bold sm:text-lg">{title}</h2>
@@ -136,7 +136,7 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
           </div>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-line bg-surface p-0.5 text-sm" role="group" aria-label="View">
+          <div className="flex min-w-0 flex-wrap rounded-lg border border-line bg-surface p-0.5 text-sm" role="group" aria-label="View">
             {(["day", "week", "month"] as const).map((v) => (
               <Link
                 key={v}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { Icon } from "@/components/TabBar";
 import { StatusChip } from "@/components/StatusChip";
 import { duration, money } from "@/lib/format";
@@ -46,7 +47,7 @@ export default function TodayView({
   const calendar = (id: string) => sample ? "#sample-appointment" : `/app/calendar?date=${date}&appointment=${id}`;
   const label = date === today ? "Today" : date === addDays(today, 1) ? "Tomorrow" : date === addDays(today, -1) ? "Yesterday" : formatDay(date, { weekday: "long" });
   const nav = (d: string, text: string) => (
-    <Link href={q(d)} className="rounded-lg border border-line px-3 py-2 text-sm hover:bg-background">
+    <Link href={q(d)} className="staff-control">
       {text}
     </Link>
   );
@@ -60,13 +61,11 @@ export default function TodayView({
   return (
     <main className="mx-auto max-w-7xl px-4 pt-6 pb-24 md:px-6 md:pb-8 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-4xl font-extrabold tracking-tight lg:text-[2.75rem]">{label}</h1>
-          <p className="text-sm text-muted">
-            {formatDay(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · {zoneLabel(tz, new Date(`${date}T18:00:00Z`))}
-          </p>
+        <div className="w-full">
+          <StaffPageHeader title={label} description={
+            `${formatDay(date, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} · ${zoneLabel(tz, new Date(`${date}T18:00:00Z`))}`
+          } actions={controls} />
         </div>
-        {controls}
         {stylists.length > 1 && (
           <nav aria-label="Whose day" className="flex w-full flex-wrap gap-2 text-sm">
             {[{ id: "all", name: "Everyone" }, ...stylists].map((s) => (
@@ -80,7 +79,7 @@ export default function TodayView({
           {nav(addDays(date, -1), "‹ Previous")}
           {date !== today && nav(today, "Today")}
           {nav(addDays(date, 1), "Next ›")}
-          <Link href={`/app/calendar?date=${date}`} className="rounded-lg border border-line px-3 py-2 text-sm hover:bg-background">
+          <Link href={`/app/calendar?date=${date}`} className="staff-control">
             Open in calendar
           </Link>
         </nav>}
