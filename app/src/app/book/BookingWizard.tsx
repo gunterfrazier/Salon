@@ -108,6 +108,10 @@ export default function BookingWizard({
   const [loading, startLoading] = useTransition();
   const [saving, startSaving] = useTransition();
   const stepHeading = useRef<HTMLHeadingElement>(null);
+  const resultHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (done || joined) resultHeading.current?.focus();
+  }, [done, joined]);
   const availabilityRequest = useRef(0);
   const calendarPanel = useRef<HTMLDetailsElement>(null);
   const timeHeading = useRef<HTMLHeadingElement>(null);
@@ -277,6 +281,7 @@ export default function BookingWizard({
   }
 
   function goBack() {
+    setError(null);
     if (step === "details") {
       setWaiting(false);
       if (date && !times) pickDate(date, null, true);
@@ -324,10 +329,11 @@ export default function BookingWizard({
     });
   }
 
+  const showBookingHero = step !== "details" && !done && !joined;
   const header = (
-    <header className="mb-5">
-      <h1 className="mb-3 text-xl font-bold tracking-tight break-words">{business.name}</h1>
-      <div className={`relative isolate flex overflow-hidden rounded-2xl bg-[#2c182d] px-5 py-5 text-[#f5f0e7] ${coverUrl ? "min-h-[clamp(12rem,68vw,16rem)] items-end sm:min-h-40" : ""}`}>
+    <header className="mb-4">
+      <h1 className="mb-3 text-xl font-bold tracking-tight wrap-anywhere">{business.name}</h1>
+      {showBookingHero && <div className={`relative isolate flex overflow-hidden rounded-2xl bg-[#2c182d] px-5 py-5 text-[#f5f0e7] ${coverUrl ? "min-h-[clamp(12rem,68vw,16rem)] items-end sm:min-h-40" : ""}`}>
         {coverUrl && (
           <>
             <Image src={coverUrl} alt="" fill sizes="(min-width: 1024px) 960px, 100vw" unoptimized className="-z-20 object-cover object-center sm:object-[center_45%]" />
@@ -335,8 +341,8 @@ export default function BookingWizard({
           </>
         )}
         <p className="min-w-0 max-w-64 text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">Book an appointment</p>
-      </div>
-      {referral && (
+      </div>}
+      {referral && showBookingHero && (
         <p className="mt-3 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm">
           <strong>{referral.from}</strong> sent you! New clients get <strong>{referral.reward}</strong> their first visit, taken off at checkout.
         </p>
@@ -348,8 +354,8 @@ export default function BookingWizard({
     return (
       <main className="mx-auto max-w-lg px-4 py-8">
         {header}
-        <section className="rounded-2xl border border-line bg-surface p-5" role="status">
-          <h2 className="text-xl font-bold">You&rsquo;re on the waitlist</h2>
+        <section className="rounded-2xl border border-line bg-surface p-5" aria-labelledby="booking-result">
+          <h2 id="booking-result" ref={resultHeading} tabIndex={-1} className="text-xl font-bold focus-visible:outline-2 focus-visible:outline-offset-2">You&rsquo;re on the waitlist</h2>
           <p className="mt-2">{joined}</p>
           <p className="mt-2 text-muted">When a matching time opens, we&rsquo;ll {textOk ? "text" : "email"} you a link to book it. The first person to book gets the time, so book quickly if it works for you.</p>
         </section>
@@ -361,19 +367,19 @@ export default function BookingWizard({
     return (
       <main className="mx-auto max-w-lg px-4 py-8">
         {header}
-        <section className="rounded-2xl border border-line bg-surface p-5" role="status">
+        <section className="rounded-2xl border border-line bg-surface p-5" aria-labelledby="booking-result">
           {done.status === "booked" && (
             <svg viewBox="0 0 24 24" className="mb-2 size-10 rounded-full border border-line p-2" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path className="check-stroke" d="M 5 12.5 C 7.5 15, 9 16.5, 10.5 17.5 C 13 13, 16 9, 19.5 6.5" />
             </svg>
           )}
-          <h2 className="text-xl font-bold">{done.status === "booked" ? "You’re all set. See you in the chair." : "Pending deposit"}</h2>
+          <h2 id="booking-result" ref={resultHeading} tabIndex={-1} className="text-xl font-bold focus-visible:outline-2 focus-visible:outline-offset-2">{done.status === "booked" ? "You’re all set. See you in the chair." : "Pending deposit"}</h2>
           <p className="mt-2">{done.when}</p>
           <p className="text-muted">{done.services.join(" + ")}</p>
           <dl className="mt-3 space-y-1 text-sm">
             <div className="flex justify-between gap-3"><dt>Estimated total</dt><dd>{money(done.total)}{done.priceMayVary ? "+" : ""}</dd></div>
-            <div className="flex justify-between gap-3"><dt>{demoActions && done.status === "booked" && done.deposit > 0 ? "Demo deposit paid" : "Deposit due"}</dt><dd>{money(done.deposit)}</dd></div>
-            <div className="flex justify-between gap-3"><dt>Estimated balance after deposit</dt><dd>{money(done.total - done.deposit)}{done.priceMayVary ? "+" : ""}</dd></div>
+            {(done.status === "pending" || (demoActions && done.deposit > 0)) && <div className="flex justify-between gap-3"><dt>{done.status === "pending" ? "Deposit due" : "Demo deposit paid"}</dt><dd>{money(done.deposit)}</dd></div>}
+            {done.deposit > 0 && <div className="flex justify-between gap-3"><dt>Estimated balance after deposit</dt><dd>{money(done.total - done.deposit)}{done.priceMayVary ? "+" : ""}</dd></div>}
           </dl>
           {(done.promoSaved ?? 0) > 0 && <p className="text-sm">Promo code applied: you saved {money(done.promoSaved!)}.</p>}
           {done.status === "pending" && (
@@ -382,7 +388,7 @@ export default function BookingWizard({
                 {demoActions ? "Simulate payment to confirm this sample appointment." : <>Your time is held. Send a <strong>{money(done.deposit)}</strong> deposit to confirm. It counts toward your total.</>}
               </p>
               {demoActions ? (
-                <button type="button" className="rounded-lg bg-accent px-4 py-2 font-semibold text-on-accent" onClick={() => setDone({ ...done, status: "booked" })}>
+                <button type="button" className="booking-continue min-h-11 rounded-xl px-4 py-2 font-semibold" onClick={() => setDone({ ...done, status: "booked" })}>
                   Simulate deposit payment
                 </button>
               ) : done.payWith.length > 0 ? (
@@ -392,7 +398,7 @@ export default function BookingWizard({
                       <p className="font-semibold">{p.label}</p>
                       <p className="text-sm">{p.instructions}</p>
                       {p.url && (
-                        <a href={p.url} target="_blank" rel="noreferrer" className="mt-2 inline-block rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent">
+                        <a href={p.url} target="_blank" rel="noreferrer" className="booking-continue mt-2 inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold">
                           Open {p.label}
                         </a>
                       )}
@@ -413,9 +419,9 @@ export default function BookingWizard({
   return (
     <main className={`mx-auto max-w-5xl px-4 pt-5 lg:pb-8 ${step === "when" ? "pb-[calc(1rem+env(safe-area-inset-bottom))]" : "pb-[calc(8rem+env(safe-area-inset-bottom))]"}`}>
       {header}
-      <ol className={`mb-5 flex gap-2 text-sm ${step === "when" ? "sr-only sm:not-sr-only" : ""}`} aria-label="Steps">
+      <ol className={`mb-4 flex gap-1 text-xs sm:gap-2 sm:text-sm ${step === "when" ? "sr-only sm:not-sr-only" : ""}`} aria-label="Steps">
         {(["services", "when", "details"] as Step[]).map((s, i) => (
-          <li key={s} className={`flex-1 rounded-full py-1 text-center ${step === s ? "bg-foreground font-semibold text-background" : "bg-surface text-muted"}`} aria-current={step === s ? "step" : undefined}>
+          <li key={s} className={`flex-1 rounded-full px-1 py-1.5 text-center ${step === s ? "bg-foreground font-semibold text-background" : "bg-surface text-muted"}`} aria-current={step === s ? "step" : undefined}>
             {i + 1}. {s === "services" ? "Services" : s === "when" ? "Day & time" : "Your details"}
           </li>
         ))}
@@ -427,7 +433,7 @@ export default function BookingWizard({
       {error && <p className="mb-4 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-200" role="alert">{error}</p>}
       {step === "services" && savedFav && ordered.length > 0 && (
         <section className="mb-6 rounded-2xl border-2 border-accent bg-surface p-4" aria-live="polite">
-          <h2 className="font-semibold">Openings that match your favorites</h2>
+          <h3 className="font-semibold">Openings that match your favorites</h3>
           <p className="text-sm text-muted">
             {ordered.map((s) => s.name).join(" + ")}
             {criteria.weekdays.length ? ` · ${criteria.weekdays.map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ")}` : ""}
@@ -445,7 +451,7 @@ export default function BookingWizard({
         <section className="space-y-5">
           {groups.map(([cat, list]) => (
             <div key={cat}>
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">{cat}</h2>
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{cat}</h3>
               <ul className="mt-2 space-y-2">
                 {list.map((s) => {
                   const on = picked.includes(s.id);
@@ -456,9 +462,9 @@ export default function BookingWizard({
                         type="button"
                         aria-pressed={on}
                         onClick={() => toggle(s.id)}
-                        className={`flex w-full items-start justify-between gap-3 rounded-xl border px-4 py-3 text-left ${on ? "border-accent bg-accent/10 ring-2 ring-accent" : "border-line bg-surface"}`}
+                        className={`flex w-full items-start justify-between gap-3 rounded-xl border px-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${on ? "border-accent bg-accent/10 ring-2 ring-accent" : "border-line bg-surface"}`}
                       >
-                        <span>
+                        <span className="min-w-0 wrap-anywhere">
                           <span className="font-semibold">{s.name}</span>
                           {s.description && <span className="mt-0.5 block text-sm text-muted">{s.description}</span>}
                         </span>
@@ -573,8 +579,9 @@ export default function BookingWizard({
       )}
 
       {step === "details" && waiting && (
-        <section className="mb-4 space-y-2 rounded-xl bg-surface p-4 text-sm">
-          <p className="font-semibold">Waitlist: {ordered.map((s) => s.name).join(" + ")}</p>
+        <section className="mb-4 space-y-2 rounded-2xl border border-line bg-surface p-4 text-sm" aria-labelledby="waitlist-preferences">
+          <h3 id="waitlist-preferences" className="font-bold">Waitlist preferences</h3>
+          <p className="font-semibold wrap-anywhere">{ordered.map((s) => s.name).join(" + ")}</p>
           <p className="text-muted">
             {criteria.weekdays.length ? criteria.weekdays.map((d) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d]).join(", ") : "Any day"}
             {" · "}
@@ -594,18 +601,32 @@ export default function BookingWizard({
       {step === "details" && ((date && time) || waiting) && (
         <section className="space-y-4">
           {!waiting && date && time && (
-          <div className="rounded-xl bg-surface p-4 text-sm">
+          <section className="rounded-2xl border border-line bg-surface p-4 text-sm" aria-labelledby="appointment-review">
+            <h3 id="appointment-review" className="mb-1 font-bold">Appointment summary</h3>
             <p className="font-semibold">{formatDay(date, { weekday: "long", month: "long", day: "numeric" })} at {formatSlot(date, parseHHMM(time), business.timezone)}</p>
             <p className="text-muted">{ordered.map((s) => s.name).join(" + ")}</p>
             <p className="mt-2 text-muted">A deposit may be required and counts toward your total. Cancel at least {business.policy.lateCancelWindowHours} hours ahead to stay outside the salon’s late-cancellation window.</p>
-          </div>
+          </section>
           )}
-          <div className="grid gap-2 sm:grid-cols-2">
-            <input className={input} placeholder="First name" aria-label="First name" autoComplete="given-name" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
-            <input className={input} placeholder="Last name" aria-label="Last name" autoComplete="family-name" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
-            <input className={input} placeholder="Mobile number" aria-label="Mobile number" type="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-            <input className={input} placeholder="Email (optional)" aria-label="Email" type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-          </div>
+          <fieldset className="rounded-2xl border border-line bg-surface p-4">
+            <legend className="px-1 font-bold">Contact information</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="min-w-0 text-sm font-semibold">First name
+                <input className={`${input} mt-1`} autoComplete="given-name" value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} />
+              </label>
+              <label className="min-w-0 text-sm font-semibold">Last name
+                <input className={`${input} mt-1`} autoComplete="family-name" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
+              </label>
+              <label className="min-w-0 text-sm font-semibold">Mobile number
+                <input className={`${input} mt-1`} type="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+              </label>
+              <label className="min-w-0 text-sm font-semibold">Email (optional)
+                <input className={`${input} mt-1`} type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+              </label>
+            </div>
+            {f.phone && f.phone.replace(/\D/g, "").length < 10 && <p className="mt-2 text-sm text-muted">Enter at least 10 digits for your mobile number.</p>}
+            {waiting && !textOk && !f.email.trim() && <p className="mt-2 text-sm text-muted">Add your email or choose text updates below to receive openings.</p>}
+          </fieldset>
           <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
             <input type="checkbox" checked={textOk} onChange={(e) => setTextOk(e.target.checked)} className="mt-1 size-5 accent-[var(--accent)]" />
             <span className="text-sm">
@@ -616,13 +637,13 @@ export default function BookingWizard({
               </span>
             </span>
           </label>
-          <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
+          {!waiting && <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
             <input type="checkbox" checked={quiet} onChange={(e) => setQuiet(e.target.checked)} className="mt-1 size-5 accent-[var(--accent)]" />
             <span className="text-sm">
-              <span className="font-semibold">☾ Quiet visit</span>
+              <span className="font-semibold">Quiet visit</span>
               <span className="block text-muted">I&rsquo;d like to relax with less conversation this time. Your stylist will see this privately.</span>
             </span>
-          </label>
+          </label>}
           <textarea className={input} rows={2} placeholder="Anything we should know? (optional)" aria-label="Notes" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
           {/* Honeypot for bots: hidden from people and screen readers. */}
           <input tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} name="website" />
@@ -662,7 +683,7 @@ export default function BookingWizard({
             )}
           </div>
           <div className="rounded-xl border border-line bg-surface p-4">
-            <h2 className="font-semibold">Booking policy</h2>
+            <h3 className="font-semibold">Booking policy</h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
               {policyLines.map((l) => <li key={l}>{l}</li>)}
             </ul>
@@ -709,7 +730,7 @@ export default function BookingWizard({
                 setStep("when");
                 if (date && !times) pickDate(date, null, true);
                 else if (!date && dates[0]) pickDate(dates[0]);
-              }} className="rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent disabled:opacity-40">
+              }} className="booking-continue min-h-11 rounded-xl px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40">
                 Next
               </button>
             )}
@@ -722,7 +743,7 @@ export default function BookingWizard({
               <button
                 disabled={saving || !f.firstName.trim() || !f.lastName.trim() || f.phone.replace(/\D/g, "").length < 10 || (!textOk && !f.email.trim())}
                 onClick={joinWait}
-                className="rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent disabled:opacity-40"
+                className="booking-continue min-h-11 rounded-xl px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40"
               >
                 {saving ? "Joining…" : "Join waitlist"}
               </button>
@@ -734,7 +755,7 @@ export default function BookingWizard({
                   waterRipple(e.currentTarget, e);
                   submit();
                 }}
-                className="relative overflow-hidden rounded-xl bg-accent px-5 py-3 font-semibold text-on-accent disabled:opacity-40"
+                className="booking-continue relative min-h-11 overflow-hidden rounded-xl px-4 py-3 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-40"
               >
                 {saving ? "Booking…" : "Book"}
               </button>
