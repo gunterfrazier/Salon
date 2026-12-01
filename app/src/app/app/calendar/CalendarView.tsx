@@ -136,7 +136,7 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
           </div>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-line bg-surface p-0.5 text-sm" role="group" aria-label="View">
+          <div className="flex min-w-0 flex-wrap rounded-lg border border-line bg-surface p-0.5 text-sm" role="group" aria-label="View">
             {(["day", "week", "month"] as const).map((v) => (
               <Link
                 key={v}
