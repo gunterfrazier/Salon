@@ -57,3 +57,21 @@ QuickBooks journal export). Each release below fills the gaps.
 
 Waiting on Stripe: paying online, shipping, and buying gift cards online. Booking attribution from a
 look or profile to the visit (the shop records where a buyer came from already).
+
+## Release 3 · Reporting and close
+Reports now has tabs: Overview, Scorecard, Clients, Build a report, Daily close. Every page uses the
+same definitions as the Overview (the KPI catalog was aligned to them), so numbers agree.
+- **Scorecard**: net sales, completed visits, average service ticket, chair utilization, rebooked at
+  the visit, no-show rate and booked online, each with its counts (e.g. "10 of 210"), target and
+  status. Rates hide until there's enough data. Owners and managers set targets (logged).
+- **Daily close**: money taken by payment method for a salon day; count the drawer against starting
+  cash plus net cash. Over or short by more than $1 needs a note. The server works out the expected
+  cash itself, and a closed day is locked (database trigger) and logged.
+- **Client insights**: active clients, first visits, a 60-day return rate counted only for clients old
+  enough to tell, and follow-up lists (first visit with no next booking, lapsed, top clients), each
+  showing texting consent and next visit.
+- **Build a report**: service sales, visits or average ticket by week, month, weekday, category,
+  service or stylist; a visit is counted once per group; CSV download; save views privately or shared.
+
+Still to come: retail attachment and contribution per bookable hour (need retail sales tied to visits
+and cost data), processor payout matching (needs Stripe), direct QuickBooks Online sync.
