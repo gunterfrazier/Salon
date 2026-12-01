@@ -1,6 +1,7 @@
 import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { loadGroup, ownedSalons, summarize } from "@/lib/locations/server";
+import { entitiesFor } from "@/lib/legal/entities";
 import { createAdminClient } from "@/lib/supabase/admin";
 import LocationsView from "./LocationsView";
 
@@ -14,7 +15,7 @@ export default async function LocationsPage() {
   const [group, owned] = await Promise.all([loadGroup(db, ctx.business.id), ownedSalons(db, ctx.user.id)]);
   const ownedIds = new Set(owned.map((o) => o.id));
   const members = group ? group.members.filter((id) => ownedIds.has(id) || id === ctx.business.id) : [ctx.business.id];
-  const summaries = await summarize(db, members);
+  const [summaries, legal] = await Promise.all([summarize(db, members), entitiesFor(db, ctx.business.id)]);
   const linkable = owned.filter((o) => !members.includes(o.id) && (!o.group_id || o.group_id !== group?.id));
   return (
     <StaffShell current="/app/locations">
@@ -25,6 +26,8 @@ export default async function LocationsPage() {
         grouped={!!group}
         locations={summaries}
         linkable={linkable.map((l) => ({ id: l.id, name: l.name, elsewhere: !!l.group_id }))}
+        entities={legal.entities}
+        assigned={legal.assigned}
       />
     </StaffShell>
   );

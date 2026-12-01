@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cleanOverrides, ROLES, type Role, cleanPersonal } from "@/lib/auth/permissions";
 import { denied, getContext, type Ctx } from "@/lib/context";
+import { recordAudit } from "@/lib/audit/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanJoinRole, newJoinCode } from "@/lib/team/codes";
 import { addToTeam } from "@/lib/team/join";
@@ -57,7 +58,7 @@ export async function updateTeamMember(id: string, patch: { name?: string; phone
   const ctx = await getContext();
   const no = denied(ctx, "team.manage");
   if (no) return no;
-  const { data: m } = await ctx.supabase.from("staff").select("id,role,active").eq("business_id", ctx.business.id).eq("id", id).single();
+  const { data: m } = await ctx.supabase.from("staff").select("id,role,active,display_name,phone").eq("business_id", ctx.business.id).eq("id", id).single();
   if (!m) return { ok: false, error: "Team member not found." };
   const row: Record<string, unknown> = {};
   if (patch.name !== undefined) {
@@ -87,6 +88,14 @@ export async function updateTeamMember(id: string, patch: { name?: string; phone
   }
   const { error } = await ctx.supabase.from("staff").update(row).eq("business_id", ctx.business.id).eq("id", id);
   if (error) return { ok: false, error: error.message };
+  const was = m as Record<string, unknown>;
+  await recordAudit(createAdminClient(), {
+    businessId: ctx.business.id, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id,
+    action: row.role !== undefined && row.role !== m.role ? "team.role_changed" : "team.member_updated",
+    subjectType: "staff", subjectId: id,
+    before: Object.fromEntries(Object.keys(row).map((k) => [k, was[k] ?? null])),
+    after: row,
+  });
   done();
   return { ok: true };
 }
@@ -96,8 +105,14 @@ export async function saveRolePermissions(raw: unknown): Promise<Result> {
   const ctx = await getContext();
   const o = ownerOnly(ctx);
   if (o) return o;
-  const { error } = await ctx.supabase.from("businesses").update({ role_permissions: cleanOverrides(raw) }).eq("id", ctx.business.id);
+  const next = cleanOverrides(raw);
+  const { error } = await ctx.supabase.from("businesses").update({ role_permissions: next }).eq("id", ctx.business.id);
   if (error) return { ok: false, error: error.message };
+  await recordAudit(createAdminClient(), {
+    businessId: ctx.business.id, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id, action: "team.role_permissions_changed",
+    subjectType: "business", subjectId: ctx.business.id,
+    before: { role_permissions: cleanOverrides(ctx.business.role_permissions) }, after: { role_permissions: next },
+  });
   done();
   revalidatePath("/", "layout");
   return { ok: true };
@@ -108,11 +123,16 @@ export async function saveMemberPermissions(id: string, raw: unknown): Promise<R
   const ctx = await getContext();
   const o = ownerOnly(ctx);
   if (o) return o;
-  const { data: m } = await ctx.supabase.from("staff").select("role").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: m } = await ctx.supabase.from("staff").select("role,permissions").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
   if (!m) return { ok: false, error: "Team member not found." };
   if (m.role === "owner") return { ok: false, error: "Owners always have full access." };
-  const { error } = await ctx.supabase.from("staff").update({ permissions: cleanPersonal(raw) }).eq("id", id).eq("business_id", ctx.business.id);
+  const next = cleanPersonal(raw);
+  const { error } = await ctx.supabase.from("staff").update({ permissions: next }).eq("id", id).eq("business_id", ctx.business.id);
   if (error) return { ok: false, error: error.message };
+  await recordAudit(createAdminClient(), {
+    businessId: ctx.business.id, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id, action: "team.member_permissions_changed",
+    subjectType: "staff", subjectId: id, before: { permissions: cleanPersonal(m.permissions) }, after: { permissions: next },
+  });
   done();
   return { ok: true };
 }
