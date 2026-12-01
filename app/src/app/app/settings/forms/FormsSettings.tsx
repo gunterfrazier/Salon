@@ -7,8 +7,8 @@ import type { TemplateRow } from "@/lib/forms/server";
 import { addStarter, deleteTemplate, saveTemplate } from "./actions";
 
 const input = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-base";
-const btn = "rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
-const primary = "rounded-lg bg-foreground px-4 py-2 text-sm font-semibold text-background disabled:opacity-50";
+const btn = "staff-control";
+const primary = "staff-primary";
 
 const BLANK: TemplateRow = { id: "", key: null, name: "", intro: "", fields: [{ id: "q1", type: "text", label: "" }], needs_signature: false, ask: "manual", renew_months: null, active: true, sort: 0 };
 

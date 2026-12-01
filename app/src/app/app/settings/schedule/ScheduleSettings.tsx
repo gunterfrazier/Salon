@@ -107,7 +107,7 @@ function Holidays({ holidays, today }: { holidays: HolidayRule[]; today: string 
             <button className="px-3 text-sm" onClick={() => setAdding(false)}>Cancel</button>
             <button
               disabled={pending || !name.trim()}
-              className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent disabled:opacity-40"
+              className="staff-primary"
               onClick={() =>
                 run(
                   () => addCustomHoliday(name, kind === "fixed" ? { type: "fixed", month, day } : { type: "nth", month, weekday, n }),
@@ -218,7 +218,7 @@ function DaysOff({ daysOff, timezone, today, people }: { daysOff: (DayOff & { wh
         <div className="flex justify-end">
           <button
             disabled={pending}
-            className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-on-accent disabled:opacity-40"
+            className="staff-primary"
             onClick={() => run(() => addTimeOff({ kind, startDate, endDate, startTime, endTime, reason, who }), () => setReason(""))}
           >
             {kind === "days" ? "Block day(s)" : "Block time"}

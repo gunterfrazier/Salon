@@ -31,7 +31,7 @@ interface Member {
 type Svc = { id: string; name: string; category: string };
 
 const input = "rounded-lg border border-line bg-background px-3 py-2 text-base";
-const btn = "rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50";
+const btn = "staff-control";
 const EDITABLE: Role[] = ["manager", "stylist", "front_desk", "renter"];
 
 export default function TeamView({ me, isOwner, salon, members, overrides, services = [], salonHours = {}, site = "https://chairvana.app", requests = [], codes = [], teamSettings }: { me: string; isOwner: boolean; salon: string; members: Member[]; overrides: RoleOverrides; services?: Svc[]; salonHours?: Hours; site?: string; requests?: JoinRequest[]; codes?: JoinCode[]; teamSettings: TeamSettings }) {
@@ -51,8 +51,8 @@ export default function TeamView({ me, isOwner, salon, members, overrides, servi
 
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-4">
-      <StaffPageHeader title="Team" description={<>Who can sign in to {salon}, and what each role can do.</>} />
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl border border-line bg-surface p-3 text-sm ${msg.ok ? "" : "font-semibold text-red-700 dark:text-red-300"}`}>{msg.text}</p>}
+      <StaffPageHeader title="Team" description={<>Who can sign in to {salon}, and what each role can do.</>} actions={<a href="#add-member" className="staff-primary">Add a team member</a>} />
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "staff-filter text-sm" : "staff-error"}>{msg.text}</p>}
 
       {requests.length > 0 && <JoinRequests requests={requests} pending={pending} run={run} />}
 
@@ -399,8 +399,8 @@ function AddMember({ roleChoices, pending, run, salon }: { roleChoices: typeof R
   const [f, setF] = useState({ name: "", email: "", phone: "", role: "stylist" });
   const [added, setAdded] = useState<{ name: string; email: string } | null>(null);
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
-      <h2 className="font-semibold">Add a team member</h2>
+    <section id="add-member" aria-labelledby="add-member-heading" className="scroll-mt-20 space-y-3 rounded-xl border border-line bg-surface p-4">
+      <h2 id="add-member-heading" className="font-semibold">Add a team member</h2>
       <div className="grid gap-2 sm:grid-cols-2">
         <input className={input} placeholder="Name" aria-label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
         <input className={input} placeholder="Email (they sign in with this)" aria-label="Email" inputMode="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />

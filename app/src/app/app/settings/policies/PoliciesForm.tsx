@@ -105,7 +105,7 @@ export default function PoliciesForm({ initial, policy }: { initial: PolicyForm;
         <div className="mx-auto flex max-w-2xl items-center justify-end gap-3">
           {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-muted" : "font-semibold text-red-700 dark:text-red-300"}`}>{msg.text}</p>}
           <button
-            className="rounded-full bg-accent px-5 py-2.5 font-semibold text-on-accent disabled:opacity-40"
+            className="staff-primary"
             disabled={!dirty || !draft.ok || saving}
             onClick={() => start(async () => {
               const r = await savePolicies(f);
