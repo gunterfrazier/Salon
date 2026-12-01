@@ -33,6 +33,14 @@ export default function MarketingView({ salon, pageUrl, shortUrl, bookUrl, googl
         <span aria-hidden="true" className="text-2xl text-muted">›</span>
       </Link>
 
+      <Link href="/app/marketing/stories" className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 hover:border-accent">
+        <span>
+          <span className="block font-semibold">Featured looks</span>
+          <span className="block text-sm text-muted">Before-and-after stories on your website with the stylist, the service to book and the products used. Published only with the client&apos;s OK.</span>
+        </span>
+        <span aria-hidden="true" className="text-2xl text-muted">›</span>
+      </Link>
+
       <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
         <h2 className="font-semibold">Your links</h2>
         <CopyRow label="Booking link (for your bio)" url={bookUrl} />
