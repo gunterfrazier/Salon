@@ -75,7 +75,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
   return (
     <>
       {/* Cover: the salon's own photo will go here; until then, the Chairvana obsidian with its monogram. */}
-      <div style={accentStyle(s.branding)}>
+      <div style={accentStyle(s.branding)} data-booking-accent={s.branding.accent ? "" : undefined}>
       <header className="brand-dark relative overflow-hidden">
         {s.coverUrl && (
           <>
@@ -97,7 +97,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
           <div className="mt-6 flex items-end gap-4">
             <SalonLogo url={s.logoUrl} name={s.name} look={s.branding} tileClass="size-20 rounded-2xl border border-line bg-surface font-display text-3xl" freeClass="h-20 w-auto max-w-[45%] sm:h-24" />
             <div className="min-w-0">
-              <h1 className="font-display text-4xl leading-tight">{s.name}</h1>
+              <h1 className="font-display text-4xl leading-tight wrap-anywhere">{s.name}</h1>
               {place && <p className="text-sm text-muted">{place}</p>}
               {rated && (
                 <a href="#reviews" className="mt-1 flex items-center gap-1.5 text-sm">
@@ -115,7 +115,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
             </p>
           )}
           <div className="mt-5 flex flex-wrap items-center gap-2">
-            <Link href={book(focus ? `?staff=${focus.id}` : "")} className={`rounded-full px-6 py-3 text-sm font-semibold ${s.branding.accent ? "bg-accent text-on-accent" : "bg-foreground text-background"}`}>
+            <Link href={book(focus ? `?staff=${focus.id}` : "")} className={`inline-flex min-h-11 items-center rounded-xl px-5 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${s.branding.accent ? "bg-accent text-on-accent" : "bg-foreground text-background"}`}>
               {only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
             </Link>
             {line && !only && walk?.joinOnline && <Link href={`/s/${s.slug}/line`} className="rounded-full border border-line px-5 py-3 text-sm">Walk in: {line.anyone.wait}</Link>}
@@ -152,7 +152,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
                     <span className="text-right font-mono text-sm font-semibold">{x.price_type === "free" ? "Free" : `${money(x.price_cents)}${x.price_type === "starting_at" ? "+" : ""}`}</span>
-                    <Link href={book(`?services=${x.id}${focus ? `&staff=${focus.id}` : ""}`)} className={`rounded-full px-4 py-2 text-sm font-semibold ${s.branding.accent ? "bg-accent text-on-accent" : "bg-foreground text-background"}`} aria-label={`Book ${x.name}`}>
+                    <Link href={book(`?services=${x.id}${focus ? `&staff=${focus.id}` : ""}`)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Book ${x.name}`}>
                       Book
                     </Link>
                   </span>
@@ -274,7 +274,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
     </main>
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
-        <Link href={book(focus ? `?staff=${focus.id}` : "")} className={`block rounded-full py-3 text-center font-semibold ${s.branding.accent ? "bg-accent text-on-accent" : "bg-foreground text-background"}`}>
+        <Link href={book(focus ? `?staff=${focus.id}` : "")} className="booking-continue block min-h-11 rounded-xl py-3 text-center font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
           {only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
         </Link>
       </div>

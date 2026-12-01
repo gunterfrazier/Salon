@@ -109,6 +109,10 @@ export default function BookingWizard({
   const [saving, startSaving] = useTransition();
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const resultHeading = useRef<HTMLHeadingElement>(null);
+  const detailsError = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (step === "details" && error) detailsError.current?.focus();
+  }, [error, step]);
   useEffect(() => {
     if (done || joined) resultHeading.current?.focus();
   }, [done, joined]);
@@ -292,6 +296,7 @@ export default function BookingWizard({
     }
   }
 
+  const shortPhone = f.phone.length > 0 && f.phone.replace(/\D/g, "").length < 10;
   const canContinue = !loading && !!time && !!times?.includes(time);
   const selectedStylistName = stylists.find((stylist) => stylist.id === staffId)?.name;
   const poweredBy = (
@@ -430,7 +435,7 @@ export default function BookingWizard({
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8">
       <div>
       <h2 ref={stepHeading} tabIndex={-1} className={`mb-3 text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 ${step === "when" ? "sr-only sm:not-sr-only" : ""}`}>{step === "services" ? "Choose services" : step === "when" ? "Choose a time" : "Your details"}</h2>
-      {error && <p className="mb-4 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-900 dark:bg-red-950 dark:text-red-200" role="alert">{error}</p>}
+      {error && <p ref={detailsError} tabIndex={step === "details" ? -1 : undefined} className="mb-4 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-red-950 dark:text-red-200" role="alert">{error}</p>}
       {step === "services" && savedFav && ordered.length > 0 && (
         <section className="mb-6 rounded-2xl border-2 border-accent bg-surface p-4" aria-live="polite">
           <h3 className="font-semibold">Openings that match your favorites</h3>
@@ -618,13 +623,13 @@ export default function BookingWizard({
                 <input className={`${input} mt-1`} autoComplete="family-name" value={f.lastName} onChange={(e) => setF({ ...f, lastName: e.target.value })} />
               </label>
               <label className="min-w-0 text-sm font-semibold">Mobile number
-                <input className={`${input} mt-1`} type="tel" autoComplete="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+                <input className={`${input} mt-1`} type="tel" autoComplete="tel" aria-invalid={shortPhone || undefined} aria-describedby={shortPhone ? "booking-phone-hint" : undefined} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
               </label>
               <label className="min-w-0 text-sm font-semibold">Email (optional)
                 <input className={`${input} mt-1`} type="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
               </label>
             </div>
-            {f.phone && f.phone.replace(/\D/g, "").length < 10 && <p className="mt-2 text-sm text-muted">Enter at least 10 digits for your mobile number.</p>}
+            {shortPhone && <p id="booking-phone-hint" className="mt-2 text-sm text-muted">Enter at least 10 digits for your mobile number.</p>}
             {waiting && !textOk && !f.email.trim() && <p className="mt-2 text-sm text-muted">Add your email or choose text updates below to receive openings.</p>}
           </fieldset>
           <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-4">
