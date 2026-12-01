@@ -10,6 +10,7 @@ import { signOutEverywhere } from "./actions";
 import PasswordForm from "./PasswordForm";
 import NameForm from "./NameForm";
 import SharingForm from "./SharingForm";
+import ClockPinForm from "./ClockPinForm";
 import { cleanSharing, kindOf, type Sharing } from "@/lib/staff/sharing";
 import { needsDisplayName } from "@/lib/staff/names";
 import AlertContact from "@/app/app/settings/notifications/AlertContact";
@@ -28,12 +29,14 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   let businessName = "";
   let myName: string | null = null;
   let sharing: Sharing | null = null;
+  let hasPin = false;
   let alerts: { devices: { endpoint: string; device: string | null; lastOk: string | null }[]; phone: string; email: string } | null = null;
   if (who.kind === "staff") {
     const admin = createAdminClient();
-    const { data: me } = await admin.from("staff").select("id,phone,email,display_name").eq("business_id", who.businessId).eq("auth_user_id", user.id).eq("active", true).maybeSingle();
+    const { data: me } = await admin.from("staff").select("id,phone,email,display_name,clock_pin_hash").eq("business_id", who.businessId).eq("auth_user_id", user.id).eq("active", true).maybeSingle();
     if (me) {
       myName = (me.display_name as string | null) ?? "";
+      hasPin = !!me.clock_pin_hash;
       const { data: devices } = await admin.from("push_subscriptions").select("endpoint,device,last_ok_at").eq("staff_id", me.id);
       alerts = { devices: (devices ?? []).map((d) => ({ endpoint: d.endpoint, device: d.device, lastOk: d.last_ok_at })), phone: me.phone ?? "", email: me.email ?? "" };
     }
@@ -61,6 +64,11 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         {sharing && (
           <section className="rounded-xl border border-line bg-surface p-4">
             <SharingForm initial={sharing} salon={businessName} />
+          </section>
+        )}
+        {myName !== null && (
+          <section className="rounded-xl border border-line bg-surface p-4">
+            <ClockPinForm salon={businessName} hasPin={hasPin} />
           </section>
         )}
         <section className="rounded-xl border border-line bg-surface p-4">

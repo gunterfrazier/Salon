@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import type { ClockSettings } from "@/lib/clock/rules";
 import { addDays, formatDay } from "@/lib/time/zone";
-import { clockFor, clockIn, clockOut, deleteEntry, editEntry, saveClockSettings } from "./actions";
+import { clockFor, clockIn, clockOut, deleteEntry, editEntry, requestFix, saveClockSettings } from "./actions";
 
 export interface Row {
   id: string;
@@ -177,6 +177,7 @@ function EntryRow({ r, manage, showName }: { r: Row; manage: boolean; showName: 
   const [tout, setOut] = useState(r.out ?? "");
   const [why, setWhy] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <li className="rounded-xl border border-line bg-surface p-3 text-sm">
@@ -192,7 +193,8 @@ function EntryRow({ r, manage, showName }: { r: Row; manage: boolean; showName: 
           {[r.offSite && "away from the salon", r.overridden && "manager OK'd", r.edited && "edited", r.note].filter(Boolean).join(" · ")}
         </p>
       )}
-      {manage && !editing && <button onClick={() => setEditing(true)} className="mt-1 underline">Fix</button>}
+      {!editing && <button onClick={() => { setEditing(true); setSent(null); }} className="mt-1 underline">{manage ? "Fix" : "Ask to fix"}</button>}
+      {sent && <p role="status" className="mt-1 font-semibold">{sent}</p>}
       {editing && (
         <div className="mt-2 space-y-2">
           <div className="grid grid-cols-3 gap-2">
@@ -203,9 +205,13 @@ function EntryRow({ r, manage, showName }: { r: Row; manage: boolean; showName: 
           <input value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Reason (required), e.g. forgot to clock out" className={input} aria-label="Reason" />
           {err && <p role="alert" className="staff-error font-semibold">{err}</p>}
           <div className="flex flex-wrap gap-2">
-            <button disabled={pending} className={btn} onClick={() => start(async () => { const x = await editEntry(r.id, date, tin, tout || null, why); if (x.ok) setEditing(false); else setErr(x.error); })}>Save</button>
+            {manage ? (
+              <button disabled={pending} className={btn} onClick={() => start(async () => { const x = await editEntry(r.id, date, tin, tout || null, why); if (x.ok) setEditing(false); else setErr(x.error); })}>Save</button>
+            ) : (
+              <button disabled={pending} className={btn} onClick={() => start(async () => { const x = await requestFix(r.id, date, tin, tout || null, why); if (x.ok) { setEditing(false); setSent(x.message ?? "Sent."); } else setErr(x.error); })}>Send to a manager</button>
+            )}
             <button disabled={pending} className={btn} onClick={() => setEditing(false)}>Cancel</button>
-            <button disabled={pending} className="ml-auto text-sm underline" onClick={() => start(async () => { const x = await deleteEntry(r.id); if (!x.ok) setErr(x.error); })}>Delete entry</button>
+            {manage && <button disabled={pending} className="ml-auto text-sm underline" onClick={() => start(async () => { const x = await deleteEntry(r.id); if (!x.ok) setErr(x.error); })}>Delete entry</button>}
           </div>
         </div>
       )}
