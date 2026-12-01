@@ -207,9 +207,9 @@ export default function StudioView(p: Props) {
         <StaffPageHeader title="Graphics studio" description="Choose a design, customize it, then save or share it." />
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Design">
+      <div className="staff-filter flex gap-2 overflow-x-auto" role="tablist" aria-label="Design">
         {TEMPLATES.map((t) => (
-          <button key={t.key} role="tab" aria-selected={template === t.key} onClick={() => pick(t.key)} className={`shrink-0 rounded-2xl border px-4 py-2 text-left ${template === t.key ? "border-accent bg-accent text-on-accent" : "border-line bg-surface"}`}>
+          <button key={t.key} role="tab" aria-selected={template === t.key} onClick={() => pick(t.key)} className={`shrink-0 rounded-xl border px-3 py-2 text-left focus-visible:outline-2 ${template === t.key ? "border-accent bg-accent text-on-accent" : "border-line bg-surface"}`}>
             <span className="block text-sm font-semibold">{t.label}</span>
             <span className={`block text-xs ${template === t.key ? "" : "text-muted"}`}>{t.hint}</span>
           </button>

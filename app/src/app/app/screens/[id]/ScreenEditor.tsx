@@ -55,7 +55,7 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
   const save = () =>
     start(async () => {
       const r = await saveScreen(screen.id, { name, audience, settings, playlist: slides });
-      setMsg(r.ok ? { ok: true, text: "Saved. Screens showing it update within a minute." } : { ok: false, text: r.error });
+      setMsg(r.ok ? { ok: true, text: "Published. Active screens update within a minute." } : { ok: false, text: r.error });
       if (r.ok) router.refresh();
     });
 
@@ -64,55 +64,13 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
       <div className="space-y-1">
         <Link href="/app/screens" className="text-sm text-muted hover:underline">‹ Screens</Link>
         <StaffPageHeader title={name || "Screen"} actions={
-          <Link href={`/app/screens/${screen.id}/remote`} className={btn}>Remote</Link>
+          <>
+            <Link href={`/app/screens/${screen.id}/play`} className="staff-control" target="_blank">Open playback</Link>
+            <Link href={`/app/screens/${screen.id}/remote`} className="staff-control">Remote</Link>
+            <Link href="/app/screens#screen-media" className="staff-control">Media library</Link>
+          </>
         } />
       </div>
-
-      <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
-        <label className="block text-sm font-medium">Name<input className={`${input} mt-1`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Front window" /></label>
-        <fieldset>
-          <legend className="text-sm font-medium">Who can see it</legend>
-          <div className="mt-1 grid gap-2 sm:grid-cols-2">
-            {([["public", "Anyone (public)", "Window or waiting area. Opens from a private link, no sign-in. Never shows client details."], ["staff", "Staff only", "Stations, front desk, color bar. Needs a signed-in device. Can show client names."]] as const).map(([v, l, h]) => (
-              <label key={v} className={`cursor-pointer rounded-xl border p-3 text-sm ${audience === v ? "border-accent ring-1 ring-accent" : "border-line"}`}>
-                <input type="radio" name="aud" className="sr-only" checked={audience === v} onChange={() => setAudience(v)} />
-                <span className="block font-semibold">{l}</span>
-                <span className="block text-muted">{h}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <label className="flex items-start justify-between gap-3 text-sm">
-          <span><span className="font-medium">Touch screen</span><span className="block text-muted">Buttons to switch views and pause. Needed for Client card.</span></span>
-          <input type="checkbox" className="mt-0.5 h-5 w-5" checked={settings.touch} onChange={(e) => setSettings({ ...settings, touch: e.target.checked })} />
-        </label>
-        <label className="flex items-start justify-between gap-3 text-sm">
-          <span><span className="font-medium">Show salon name and clock</span><span className="block text-muted">Across the top of the screen.</span></span>
-          <input type="checkbox" className="mt-0.5 h-5 w-5" checked={settings.header} onChange={(e) => setSettings({ ...settings, header: e.target.checked })} />
-        </label>
-        <label className="flex flex-wrap items-start justify-between gap-3 text-sm">
-          <span><span className="font-medium">TV mounted on its side</span><span className="block text-muted">For a tall window sign when the TV can&rsquo;t turn its picture itself.</span></span>
-          <select className="rounded-lg border border-line bg-background px-2 py-1.5" value={settings.rotate ?? 0} onChange={(e) => setSettings({ ...settings, rotate: Number(e.target.value) as 0 | 90 | 270 })}>
-            <option value={0}>No (wide)</option>
-            <option value={90}>Turned right</option>
-            <option value={270}>Turned left</option>
-          </select>
-        </label>
-        <label className="flex flex-wrap items-start justify-between gap-3 text-sm">
-          <span><span className="font-medium">Exit PIN</span><span className="block text-muted">4–6 digits needed to unpair a TV from the TV itself. Leave blank for none.</span></span>
-          <input inputMode="numeric" maxLength={6} className="w-28 rounded-lg border border-line bg-background px-2 py-1.5 text-center font-mono tracking-widest" value={settings.exitPin ?? ""} onChange={(e) => setSettings({ ...settings, exitPin: e.target.value.replace(/\D/g, "") || null })} aria-label="Exit PIN" placeholder="none" />
-        </label>
-      </section>
-
-      <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
-        <h2 className="font-semibold">Look</h2>
-        <ThemePicker look={settings.look ?? cleanLook(null, settings.theme)} onChange={(look) => setSettings({ ...settings, look })} media={media} brandAccent={brandAccent} fonts={fonts} />
-      </section>
-
-      <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
-        <h2 className="font-semibold">Layout and motion</h2>
-        <StagePicker stage={settings.stage ?? DEFAULT_STAGE} onChange={(stage) => setSettings({ ...settings, stage })} />
-      </section>
 
       <section className="space-y-2 rounded-2xl border border-line bg-surface p-4">
         <div className="flex items-center justify-between gap-2">
@@ -193,6 +151,58 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
         )}
       </section>
 
+      <details className="staff-filter">
+        <summary className="cursor-pointer rounded-lg p-2 font-semibold focus-visible:outline-2">Screen settings</summary>
+        <div className="mt-2 space-y-3">
+          <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+            <label className="block text-sm font-medium">Name<input className={`${input} mt-1`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Front window" /></label>
+            <fieldset>
+              <legend className="text-sm font-medium">Who can see it</legend>
+              <div className="mt-1 grid gap-2 sm:grid-cols-2">
+                {([["public", "Anyone (public)", "Window or waiting area. Opens from a private link, no sign-in. Never shows client details."], ["staff", "Staff only", "Stations, front desk, color bar. Needs a signed-in device. Can show client names."]] as const).map(([v, l, h]) => (
+                  <label key={v} className={`cursor-pointer rounded-xl border p-3 text-sm ${audience === v ? "border-accent ring-1 ring-accent" : "border-line"}`}>
+                    <input type="radio" name="aud" className="sr-only" checked={audience === v} onChange={() => setAudience(v)} />
+                    <span className="block font-semibold">{l}</span>
+                    <span className="block text-muted">{h}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label className="flex items-start justify-between gap-3 text-sm">
+              <span><span className="font-medium">Touch screen</span><span className="block text-muted">Buttons to switch views and pause. Needed for Client card.</span></span>
+              <input type="checkbox" className="mt-0.5 h-5 w-5" checked={settings.touch} onChange={(e) => setSettings({ ...settings, touch: e.target.checked })} />
+            </label>
+            <label className="flex items-start justify-between gap-3 text-sm">
+              <span><span className="font-medium">Show salon name and clock</span><span className="block text-muted">Across the top of the screen.</span></span>
+              <input type="checkbox" className="mt-0.5 h-5 w-5" checked={settings.header} onChange={(e) => setSettings({ ...settings, header: e.target.checked })} />
+            </label>
+            <label className="flex flex-wrap items-start justify-between gap-3 text-sm">
+              <span><span className="font-medium">TV mounted on its side</span><span className="block text-muted">For a tall window sign when the TV can&rsquo;t turn its picture itself.</span></span>
+              <select className="rounded-lg border border-line bg-background px-2 py-1.5" value={settings.rotate ?? 0} onChange={(e) => setSettings({ ...settings, rotate: Number(e.target.value) as 0 | 90 | 270 })}>
+                <option value={0}>No (wide)</option>
+                <option value={90}>Turned right</option>
+                <option value={270}>Turned left</option>
+              </select>
+            </label>
+            <label className="flex flex-wrap items-start justify-between gap-3 text-sm">
+              <span><span className="font-medium">Exit PIN</span><span className="block text-muted">4–6 digits needed to unpair a TV from the TV itself. Leave blank for none.</span></span>
+              <input inputMode="numeric" maxLength={6} className="w-28 rounded-lg border border-line bg-background px-2 py-1.5 text-center font-mono tracking-widest" value={settings.exitPin ?? ""} onChange={(e) => setSettings({ ...settings, exitPin: e.target.value.replace(/\D/g, "") || null })} aria-label="Exit PIN" placeholder="none" />
+            </label>
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+            <h2 className="font-semibold">Look</h2>
+            <ThemePicker look={settings.look ?? cleanLook(null, settings.theme)} onChange={(look) => setSettings({ ...settings, look })} media={media} brandAccent={brandAccent} fonts={fonts} />
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+            <h2 className="font-semibold">Layout and motion</h2>
+            <StagePicker stage={settings.stage ?? DEFAULT_STAGE} onChange={(stage) => setSettings({ ...settings, stage })} />
+          </section>
+
+        </div>
+      </details>
+
       <ScheduleSection settings={settings} otherScreens={otherScreens} onChange={setSettings} />
 
       <TvSection screenId={screen.id} devices={devices} otherScreens={otherScreens} onMsg={setMsg} />
@@ -222,10 +232,10 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
         Delete this screen
       </button>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface p-3 [body:has(.tabbar)_&]:bottom-16">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-surface p-3 md:bottom-0 md:left-40 lg:left-48">
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-3">
-          {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-muted" : "font-semibold text-red-700 dark:text-red-300"}`}>{msg.text}</p>}
-          <button className="rounded-full bg-accent px-5 py-2.5 font-semibold text-on-accent disabled:opacity-40" disabled={pending} onClick={save}>{pending ? "Saving…" : "Save"}</button>
+          {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-muted" : "staff-error"}>{msg.text}</p>}
+          <button className="staff-primary" disabled={pending} onClick={save}>{pending ? "Publishing…" : "Publish playlist"}</button>
         </div>
       </div>
     </main>
