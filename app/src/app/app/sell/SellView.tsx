@@ -86,7 +86,8 @@ export default function SellView({ products, clients, methods, templates = [] }:
               {label}
             </button>
           ))}
-          <Link href="/app/sell/gift-cards" className="ml-auto text-sm underline">Gift cards &amp; packages</Link>
+          <Link href="/app/sell/orders" className="ml-auto text-sm underline">Online orders</Link>
+          <Link href="/app/sell/gift-cards" className="text-sm underline">Gift cards &amp; packages</Link>
         </div>
       </div>
 

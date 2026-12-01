@@ -38,3 +38,22 @@ QuickBooks journal export). Each release below fills the gaps.
 - **Ask to fix** on timesheets: staff without timesheet access request a correction; a manager
   approves it on the Approvals page, which applies it and keeps the original punch in the history.
 - **Front desk "needs attention"**: approvals waiting, unread client messages, time off to review.
+
+## Release 2 · Website and native store
+- **Stylist profiles** (`/s/<salon>/stylists/<id>`): name, title, specialties, bio, typical hours,
+  selected looks and photos, services, and a "Book with" button. Team → Schedule & services adds
+  specialties and a switch to keep someone off the website (they stay bookable).
+- **Featured looks** (Marketing → Featured looks; public `/s/<salon>/looks/<slug>`): before/after,
+  goal, approach, aftercare, stylist, service to book, products used, "Book a consultation" and
+  "Shop the routine". A look publishes only with the client's written OK recorded (enforced in the
+  database). "Client withdrew OK" takes it down for good and deletes its photos, gallery copies too.
+- **Product photos** (Inventory → Photos): up to five per product, first one leads.
+- **Online shop** (`/s/<salon>/shop`): listed retail and merchandise with photos and stock ("Only 2
+  left"). Orders are reserved for pickup and paid at the salon; stock is held for 3 days. The
+  database locks each product while placing an order, so two buyers can't take the last unit, and
+  prices always come from the catalog. **Sell → Online orders**: mark ready, "Picked up & paid"
+  (records the retail sale, stock and payment in one step), or cancel (items go back on the shelf).
+- Salon page: "Featured looks", "Shop" and "Profile" links.
+
+Waiting on Stripe: paying online, shipping, and buying gift cards online. Booking attribution from a
+look or profile to the visit (the shop records where a buyer came from already).
