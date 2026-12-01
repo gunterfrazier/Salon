@@ -75,3 +75,22 @@ same definitions as the Overview (the KPI catalog was aligned to them), so numbe
 
 Still to come: retail attachment and contribution per bookable hour (need retail sales tied to visits
 and cost data), processor payout matching (needs Stripe), direct QuickBooks Online sync.
+
+## Release 4 · Connected commerce (switched on separately)
+Settings → **Online store** gathers every way to sell online.
+- **Links to other shops (live now)**: up to three https links to the salon's own merch sites, shown on
+  its page and shop, opened through `/s/<salon>/go/<key>`, which counts clicks (30-day count shown).
+- **Shopify (off until configured)**: needs `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` and
+  `SHOPIFY_TOKEN_KEY` (32 random bytes, base64). Owner types their `.myshopify.com` store; install
+  uses a one-time state and Shopify's signature; the access token is stored AES-GCM encrypted.
+  Webhooks are verified, recorded once each (`webhook_events`), and `app/uninstalled` marks the
+  connection. `external_id_map` names one inventory writer per item. Product sync comes after the app
+  is approved by Shopify.
+- **Supplier program (off until approved)**: `FEATURE_SUPPLIER_PROGRAM=1` plus
+  `store_settings.supplierProgram = true` per salon. Programs, items with price floors and a
+  consumer-resale flag, versioned commissions (base share of the minimum plus a share above it; the
+  plan's $30/$36 → $12 example is a test), and an append-only payout ledger where reversals are new
+  rows. Selling these items needs online payment and the approved seller, tax and fee policy.
+
+Before switching either on: approve merchant accounts, tax mapping, fee policy and price-floor scope
+(see the build plan's open decisions).

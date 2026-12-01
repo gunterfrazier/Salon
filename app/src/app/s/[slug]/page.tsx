@@ -134,6 +134,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
           {rated && <a href="#reviews" className="py-3 text-muted hover:text-foreground">Reviews</a>}
           {s.stylists.length > 1 && <a href="#team" className="py-3 text-muted hover:text-foreground">Team</a>}
           {s.shopOpen && <Link href={`/s/${s.slug}/shop`} className="py-3 text-muted hover:text-foreground">Shop</Link>}
+          {s.shopLinks.map((l) => <a key={l.key} href={`/s/${s.slug}/go/${l.key}`} rel="noopener" className="py-3 text-muted hover:text-foreground">{l.label} ↗</a>)}
           <a href="#details" className="py-3 text-muted hover:text-foreground">Details</a>
         </div>
       </nav>
