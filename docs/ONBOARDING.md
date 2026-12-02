@@ -35,3 +35,25 @@ These are counts only, with nothing about the guest. Each step is counted once p
 1. Put a test salon in both pilots and run the checks in CHECKLIST.md ("Setup wizard, features and phone booking").
 2. Turn on "New salons join the pilot" for Owner setup, so newly approved salons get it.
 3. When pilot owners finish setup on their own and the photo design keeps or improves the booking numbers, switch each to Everyone.
+
+## Demo salon (Intensity Salon)
+
+Intensity Salon is the test salon. Migration `0068_demo_salon.sql` fills it with sample data for every feature and puts it in both pilots.
+
+**What's in it**
+- **Team:** Jordan Reyes (stylist, commission), Maya Chen (booth renter), Alex Rivera (manager who takes clients) and Tasha Brooks (front desk, hourly).
+- **Clients and calendar:** 40 clients. Appointments run from six weeks ago to two weeks ahead, across every bookable team member, including Karissa.
+- **Visit history:** checkouts with tips and retail, online deposits, no-shows and cancellations, color formulas and published reviews.
+- **Selling:** 18 products (a few low or out of stock, all with barcodes), gift cards, packages, promo codes (WELCOME15, HOLIDAY10, GLOSS20), loyalty and referral rewards, and an open balance.
+- **Front desk:** the waitlist, today's walk-in line, Maya's time off next week, and front desk shifts and time clock.
+- **Messages:** inbox conversations, team chat and scorecard targets.
+- **Settings:** every feature is on.
+
+**No messages go out:** sample clients have no email, haven't agreed to texts, and use 555-01xx numbers.
+
+**Platform page:** each salon has three buttons.
+- **Refresh demo data** rebuilds it around today, so the calendar stays current.
+- **Remove demo data** takes it all out.
+- **Load demo data** fills another test salon.
+
+A refresh also removes anything testers made for sample clients, sample team members or sample appointments. The salon's own records always stay.

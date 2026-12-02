@@ -98,3 +98,27 @@ export async function setPilotSalon(key: string, businessId: string, on: boolean
   revalidatePath("/app/admin");
   return { ok: true };
 }
+
+/**
+ * Fill a test salon with sample data for every feature, or rebuild it around
+ * today. The salon's own records stay; sample clients never get messages.
+ */
+export async function refreshDemo(businessId: string): Promise<Result> {
+  const ctx = await admin();
+  if (!ctx) return { ok: false, error: "Only platform admins can do this." };
+  const db = createAdminClient();
+  const { error } = await db.rpc("seed_demo_salon", { p_business: businessId });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
+
+/** Take the sample data out of a demo salon, leaving its own records. */
+export async function removeDemo(businessId: string): Promise<Result> {
+  const ctx = await admin();
+  if (!ctx) return { ok: false, error: "Only platform admins can do this." };
+  const { error } = await createAdminClient().rpc("clear_demo_salon", { p_business: businessId });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
