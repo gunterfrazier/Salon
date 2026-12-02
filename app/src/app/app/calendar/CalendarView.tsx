@@ -191,6 +191,16 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
         </div>
       </section>
 
+      <p className="mt-3 text-xs text-muted">
+        {data.view === "month" ? (
+          "Tap a day to open it."
+        ) : (
+          <>
+            Tap an empty time to book it. <span className="processing-stripes inline-block h-3 w-6 rounded align-middle" /> striped = processing time, open for a short service.
+          </>
+        )}
+      </p>
+
       {data.view === "month" ? (
         <MonthGrid data={data} dates={dates} monthFirst={monthFirst} href={href} />
       ) : (
@@ -302,15 +312,6 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
 
       )}
 
-      <p className="mt-2 text-xs text-muted">
-        {data.view === "month" ? (
-          "Tap a day to open it."
-        ) : (
-          <>
-            Tap an empty time to book it. <span className="processing-stripes inline-block h-3 w-6 rounded align-middle" /> striped = processing time, open for a short service.
-          </>
-        )}
-      </p>
 
       {selected && !closing && (
         <AppointmentDetails a={selected} tz={tz} chips={chipsFor(selected)} data={data} now={now} onClose={() => setSelection(null)} onAction={(kind) => setClosing({ a: selected, kind })} onDepositDone={done} onStatusChanged={() => router.refresh()} />
