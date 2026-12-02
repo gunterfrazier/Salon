@@ -38,7 +38,7 @@ These are counts only, with nothing about the guest. Each step is counted once p
 
 ## Demo salon (Intensity Salon)
 
-Intensity Salon is the test salon. Migration `0067_demo_salon.sql` fills it with sample data for every feature and puts it in both pilots.
+Intensity Salon is the test salon. Migration `0068_demo_salon.sql` fills it with sample data for every feature and puts it in both pilots.
 
 **What's in it**
 - **Team:** Jordan Reyes (stylist, commission), Maya Chen (booth renter), Alex Rivera (manager who takes clients) and Tasha Brooks (front desk, hourly).
