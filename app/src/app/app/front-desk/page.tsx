@@ -81,7 +81,7 @@ export default async function FrontDeskPage({ searchParams }: { searchParams: Pr
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-4">
         <StaffPageHeader title="Front desk" description={date === today ? "Today" : formatDay(date, { weekday: "long", month: "long", day: "numeric" })} actions={
           <div className="flex flex-wrap gap-2">
-            <Link href={`/app/calendar?date=${date}&view=day`} className="staff-primary">New booking</Link>
+            <Link href={`/app/calendar?date=${date}&view=day&staff=all`} className="staff-primary">New booking</Link>
             <Link href="/app/walkins" className={btn}>Walk-ins</Link>
             <Link href="/app/waitlist" className={btn}>Waitlist</Link>
           </div>
@@ -106,7 +106,7 @@ export default async function FrontDeskPage({ searchParams }: { searchParams: Pr
                 <Link href={`/app/front-desk?date=${addDays(date, -1)}`} className={btn} aria-label="Previous day">←</Link>
                 {date !== today && <Link href="/app/front-desk" className={btn}>Today</Link>}
                 <Link href={`/app/front-desk?date=${addDays(date, 1)}`} className={btn} aria-label="Next day">→</Link>
-                <Link href={`/app/calendar?date=${date}&view=day`} className={btn}>Full calendar</Link>
+                <Link href={`/app/calendar?date=${date}&view=day&staff=all`} className={btn}>Full calendar</Link>
               </nav>
             </div>
             {appts.error ? <p role="alert" className="staff-error">Couldn’t load the schedule. <Link href="/app/calendar" className="underline">Open Calendar</Link> to try there.</p> : rows.length === 0 ? (
