@@ -13,6 +13,7 @@ import type { loadLine } from "@/lib/walkins/server";
 import PreferButton from "./PreferButton";
 import SaveSalonButton from "./SaveSalonButton";
 import SectionPills, { type Pill } from "./SectionPills";
+import ShopButton from "./ShopButton";
 import ShareButton from "./ShareButton";
 
 const DAY = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" } as const;
@@ -50,15 +51,18 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
 
   const bookLabel = !canBook ? (tel ? "Call to book" : "Details") : only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now";
   const bookHref = book(focus ? `?staff=${focus.id}` : "");
-  // Pills only for sections that are on the page, in the order they appear.
+  // Tabs only for sections that are on the page, in the order they appear.
   const portfolioId = s.photos.length > 0 || s.stories.length > 0 ? "portfolio" : null;
   const pills: Pill[] = [
-    { label: "Services", href: "#services", section: "services" },
-    ...(team.length > 1 ? [{ label: "Team", href: "#team", section: "team" }] : []),
-    ...(portfolioId ? [{ label: "Our work", href: "#portfolio", section: "portfolio" }] : []),
-    ...(rated ? [{ label: "Reviews", href: "#reviews", section: "reviews" }] : []),
-    { label: "Details", href: "#details", section: "details" },
-    ...(s.shopOpen ? [{ label: "Shop", href: `/s/${s.slug}/shop` }] : []),
+    { label: "Services", section: "services", icon: "services" },
+    ...(team.length > 1 ? [{ label: "Team", section: "team", icon: "team" as const }] : []),
+    ...(portfolioId ? [{ label: "Work", section: "portfolio", icon: "work" as const }] : []),
+    ...(rated ? [{ label: "Reviews", section: "reviews", icon: "reviews" as const }] : []),
+    { label: "Info", section: "details", icon: "info" },
+  ];
+  // The salon's shops: its own online store and any outside shop links.
+  const shops = [
+    ...(s.shopOpen ? [{ label: "Our online store", href: `/s/${s.slug}/shop`, external: false }] : []),
     ...s.shopLinks.map((l) => ({ label: l.label, href: `/s/${s.slug}/go/${l.key}`, external: true })),
   ];
   const accent = accentStyle(s.branding);
@@ -135,6 +139,7 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
             <Link href={bookHref} className="booking-continue inline-flex min-h-12 items-center rounded-2xl px-6 text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2">
               {bookLabel}
             </Link>
+            {shops.length > 0 && <ShopButton shops={shops} className="min-h-12 rounded-2xl px-6 text-base" />}
             {line && !only && walk?.joinOnline && <Link href={`/s/${s.slug}/line`} className="inline-flex min-h-12 items-center rounded-2xl border border-white/25 bg-black/30 px-5 text-sm backdrop-blur">Walk in: {line.anyone.wait}</Link>}
           </div>
         </div>
@@ -306,10 +311,11 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
       </section>
     </main>
 
-      <div className="salon-book-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-background/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
-        <Link href={bookHref} className="booking-continue flex min-h-13 items-center justify-center rounded-2xl text-lg font-bold focus-visible:outline-2 focus-visible:outline-offset-2">
+      <div className={`salon-book-bar fixed inset-x-0 bottom-0 z-30 grid gap-2 border-t border-line bg-background/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden ${shops.length ? "grid-cols-[3fr_2fr]" : ""}`}>
+        <Link href={bookHref} className="booking-continue flex min-h-13 items-center justify-center rounded-2xl px-2 text-center text-lg leading-tight font-bold focus-visible:outline-2 focus-visible:outline-offset-2">
           {bookLabel}
         </Link>
+        {shops.length > 0 && <ShopButton shops={shops} up className="min-h-13 w-full rounded-2xl px-2 text-base" />}
       </div>
       <SiteFooter />
       </div>
