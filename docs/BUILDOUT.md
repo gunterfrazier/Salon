@@ -1,6 +1,6 @@
 # Chairvana Complete Buildout: implementation status
 
-Tracks the build plan for buildout sections 01–05 (the AI section comes later).
+Tracks the build plan for buildout sections 01–05 and the first AI pilot.
 Plan doc: "Chairvana Complete Buildout – Build Plan (Sections 01–05)".
 
 Much of the buildout was already in place before this plan (staffing coverage, scheduling matrix,
@@ -94,3 +94,11 @@ Settings → **Online store** gathers every way to sell online.
 
 Before switching either on: approve merchant accounts, tax mapping, fee policy and price-floor scope
 (see the build plan's open decisions).
+
+
+## AI staff pilot
+
+The location owner can enable staff-reviewed drafts through the OpenAI Responses API.
+Daily actions link to Calendar, Reports, Client insights and Inventory. Inbox can draft
+from approved salon facts while keeping the thread out of the API request.
+[Setup and rollout details](ai-pilot.md).
