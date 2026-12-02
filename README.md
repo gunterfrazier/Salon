@@ -9,6 +9,7 @@ Salon management app for a solo stylist. Built for one salon first, structured s
 - **Default booking & cancellation policy:** [app/seed/policies.json](app/seed/policies.json)
 - **Database schema:** [supabase/migrations](supabase/migrations)
 - **App (Next.js, installable on Android):** [app](app)
+- **OpenAI setup and staff pilot:** [docs/ai-pilot.md](docs/ai-pilot.md)
 
 ## Develop
 

@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   { key: "clients.edit", group: "Clients", label: "Add, edit and import clients" },
   { key: "clients.policy", group: "Clients", label: "Clear flags, deposit rules and balances" },
   { key: "formulas", group: "Clients", label: "See and add color formulas" },
+  { key: "ai.use", group: "Business", label: "Use AI tools", hint: "Available when the owner enables AI for this location" },
   { key: "reports.view", group: "Business", label: "See reports and money totals" },
   { key: "approvals.decide", group: "Business", label: "Approve or deny requests (refunds, voids, big discounts, time clock fixes)", hint: "Nobody but an owner approves their own request" },
   { key: "time.manage", group: "Business", label: "Run the time clock: staff schedule, timesheets, clocking others in and out" },
@@ -59,7 +60,7 @@ export const FOLLOWS: Partial<Record<Permission, Permission>> = {
 
 export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
   owner: ALL,
-  manager: ALL.filter((p) => p !== "team.manage" && p !== "settings.payments"),
+  manager: ALL.filter((p) => p !== "team.manage" && p !== "settings.payments" && p !== "ai.use"),
   stylist: ["booking.manage", "deposits.override", "checkout", "pricing.adjust", "clients.view_all", "clients.edit", "formulas", "sell", "inventory.view"],
   front_desk: ["calendar.all", "booking.manage", "checkout", "clients.view_all", "clients.edit", "sell", "inventory.view", "inbox.use"],
   renter: ["booking.manage", "deposits.override", "checkout", "pricing.adjust", "clients.edit", "formulas", "sell"],
@@ -127,6 +128,7 @@ export const NAV: { href: string; label: string; need?: Permission | Permission[
   { href: "/app/inbox", label: "Inbox", need: "inbox.use" },
   { href: "/app/front-desk", label: "Front desk", need: ["booking.manage", "calendar.all"] },
   { href: "/app/walkins", label: "Walk-ins", need: "booking.manage" },
+  { href: "/app/ai", label: "AI tools", need: "ai.use" },
   { href: "/app/reports", label: "Reports", need: "reports.view" },
   { href: "/app/inventory", label: "Inventory", need: "inventory.view" },
   { href: "/app/sell", label: "Sell", need: "sell" },
