@@ -56,10 +56,10 @@ function Popup({ open, onClose, title, children }: { open: boolean; onClose: () 
 }
 
 /**
- * "Hours" and "Directions" on the salon's name panel. Hours opens the week;
+ * "Hours" or "Directions" on the salon's name panel. Hours opens the week;
  * Directions opens the address with a button for the phone's maps app.
  */
-export default function VisitLinks({ name, hours, today, tz, address }: { name: string; hours: HoursRow[]; today: string; tz: string; address: string | null }) {
+export default function VisitLinks({ show, name, hours = [], today = "", tz = "", address = null }: { show: "hours" | "directions"; name: string; hours?: HoursRow[]; today?: string; tz?: string; address?: string | null }) {
   const [open, setOpen] = useState<"hours" | "directions" | null>(null);
   // Phones open their own maps app: Apple Maps on iPhone and iPad, Google Maps elsewhere.
   const [apple, setApple] = useState(false);
@@ -75,19 +75,20 @@ export default function VisitLinks({ name, hours, today, tz, address }: { name: 
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
+      {show === "hours" && (
         <button type="button" className={btn} onClick={() => setOpen("hours")} aria-haspopup="dialog">
           <Icon d={CLOCK} />
           Hours
         </button>
-        {address && (
-          <button type="button" className={btn} onClick={() => setOpen("directions")} aria-haspopup="dialog">
-            <Icon d={PIN} />
-            Directions
-          </button>
-        )}
-      </div>
+      )}
+      {show === "directions" && address && (
+        <button type="button" className={btn} onClick={() => setOpen("directions")} aria-haspopup="dialog">
+          <Icon d={PIN} />
+          Directions
+        </button>
+      )}
 
+      {show === "hours" && (
       <Popup open={open === "hours"} onClose={() => setOpen(null)} title="Hours">
         <ul className="text-base">
           {hours.map((h) => (
@@ -102,8 +103,9 @@ export default function VisitLinks({ name, hours, today, tz, address }: { name: 
         </ul>
         <p className="mt-3 text-sm text-muted">Times are {tz}.</p>
       </Popup>
+      )}
 
-      {address && (
+      {show === "directions" && address && (
         <Popup open={open === "directions"} onClose={() => setOpen(null)} title="Directions">
           <p className="text-base font-semibold">{name}</p>
           <p className="mt-1 text-base">{address}</p>
