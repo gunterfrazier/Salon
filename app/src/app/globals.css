@@ -199,8 +199,10 @@ body {
   }
 }
 
-/* Always-dark brand surface (home page), whatever the device setting. */
-.brand-dark {
+/* Always-dark brand surface (home page), whatever the device setting.
+   The Chairvana.app strip under it goes dark too. */
+.brand-dark,
+body:has(.brand-dark) .cv-badge {
   --background: #19141b;
   --surface: #2d2330;
   --foreground: #f7eee4;
@@ -252,21 +254,40 @@ body {
 /* Chairvana.app strip: the last line of the page. When the phone tab bar shows,
    the strip lives inside the bar instead, so this copy hides. TV screens
    show their own corner mark. */
+body:has(.brand-dark) .cv-badge svg {
+  color: var(--water);
+}
 body:has(.screen-player) .cv-badge {
   display: none;
+}
+/* Short pages: push the strip to the bottom of the screen, not mid-page. */
+.cv-page {
+  min-height: calc(100dvh - 1.25rem);
+}
+body:has(.screen-player) .cv-page {
+  min-height: 0;
 }
 /* Clear any bar pinned to the bottom so the strip isn't hidden under it. */
 body:has(.fixed.inset-x-0.bottom-0:not(.tabbar)) .cv-badge {
   margin-bottom: calc(5rem + env(safe-area-inset-bottom));
 }
+body:has(.fixed.inset-x-0.bottom-0:not(.tabbar)) .cv-page {
+  min-height: calc(100dvh - 6.25rem - env(safe-area-inset-bottom));
+}
 @media (max-width: 639px) {
   body:has(.tabbar) .cv-badge {
     display: none;
+  }
+  body:has(.tabbar) .cv-page {
+    min-height: 0;
   }
 }
 @media (640px <= width < 768px) {
   body:has(.staff-tabbar) .cv-badge {
     display: none;
+  }
+  body:has(.staff-tabbar) .cv-page {
+    min-height: 0;
   }
 }
 
