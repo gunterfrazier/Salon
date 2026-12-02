@@ -117,7 +117,7 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
   const monthFirst = `${focusDate.slice(0, 8)}01`;
   const prevDate = data.view === "month" ? addMonths(monthFirst, -1) : addDays(data.from, -data.days);
   const nextDate = data.view === "month" ? addMonths(monthFirst, 1) : addDays(data.from, data.days);
-  const href = (date: string, view = data.view, staff = data.viewStaff) => `/app/calendar?view=${view}&date=${date}${staff ? `&staff=${staff}` : ""}`;
+  const href = (date: string, view = data.view, staff = data.viewStaff) => `/app/calendar?view=${view}&date=${date}&staff=${staff ?? "all"}`;
   const manyStylists = data.stylists.length > 1;
   const showStylist = manyStylists && !data.viewStaff;
   const title =

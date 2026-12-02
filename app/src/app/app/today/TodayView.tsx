@@ -44,7 +44,7 @@ export default function TodayView({
   const next = nextActionable(agenda);
   const stock = preparation?.stock;
   const stockLabel = stock?.warnings.length ? "Check stock" : stock?.known ? "In stock" : "Unverified";
-  const calendarDay = `/app/calendar?date=${date}&view=day${viewStaff ? `&staff=${viewStaff}` : ""}`;
+  const calendarDay = `/app/calendar?date=${date}&view=day&staff=${who}`;
   const calendar = (id: string) => sample ? "#sample-appointment" : `${calendarDay}&appointment=${id}`;
   const label = date === today ? "Today" : date === addDays(today, 1) ? "Tomorrow" : date === addDays(today, -1) ? "Yesterday" : formatDay(date, { weekday: "long" });
   const nav = (d: string, text: string) => (
@@ -151,7 +151,7 @@ export default function TodayView({
               r.kind === "gap" ? (
                 <li key={`g-${r.g.start.toISOString()}`} className="rounded-lg border border-dashed border-line px-2 py-1.5 text-xs text-muted">
                   Open {formatTimeRange(r.g.start, r.g.end, tz)} · {duration(r.g.minutes)}
-                  {!sample && <Link href={`/app/calendar?date=${date}&time=${toHHMM(wallParts(r.g.start, tz).minutes)}${viewStaff ? `&staff=${viewStaff}` : ""}`} className="ml-2 underline">Book this gap</Link>}
+                  {!sample && <Link href={`/app/calendar?date=${date}&time=${toHHMM(wallParts(r.g.start, tz).minutes)}&staff=${who}`} className="ml-2 underline">Book this gap</Link>}
                 </li>
               ) : (
                 <AgendaRow key={r.i.appt.id} item={r.i} tz={tz} calendarHref={calendar(r.i.appt.id)} sample={sample} highlighted={next?.appt.id === r.i.appt.id} supply={supply[r.i.appt.clientId] ?? []} stylist={staffNames?.[r.i.appt.staffId] ?? null} />
