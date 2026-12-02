@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 export interface CardData {
   name: string;
@@ -29,13 +29,30 @@ export default function ClientCard({ api, onBusy }: { api: ClientCardApi; onBusy
     if (v.trim().length < 2) return setHits([]);
     start(async () => setHits(await api.search(v.trim())));
   };
-  const open = (id: string) => start(async () => setCard(await api.card(id)));
+  const open = (id: string) => {
+    onBusy(true);
+    start(async () => setCard(await api.card(id)));
+  };
   const reset = () => {
     setCard(null);
     setHits([]);
     setQ("");
     onBusy(false);
   };
+  // Let the playlist go on if someone switches slides mid-lookup, and close an
+  // unattended lookup after two idle minutes.
+  const inUse = !!card || q.length > 0;
+  useEffect(() => {
+    if (!inUse) return;
+    const t = setTimeout(() => {
+      setCard(null);
+      setHits([]);
+      setQ("");
+      onBusy(false);
+    }, 120_000);
+    return () => clearTimeout(t);
+  }, [inUse, card, q, onBusy]);
+  useEffect(() => () => onBusy(false), [onBusy]);
 
   if (card) {
     return (

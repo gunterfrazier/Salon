@@ -1,9 +1,9 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- salon photos and designs */
-import { ChairvanaCornerMark } from "../ChairvanaBadge";
+import { BrandMark } from "../Brand";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "@/components/QRCode";
 import { money } from "@/lib/format";
 import type { ScreenData } from "@/lib/screens/data";
@@ -44,23 +44,45 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
   const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
   const [offset, setOffset] = useState(0);
+  const offsetRef = useRef(0);
+  useEffect(() => {
+    offsetRef.current = offset;
+  }, [offset]);
   const [control, setControl] = useState<Control>(sync?.control ?? NO_CONTROL);
   const [failedMedia, setFailedMedia] = useState<Set<string>>(() => new Set());
   const mediaFailed = (url: string) => setFailedMedia((current) => current.has(url) ? current : new Set([...current, url]));
   const failureCount = useMemo(() => mediaUrls(data).filter((url) => failedMedia.has(url)).length, [data, failedMedia]);
-  const [busy, setBusy] = useState(false);
+  // While someone is using a slide (client lookup, an open day), the playlist
+  // holds still from the moment they started, then carries on from there.
+  const [busyAt, setBusyAt] = useState<number | null>(null);
+  const busyRef = useRef<number | null>(null);
+  const setBusy = useCallback((b: boolean) => {
+    const at = Date.now() + offsetRef.current;
+    if (b && busyRef.current === null) {
+      busyRef.current = at;
+      setBusyAt(at);
+    } else if (!b && busyRef.current !== null) {
+      const held = (at - busyRef.current) / 1000;
+      busyRef.current = null;
+      setBusyAt(null);
+      setControl((c) => (c.pausedAt ? c : { ...c, shift: c.shift - held }));
+    }
+  }, []);
   const tz = data.salon.tz;
   const seconds = slides.map((s) => s.seconds);
-  const pos = now ? playPosition(seconds, now.getTime() + offset, busy ? { ...control, pausedAt: control.pausedAt ?? now.getTime() + offset } : control) : { index: 0, lap: 0, remaining: 0, elapsed: 0 };
+  const pos = now ? playPosition(seconds, now.getTime() + offset, busyAt !== null ? { ...control, pausedAt: control.pausedAt ?? busyAt } : control) : { index: 0, lap: 0, remaining: 0, elapsed: 0 };
   const index = pos.index;
   const cycle = pos.lap * Math.max(1, slides.length) + pos.index;
   const current = slides.length ? slides[index % slides.length] : null;
   const paused = !!control.pausedAt;
 
   // New control from the server after a page refresh replaces any local change.
-  const [seenControl, setSeenControl] = useState(sync?.control);
-  if (sync && sync.control !== seenControl) {
-    setSeenControl(sync.control);
+  // Compared by value: the minute refresh hands back an equal copy, which must
+  // not undo a slide someone just tapped to.
+  const serverControl = sync ? JSON.stringify(sync.control) : null;
+  const [seenControl, setSeenControl] = useState(serverControl);
+  if (sync && serverControl !== seenControl) {
+    setSeenControl(serverControl);
     setControl(sync.control);
   }
 
@@ -169,7 +191,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
     : undefined;
   return (
     <div
-      className={`screen-player tv-focus ${themeFontVars} ${stage.motion ? "cv-motion" : ""} relative isolate flex min-h-dvh flex-col gap-4 p-4 text-foreground sm:p-6 lg:p-10 ${theme.caps ? "[&_.font-display]:uppercase [&_.font-display]:tracking-wide" : ""} ${rotate ? "min-h-0" : ""}`}
+      className={`screen-player tv-focus ${themeFontVars} ${stage.motion ? "cv-motion" : ""} relative isolate flex min-h-dvh flex-col gap-4 p-4 pb-7 text-foreground sm:p-6 sm:pb-8 lg:p-10 lg:pb-12 ${theme.caps ? "[&_.font-display]:uppercase [&_.font-display]:tracking-wide" : ""} ${rotate ? "min-h-0" : ""}`}
       style={{ ...vars, ...rotated }}
     >
       {backdrop && (
@@ -252,8 +274,10 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       ) : null}
       {offline && <p className="fixed bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-line bg-surface px-4 py-1.5 text-sm text-muted">No internet: playing saved content</p>}
       {device && <DeviceLock api={device} />}
-      <ChairvanaCornerMark />
-      <p className="pointer-events-none absolute bottom-2 left-3 text-[10px] tracking-wide text-muted opacity-80" aria-hidden="true">A Chairvana.app Studio Design · {theme.name}</p>
+      <p className="pointer-events-none absolute bottom-1.5 left-3 flex items-center gap-1 text-[10px] tracking-wide text-muted" aria-hidden="true">
+        <BrandMark className="h-2.5 w-auto text-water" />
+        <span>Chairvana.app · Studio Design · {theme.name}</span>
+      </p>
       <style>{MOTION_CSS}</style>
     </div>
   );
