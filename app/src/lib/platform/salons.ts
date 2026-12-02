@@ -1,4 +1,6 @@
 import { slugAllowed } from "@/lib/short-links";
+import { enrollNewSalon } from "../rollout";
+import { startNewSalon } from "../setup/onboarding";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ownerEmails } from "../auth/owners";
@@ -99,6 +101,9 @@ export async function createBusiness(db: SupabaseClient, b: NewBusiness): Promis
     bookable: true,
   });
   if (staffErr) throw new Error(`add owner failed: ${staffErr.message}`);
+  // Pilots that take new salons: setup opens on the owner's first sign-in.
+  const joined = await enrollNewSalon(db, id);
+  if (joined.includes("onboarding_wizard")) await startNewSalon(db, id, b.kind);
   return { id, slug };
 }
 
