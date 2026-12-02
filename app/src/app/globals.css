@@ -217,13 +217,13 @@ body {
 /* Room for the phone tab bar at the bottom of every page that has one. */
 @media (max-width: 639px) {
   body:has(.tabbar) {
-    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
 }
 
 @media (640px <= width < 768px) {
   body:has(.staff-tabbar) {
-    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -249,32 +249,24 @@ body {
   outline-offset: 3px;
 }
 
-/* Chairvana.app corner badge: bottom right, above any bar pinned to the bottom. */
-.cv-badge {
-  bottom: calc(0.5rem + env(safe-area-inset-bottom));
+/* Chairvana.app strip: the last line of the page. When the phone tab bar shows,
+   the strip lives inside the bar instead, so this copy hides. TV screens
+   show their own corner mark. */
+body:has(.screen-player) .cv-badge {
+  display: none;
 }
+/* Clear any bar pinned to the bottom so the strip isn't hidden under it. */
 body:has(.fixed.inset-x-0.bottom-0:not(.tabbar)) .cv-badge {
-  bottom: calc(5.5rem + env(safe-area-inset-bottom));
-}
-/* Screens: keep clear of the screen-settings button in the corner. */
-body:has([aria-label="Screen settings"]) .cv-badge {
-  right: 3rem;
+  margin-bottom: calc(5rem + env(safe-area-inset-bottom));
 }
 @media (max-width: 639px) {
   body:has(.tabbar) .cv-badge {
-    bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  }
-  body:has(.tabbar):has(.fixed.inset-x-0.bottom-0:not(.tabbar)) .cv-badge {
-    bottom: calc(9.5rem + env(safe-area-inset-bottom));
+    display: none;
   }
 }
-
 @media (640px <= width < 768px) {
   body:has(.staff-tabbar) .cv-badge {
-    bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  }
-  body:has(.staff-tabbar):has(.fixed.inset-x-0.bottom-0:not(.tabbar)) .cv-badge {
-    bottom: calc(9.5rem + env(safe-area-inset-bottom));
+    display: none;
   }
 }
 

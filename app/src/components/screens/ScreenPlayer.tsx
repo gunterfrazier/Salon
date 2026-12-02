@@ -1,6 +1,7 @@
 "use client";
 
 /* eslint-disable @next/next/no-img-element -- salon photos and designs */
+import { ChairvanaCornerMark } from "../ChairvanaBadge";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "@/components/QRCode";
@@ -168,7 +169,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
     : undefined;
   return (
     <div
-      className={`tv-focus ${themeFontVars} ${stage.motion ? "cv-motion" : ""} relative isolate flex min-h-dvh flex-col gap-4 p-4 text-foreground sm:p-6 lg:p-10 ${theme.caps ? "[&_.font-display]:uppercase [&_.font-display]:tracking-wide" : ""} ${rotate ? "min-h-0" : ""}`}
+      className={`screen-player tv-focus ${themeFontVars} ${stage.motion ? "cv-motion" : ""} relative isolate flex min-h-dvh flex-col gap-4 p-4 text-foreground sm:p-6 lg:p-10 ${theme.caps ? "[&_.font-display]:uppercase [&_.font-display]:tracking-wide" : ""} ${rotate ? "min-h-0" : ""}`}
       style={{ ...vars, ...rotated }}
     >
       {backdrop && (
@@ -251,6 +252,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       ) : null}
       {offline && <p className="fixed bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-line bg-surface px-4 py-1.5 text-sm text-muted">No internet: playing saved content</p>}
       {device && <DeviceLock api={device} />}
+      <ChairvanaCornerMark />
       <p className="pointer-events-none absolute bottom-2 left-3 text-[10px] tracking-wide text-muted opacity-80" aria-hidden="true">A Chairvana.app Studio Design · {theme.name}</p>
       <style>{MOTION_CSS}</style>
     </div>

@@ -1,3 +1,4 @@
+import { ChairvanaBadge } from "./ChairvanaBadge";
 import Link from "next/link";
 import { MoreMenu } from "./MoreMenu";
 
@@ -132,6 +133,7 @@ export function TabBar({ tabs, current, more = [], moreGroups = [], label = "Mai
             </MoreMenu>
           )}
         </div>
+        <ChairvanaBadge inBar />
       </nav>
     </>
   );
