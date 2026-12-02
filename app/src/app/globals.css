@@ -296,7 +296,8 @@ body:has(.public-salon) .cv-badge {
 }
 
 
-.booking-slot[aria-pressed="true"] {
+.booking-slot[aria-pressed="true"],
+.public-service-chip[aria-pressed="true"] {
   background: var(--water);
   border-color: #858e23;
   color: #2c182d;
@@ -323,4 +324,22 @@ body:has(.public-salon) .cv-badge {
   body:has(.booking-action-bar) .cv-badge {
     display: none;
   }
+}
+
+/* Public headings use the app’s booking accents. */
+.public-heading {
+  --heading-highlight: var(--accent);
+  @variant dark {
+    --heading-highlight: var(--water);
+  }
+}
+
+.public-heading::after {
+  content: "";
+  display: block;
+  width: 2.75rem;
+  height: 0.25rem;
+  margin-top: 0.6rem;
+  border-radius: 9999px;
+  background: var(--heading-highlight);
 }

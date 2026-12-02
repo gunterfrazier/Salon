@@ -1,4 +1,5 @@
 import { ClientTabs } from "@/components/TabBar";
+import PublicHeader from "@/components/PublicHeader";
 import SiteFooter from "@/components/SiteFooter";
 import { whoAmI } from "@/lib/auth/whoami";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -21,6 +22,11 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
   }
   return (
     <>
+      <PublicHeader current="/find" account={signedIn
+        ? { href: "/app/me", label: "My appointments" }
+        : who && who.kind !== "signed_out"
+          ? { href: "/app", label: "Open app" }
+          : { href: "/app/login", label: "Sign in" }} />
       <FindView initialWhere={where} initialMiles={miles} initialService={sp.service ?? ""} signedIn={signedIn} />
       {signedIn && <ClientTabs current="/find" />}
       <SiteFooter />
