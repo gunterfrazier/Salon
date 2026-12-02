@@ -1,7 +1,9 @@
 "use client";
+import Link from "next/link";
+import { StaffDialog } from "@/components/StaffDialog";
 import { asDoneBy, defaultStylist, hoursFor, offersAll } from "@/lib/staff/stylists";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { StatusChip } from "@/components/StatusChip";
 import { buildBooking, toBookable } from "@/lib/booking/build";
 import type { CalendarData } from "@/lib/data/calendar-types";
@@ -19,9 +21,9 @@ const input = "w-full rounded-lg border border-line bg-background px-3 py-2.5 te
 const label = "block text-sm font-semibold";
 
 export default function BookingSheet({
-  initialStaffId, data, initialDate, initialTime, initialServiceIds, initialClientId, onClose, onSaved, loadTimes = openTimesFor,
+  initialStaffId, data, initialDate, initialTime, initialServiceIds, initialClientId, inboxThreadId, onClose, onSaved, loadTimes = openTimesFor,
 }: {
-  data: CalendarData; initialDate: string; initialTime: string; initialServiceIds?: string[]; initialClientId?: string | null; initialStaffId?: string | null;
+  data: CalendarData; initialDate: string; initialTime: string; initialServiceIds?: string[]; initialClientId?: string | null; initialStaffId?: string | null; inboxThreadId?: string;
   onClose: () => void; onSaved: () => void;
   /** Where open times come from (the dev preview passes sample data). */
   loadTimes?: typeof openTimesFor;
@@ -39,7 +41,7 @@ export default function BookingSheet({
   const [time, setTime] = useState(initialTime);
   const [deposit, setDeposit] = useState("");
   const [waive, setWaive] = useState(false);
-  const mayChangeDeposit = !!data.can.deposits && staffCanChangeDeposit(data.policy);
+  const mayChangeDeposit = !inboxThreadId && !!data.can.deposits && staffCanChangeDeposit(data.policy);
   /** Open start times for the chosen day (soonest first), or null while loading. */
   const [slots, setSlots] = useState<{ times: string[]; closed: string | null; hours: [string, string] | null } | null>(null);
   const [slotsFor, setSlotsFor] = useState("");
@@ -49,6 +51,10 @@ export default function BookingSheet({
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
+  const [reviewed, setReviewed] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<{ id: string; deposit: number; date: string } | null>(null);
+  const [refreshSlots, setRefreshSlots] = useState(0);
+  const request = useRef<{ reviewKey: string; id: string } | null>(null);
   /** Dates (and blocked windows) the stylist has chosen to book anyway. */
   const [overridden, setOverridden] = useState<Set<string>>(new Set());
   const [prompt, setPrompt] = useState<{ key: string; label: string; kind: string } | null>(null);
@@ -99,7 +105,7 @@ export default function BookingSheet({
   const minutes = /^\d{1,2}:\d{2}$/.test(time) ? parseHHMM(time) : null;
 
   // Open times for the chosen day, stylist and services.
-  const slotKey = `${date}|${staffId ?? ""}|${serviceIds.join(",")}`;
+  const slotKey = `${date}|${staffId ?? ""}|${serviceIds.join(",")}|${refreshSlots}`;
   useEffect(() => {
     if (!isDateStr(date)) return;
     let live = true;
@@ -109,7 +115,11 @@ export default function BookingSheet({
         setSlots(r.ok ? { times: r.times, closed: r.closed, hours: r.hours } : { times: [], closed: null, hours: null });
         setSlotsFor(slotKey);
       })
-      .catch(() => live && setSlotsFor(slotKey));
+      .catch(() => {
+        if (!live) return;
+        setSlots(null);
+        setSlotsFor(slotKey);
+      });
     return () => {
       live = false;
     };
@@ -151,7 +161,7 @@ export default function BookingSheet({
 
   // Ask as soon as a closed day is picked (once per day).
   useEffect(() => {
-    if (dayClosure && dayClosure.kind !== "blocked_hours" && !overridden.has(`day:${date}`)) {
+    if (!inboxThreadId && dayClosure && dayClosure.kind !== "blocked_hours" && !overridden.has(`day:${date}`)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setPrompt({ key: `day:${date}`, label: dayClosure.label, kind: dayClosure.kind });
     }
@@ -185,10 +195,15 @@ export default function BookingSheet({
     });
   const suggested = () => setServiceIds((ids) => suggestOrder(ids.map((id) => toBookable(svcById.get(id)!)), data.stages).map((s) => s.id));
 
+  const reviewKey = JSON.stringify([date, time, staffId, serviceIds, preview?.priced.total, preview?.depositCents, preview?.plan.totalMinutes]);
+
   function save(confirmed: { outsideHours?: boolean; overlap?: boolean } = {}) {
     setError(null);
     setConfirm(null);
+    if (inboxThreadId && (!preview || !clientState || reviewed !== reviewKey || loadingSlots || !timeIsOpen || closure)) return;
     if (closure && !closureOk) return setPrompt(closure);
+    if (inboxThreadId && request.current?.reviewKey !== reviewKey) request.current = { reviewKey, id: crypto.randomUUID() };
+    const requestId = request.current?.id;
     startSaving(async () => {
       const res = await createAppointment({
         clientId: mode === "existing" ? clientId ?? undefined : undefined,
@@ -203,16 +218,39 @@ export default function BookingSheet({
         confirmClosed: !!closure && closureOk,
         confirmOutsideHours: confirmed.outsideHours,
         confirmOverlap: confirmed.overlap,
+        inbox: inboxThreadId && requestId && preview ? {
+          threadId: inboxThreadId, requestId, total: preview.priced.total, deposit: preview.depositCents, minutes: preview.plan.totalMinutes,
+        } : undefined,
       });
-      if (res.ok) onSaved();
+      if (res.ok) {
+        if (inboxThreadId) setReceipt({ id: res.appointmentId, deposit: preview?.depositCents ?? 0, date });
+        else onSaved();
+      }
       else if (res.confirm) setConfirm(res.confirm);
       else if (res.closed) setPrompt({ key: closure?.key ?? `day:${date}`, label: res.closed.label, kind: res.closed.kind });
-      else setError(res.error);
+      else {
+        setError(res.error);
+        if (inboxThreadId) setRefreshSlots((count) => count + 1);
+      }
     });
   }
 
-  const canSave = !!preview && preview.errors.length === 0 && (mode === "new" ? nc.firstName.trim() !== "" : !!clientId) && !saving;
+  const canSave = !!preview && preview.errors.length === 0 && (mode === "new" ? nc.firstName.trim() !== "" : !!clientId) && !saving && (!inboxThreadId || reviewed === reviewKey && !!clientState && !loadingSlots && timeIsOpen && !closure && !!stylist && offersAll(stylist, serviceIds));
   const standingChips = mode === "existing" && clientState ? clientChips(state, data.policy, new Date()).chips : mode === "new" ? [{ status: "new_client" as const }] : [];
+
+  if (receipt && inboxThreadId) {
+    return (
+      <StaffDialog title="Inbox booking saved" onClose={onClose}>
+        <p className="mb-3 text-sm" role="status">{receipt.deposit > 0
+          ? `A ${money(receipt.deposit)} deposit is required to confirm this appointment.`
+          : "The appointment is on the calendar."}</p>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/app/inbox?t=${inboxThreadId}`} className="staff-primary">Return to conversation</Link>
+          <Link href={`/app/calendar?date=${receipt.date}&appointment=${receipt.id}`} className="staff-control">View appointment</Link>
+        </div>
+      </StaffDialog>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center" onClick={onClose}>
@@ -224,11 +262,12 @@ export default function BookingSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between shrink-0 border-b border-line px-4 py-3 sm:px-5">
-          <h2 id="book-title" className="text-lg font-bold">New appointment</h2>
+          <h2 id="book-title" className="text-lg font-bold">{inboxThreadId ? "Review Inbox booking" : "New appointment"}</h2>
           <button onClick={onClose} className="rounded-lg px-2 py-1 text-xl" aria-label="Close">×</button>
         </div>
 
         <div className="space-y-6 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+          {inboxThreadId && <p className="text-sm text-muted">Verify the client and review the appointment with them. The opening is checked again when you book.</p>}
           {/* Client */}
           {data.stylists.length > 1 && (
             <section className="space-y-2">
@@ -248,9 +287,9 @@ export default function BookingSheet({
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <span className={label}>Client</span>
-              <button type="button" className="text-sm underline" onClick={() => setMode(mode === "existing" ? "new" : "existing")}>
+              {!inboxThreadId && <button type="button" className="text-sm underline" onClick={() => setMode(mode === "existing" ? "new" : "existing")}>
                 {mode === "existing" ? "+ New client" : "Choose existing client"}
-              </button>
+              </button>}
             </div>
             {mode === "existing" ? (
               chosen ? (
@@ -259,7 +298,7 @@ export default function BookingSheet({
                     <p className="font-semibold">{fullName(chosen.firstName, chosen.lastName)}</p>
                     <p className="text-sm text-muted">{chosen.phone ?? chosen.email ?? ""}</p>
                   </div>
-                  <button type="button" className="text-sm underline" onClick={() => { setClientId(null); setClientState(null); }}>Change</button>
+                  {!inboxThreadId && <button type="button" className="text-sm underline" onClick={() => { setClientId(null); setClientState(null); }}>Change</button>}
                 </div>
               ) : (
                 <>
@@ -334,6 +373,7 @@ export default function BookingSheet({
                           key={s.id}
                           type="button"
                           aria-pressed={on}
+                          disabled={!!inboxThreadId && !offered && !on}
                           onClick={() => toggle(s.id)}
                           title={offered ? undefined : `${stylist?.name} doesn't offer this`}
                           className={`rounded-full border px-3 py-1.5 text-sm ${on ? "border-accent bg-accent text-on-accent" : "border-line"} ${offered || on ? "" : "opacity-45"}`}
@@ -353,7 +393,7 @@ export default function BookingSheet({
           <section className="space-y-2">
             <label className="block max-w-xs space-y-1">
               <span className={label}>Date</span>
-              <input id={dateInputId} type="date" className={input} value={date} onChange={(e) => { setDate(e.target.value); setShowAll(false); }} required />
+              <input id={dateInputId} type="date" min={inboxThreadId ? data.today : undefined} className={input} value={date} onChange={(e) => { setDate(e.target.value); setShowAll(false); }} required />
             </label>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -362,10 +402,10 @@ export default function BookingSheet({
                 </span>
                 {slots?.hours && <span className="text-xs text-muted">{stylist ? `${stylist.name.split(" ")[0]}'s` : "Your"} hours: {formatSlot(date, parseHHMM(slots.hours[0]), tz).replace(/\s[A-Z]{2,5}$/, "")} – {formatSlot(date, parseHHMM(slots.hours[1]), tz).replace(/\s[A-Z]{2,5}$/, "")}</span>}
               </div>
-              {loadingSlots && !slots ? (
+              {loadingSlots && (inboxThreadId || !slots) ? (
                 <p className="text-sm text-muted">Finding open times…</p>
               ) : slots?.closed ? (
-                <p className="text-sm text-muted">Scheduled to be closed: {slots.closed}. Pick another day, or set a time below.</p>
+                <p className="text-sm text-muted">Scheduled to be closed: {slots.closed}. {inboxThreadId ? "Pick another day." : "Pick another day, or set a time below."}</p>
               ) : slots && slots.times.length ? (
                 <div className={`flex flex-wrap gap-1.5 ${loadingSlots ? "opacity-50" : ""}`} role="listbox" aria-label="Open start times">
                   {(showAll ? slots.times : slots.times.slice(0, 16)).map((t) => (
@@ -387,13 +427,14 @@ export default function BookingSheet({
               ) : (
                 <p className="text-sm text-muted">
                   {slots?.hours ? "No open times left this day" : `${stylist ? stylist.name.split(" ")[0] : "You"} ${stylist ? "doesn't" : "don't"} usually work this day`}
-                  {serviceIds.length ? " for these services" : ""}. Pick another day, or set a time below.
+                  {serviceIds.length ? " for these services" : ""}. {inboxThreadId ? "Pick another day." : "Pick another day, or set a time below."}
                 </p>
               )}
-              <button type="button" className="text-sm underline" onClick={() => setCustom(!custom)} aria-expanded={custom || (!!time && !timeIsOpen)}>
+              {inboxThreadId && <button type="button" className="staff-control" disabled={loadingSlots} onClick={() => setRefreshSlots((count) => count + 1)}>Refresh openings</button>}
+              {!inboxThreadId && <button type="button" className="text-sm underline" onClick={() => setCustom(!custom)} aria-expanded={custom || (!!time && !timeIsOpen)}>
                 {custom || (!!time && !timeIsOpen && !loadingSlots) ? "Hide other time" : "Other time (outside hours or double-book)"}
-              </button>
-              {(custom || (!!time && !timeIsOpen && !loadingSlots)) && (
+              </button>}
+              {!inboxThreadId && (custom || (!!time && !timeIsOpen && !loadingSlots)) && (
                 <label className="block max-w-xs space-y-1">
                   <span className="text-sm text-muted">Start time</span>
                   <input type="time" step={300} className={input} value={time} onChange={(e) => { setTime(e.target.value); setCustom(true); }} />
@@ -445,7 +486,7 @@ export default function BookingSheet({
                       ))}
                     </div>
                   )}
-                  {waive ? (
+                  {inboxThreadId ? <p>{money(preview.depositCents)} due to confirm.</p> : waive ? (
                     <p className="text-muted">No deposit for this booking. It&rsquo;s noted on the appointment.</p>
                   ) : (
                   <label className="flex flex-wrap items-center gap-2">
@@ -465,7 +506,7 @@ export default function BookingSheet({
                   </label>
                   )}
                   {!waive && preview.depositOverridden && <p className="text-xs text-amber-800 dark:text-amber-200">Below the policy minimum of {money(preview.deposit.minimum)}.</p>}
-                  <p className="text-xs text-muted">Collecting deposits online comes with payments. For now it&rsquo;s recorded and shown on the calendar.</p>
+                  {!inboxThreadId && <p className="text-xs text-muted">Collecting deposits online comes with payments. For now it&rsquo;s recorded and shown on the calendar.</p>}
                 </div>
               )}
 
@@ -478,18 +519,25 @@ export default function BookingSheet({
             </section>
           )}
 
+          {inboxThreadId && !clientState && <p role="status" className="text-sm text-muted">Loading the client’s booking policy…</p>}
+          {inboxThreadId && clientState && preview && timeIsOpen && !loadingSlots && !closure && (
+            <label className="flex items-start gap-2 rounded-xl border border-line p-3 text-sm">
+              <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={reviewed === reviewKey} onChange={(event) => setReviewed(event.target.checked ? reviewKey : null)} />
+              I verified the client and they approved the time, quote and any deposit.
+            </label>
+          )}
           <label className="block space-y-1">
             <span className={label}>Notes</span>
             <textarea className={input} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional" />
           </label>
         </div>
 
-        <div className="flex items-center justify-between gap-3 shrink-0 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 shrink-0 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
           <p className="text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="rounded-lg px-4 py-2.5">Cancel</button>
             <button type="button" disabled={!canSave} onClick={() => save()} className="rounded-lg bg-accent px-4 py-2.5 font-semibold text-on-accent disabled:opacity-40">
-              {saving ? "Saving…" : "Book appointment"}
+              {saving ? "Saving…" : inboxThreadId ? "Confirm booking" : "Book appointment"}
             </button>
           </div>
         </div>

@@ -27,6 +27,8 @@ import { parseRange } from "@/lib/data/calendar";
 import { loadProducts, supplyWarnings } from "@/lib/data/inventory";
 import { lineTitle, salesProductLabel, sellableProduct } from "@/lib/inventory/stock";
 import { money } from "@/lib/format";
+import { bookingId, canBookFromInbox, inboxBookingClient, savedInboxBooking } from "@/lib/inbox/booking";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function fetchClientState(clientId: string): Promise<ClientStateJSON | null> {
   const ctx = await getContext();
@@ -123,6 +125,7 @@ export interface BookingRequest {
   confirmOutsideHours?: boolean;
   /** Stylist confirmed a double-booking. */
   confirmOverlap?: boolean;
+  inbox?: { threadId: string; requestId: string; total: number; deposit: number; minutes: number };
 }
 
 /** Things the stylist has to confirm before the booking is saved. */
@@ -147,14 +150,37 @@ export async function createAppointment(req: BookingRequest): Promise<BookingRes
   if (no) return no;
   const { supabase, business } = ctx;
 
-  if (!isDateStr(req.date)) return { ok: false, error: "Pick a date." };
+  const inbox = req.inbox;
+  if (inbox) {
+    if (!canBookFromInbox(ctx) || !bookingId(inbox.threadId) || !bookingId(inbox.requestId)) {
+      return { ok: false, error: "This Inbox booking is unavailable." };
+    }
+    try {
+      const saved = await savedInboxBooking(ctx, inbox.threadId, inbox.requestId);
+      if (saved) return saved.appointment_id
+        ? { ok: true, appointmentId: saved.appointment_id }
+        : { ok: false, error: "The original booking was removed." };
+      const clientId = await inboxBookingClient(ctx, inbox.threadId);
+      if (!clientId || req.clientId !== clientId) return { ok: false, error: "The conversation’s verified client has changed. Return to Inbox." };
+    } catch {
+      return { ok: false, error: "Couldn’t verify this Inbox booking. Try again." };
+    }
+  }
+
+  const inboxSlotChanged = async (): Promise<BookingResponse> => {
+    const saved = inbox ? await savedInboxBooking(ctx, inbox.threadId, inbox.requestId).catch(() => null) : null;
+    return saved?.appointment_id ? { ok: true, appointmentId: saved.appointment_id }
+      : { ok: false, error: "That opening is no longer available. Refresh and choose another time." };
+  };
+
+  if (!isDateStr(req.date) || (inbox && (req.date < todayIn(business.timezone) || addDays(req.date, 0) !== req.date))) return { ok: false, error: "Pick a date." };
   let minutes: number;
   try {
     minutes = parseHHMM(req.time);
   } catch {
     return { ok: false, error: "Pick a start time." };
   }
-  if (!Array.isArray(req.serviceIds) || req.serviceIds.length === 0) return { ok: false, error: "Pick at least one service." };
+  if (!Array.isArray(req.serviceIds) || req.serviceIds.length === 0 || (inbox && new Set(req.serviceIds).size !== req.serviceIds.length)) return { ok: false, error: "Pick at least one service." };
   if (!req.clientId && !clean(req.newClient?.firstName)) return { ok: false, error: "Pick a client or enter a new client's first name." };
   const stylist = await pickStylist(ctx, req.staffId);
   if ("error" in stylist) return { ok: false, error: stylist.error };
@@ -183,7 +209,7 @@ export async function createAppointment(req: BookingRequest): Promise<BookingRes
   }
 
   // Lowering or waiving a deposit: the salon's policy must allow it, and so must this person's access.
-  const mayChangeDeposit = ctx.can("deposits.override") && staffCanChangeDeposit(business.policy_settings);
+  const mayChangeDeposit = !inbox && ctx.can("deposits.override") && staffCanChangeDeposit(business.policy_settings);
   if (req.waiveDeposit && !mayChangeDeposit) return { ok: false, error: "You can't waive this deposit. Ask the salon owner." };
   const result = buildBooking({
     services,
@@ -192,10 +218,19 @@ export async function createAppointment(req: BookingRequest): Promise<BookingRes
     policy: business.policy_settings,
     client: state,
     now: new Date(),
-    depositCents: req.depositCents,
+    depositCents: inbox ? undefined : req.depositCents,
     depositOverride: mayChangeDeposit ? (req.waiveDeposit ? "waive" : "amount") : undefined,
   });
   if (result.errors.length) return { ok: false, error: result.errors[0] };
+  if (inbox) {
+    if (result.priced.total !== inbox.total || result.depositCents !== inbox.deposit || result.plan.totalMinutes !== inbox.minutes) {
+      return { ok: false, error: "The quote, deposit, or duration changed. Reopen booking review and confirm the updated details." };
+    }
+    const current = await openTimesFor({ date: req.date, staffId: stylist.id, serviceIds: req.serviceIds });
+    if (!current.ok || !current.times.includes(req.time) || result.plan.start <= new Date()) {
+      return inboxSlotChanged();
+    }
+  }
 
   // Outside working hours, or on top of another appointment: allowed, but only once confirmed.
   const tz = business.timezone;
@@ -206,6 +241,9 @@ export async function createAppointment(req: BookingRequest): Promise<BookingRes
   const busy = mineBusy.length ? await loadBusyRange(supabase, business.id, stylist.id, result.plan.start, result.plan.end) : [];
   const hits = collisions(mineBusy, busy);
   if (hits.length) warnings.overlap = `Overlaps ${stylist.name.split(" ")[0]}'s other booked time (${hits.map((h) => formatTimeRange(h.start, h.end, tz)).join(", ")}).`;
+  if (inbox && (warnings.outsideHours || warnings.overlap)) {
+    return inboxSlotChanged();
+  }
   const unconfirmed: BookingWarnings = {
     ...(warnings.outsideHours && !req.confirmOutsideHours ? { outsideHours: warnings.outsideHours } : {}),
     ...(warnings.overlap && !req.confirmOverlap ? { overlap: warnings.overlap } : {}),
@@ -216,11 +254,14 @@ export async function createAppointment(req: BookingRequest): Promise<BookingRes
   }
 
   // Scheduled closure? Needs the stylist's confirmation (they may override).
-  if (!req.confirmClosed) {
+  if (inbox || !req.confirmClosed) {
     const daysOff = await loadDaysOff(supabase, business.id, result.plan.start, result.plan.end);
     const rules = mergeHolidays(business.holidays);
     const day = closureForDate(req.date, business.timezone, rules, daysOff);
     const blocked = blockedDuring(result.plan.start, result.plan.end, daysOff);
+    if (inbox && (day && day.kind !== "blocked_hours" || blocked)) {
+      return { ok: false, error: "The salon is closed or the time is blocked. Refresh and choose another time." };
+    }
     if (day && day.kind !== "blocked_hours") return { ok: false, error: `The salon is scheduled to be closed: ${day.label}.`, closed: day };
     if (blocked) return { ok: false, error: `That time is blocked: ${blocked.reason || "Blocked time"}.`, closed: { kind: "blocked_hours", label: blocked.reason || "Blocked time" } };
   }
@@ -236,17 +277,29 @@ export async function createAppointment(req: BookingRequest): Promise<BookingRes
     clientId = created.id as string;
   }
 
-  const { data: id, error } = await supabase.rpc("book_appointment", {
-    p: { ...result.payload, business_id: business.id, client_id: clientId, staff_id: stylist.id, booked_via: "stylist", notes: clean(req.notes), allow_overlap: !!warnings.overlap, outside_hours: !!warnings.outsideHours },
-  });
+  const payload = { ...result.payload, business_id: business.id, client_id: clientId, staff_id: stylist.id, booked_via: "stylist", notes: clean(req.notes), allow_overlap: !!warnings.overlap, outside_hours: !!warnings.outsideHours };
+  const { data: booking, error } = inbox ? await createAdminClient().rpc("book_inbox_appointment", {
+    p: { ...payload, status: result.depositCents > 0 ? "pending" : "booked" },
+    p_thread: inbox.threadId, p_actor: ctx.staff.id, p_request: inbox.requestId,
+  }).single<{ appointment_id: string; created: boolean }>() : await supabase.rpc("book_appointment", { p: payload });
   if (error) {
+    if (inbox) {
+      const saved = await savedInboxBooking(ctx, inbox.threadId, inbox.requestId).catch(() => null);
+      if (saved?.appointment_id) return { ok: true, appointmentId: saved.appointment_id };
+      return { ok: false, error: error.code === "23P01"
+        ? "That opening was taken. Refresh and choose another time."
+        : "Couldn’t save this Inbox booking. Check the conversation and try again." };
+    }
     if (error.code === "23P01") return { ok: false, error: "That time overlaps another appointment's hands-on time. Pick another time." };
     return { ok: false, error: `Couldn't save: ${error.message}` };
   }
 
-  await notifyAppointment(business.id, id as string, "booked_by_stylist");
+  const resultRow = inbox ? booking as { appointment_id: string; created: boolean } : null;
+  const id = resultRow ? resultRow.appointment_id : booking as string;
+  if (!resultRow || resultRow.created) await notifyAppointment(business.id, id, "booked_by_stylist");
+  if (inbox) revalidatePath("/app/inbox");
   revalidatePath("/app/calendar");
-  return { ok: true, appointmentId: id as string };
+  return { ok: true, appointmentId: id };
 }
 
 /**

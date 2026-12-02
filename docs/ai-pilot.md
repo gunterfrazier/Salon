@@ -6,6 +6,7 @@ The first release covers the staff tools and daily actions pilot in the complete
 | --- | --- |
 | Front desk replies | Draft answers about weekly hours, online menu prices and durations, or standard booking policies. Hand client-specific questions to staff. |
 | Live openings | Look up openings for a published service through the existing guest booking rules. Open the booking page to recheck availability before committing. |
+| Staff-assisted Inbox booking | Open an active conversation linked to a client. Review a live opening, the quote and any required deposit with the client, then confirm through Calendar. |
 | Daily actions | Review unfinished visits, rebooking, recorded service sales, consented follow-up counts and low or out-of-stock items. The cards link to Calendar, Reports and Inventory. Use AI to summarize the evidence. |
 | Marketing | Draft a text announcement from one published service and review it before copying. |
 | Activity | Owners can see recent draft attempts, handoffs and recorded review or dismissal. |
@@ -18,8 +19,11 @@ The first release covers the staff tools and daily actions pilot in the complete
 
 The Responses API receives selected menu and policy facts or approved aggregate metrics. The draft flow has no field for pasted conversations, client contact details, notes, payment data or media. Requests set `store: false` and use structured output with no tools. The audit saves task, staff, location, date, provider request ID and outcome, including review or dismissal. It stores no prompt or draft body. Each location is limited to six attempts per rolling minute and 60 per rolling 24 hours.
 
-The source cards use report definitions and current recorded stock, and label missing direct costs. An unfinished visit needs staff review. It is not proof of an unpaid sale. Availability is read from the booking engine and no slot is reserved by a lookup. Model output can be edited and reviewed before copying. It cannot send messages, publish content, make bookings, or change money or staff records.
+The source cards use report definitions and current recorded stock, and label missing direct costs. An unfinished visit needs staff review. It is not proof of an unpaid sale. Availability is read from the booking engine. Staff booking review checks the chosen opening again at confirmation. A required deposit leaves the appointment pending, and retrying the same confirmation returns the original appointment. Model output can be edited and reviewed before copying. It cannot send messages, publish content, make bookings, or change money or staff records.
 
 ## Before expanding the pilot
 
-Review real responses against the current menu and policy, verify handoffs for ambiguity, and measure draft quality and staff time saved. Validate cohort maturity and cost coverage before using the pilot to measure retention impact or estimate service profitability. The next rollout in the plan covers verified inbound booking and channel handoff, consultation, staff-set timers, stock demand forecasting, and consented media with withdrawal. Each requires its own permissions, provider setup and validation.
+Review real responses against the current menu and policy, verify handoffs for ambiguity, and measure draft quality and staff time saved. Validate cohort maturity and cost coverage before using the pilot to measure retention impact or estimate service profitability. The next rollout covers automated inbound booking and voice channel handoff, consultation, expanded staff-set reminders, stock demand forecasting, and consented media with withdrawal. Each requires its own permissions, provider setup and validation.
+
+
+Staff-assisted booking works with the existing Inbox and booking permissions. It uses migration `0070_inbox_booking_review.sql` and works with AI drafting paused. Use the open conversation’s **Review booking** action. If the conversation lacks a linked client, verify and select the client through the regular staff workflow. Conversation contents stay in Inbox, and booking notifications follow the location’s existing settings and contact consent.

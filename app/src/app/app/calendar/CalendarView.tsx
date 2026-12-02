@@ -33,7 +33,7 @@ function openWindow(data: CalendarData, date: string): [number, number] | null {
   return h ? [parseHHMM(h[0]), parseHHMM(h[1])] : null;
 }
 
-export default function CalendarView({ data, focusDate, initialAppointment, initialTime, sampleOpenTimes = false }: { data: CalendarData; focusDate: string; initialAppointment?: string; initialTime?: string; /** Dev preview: work out open times in the browser. */ sampleOpenTimes?: boolean }) {
+export default function CalendarView({ data, focusDate, initialAppointment, initialTime, inbox, sampleOpenTimes = false }: { data: CalendarData; focusDate: string; initialAppointment?: string; initialTime?: string; inbox?: { threadId: string; clientId: string; providers: CalendarData["stylists"] }; /** Dev preview: work out open times in the browser. */ sampleOpenTimes?: boolean }) {
   const router = useRouter();
   const tz = data.timezone;
   const dates = useMemo(() => Array.from({ length: data.days }, (_, i) => addDays(data.from, i)), [data.from, data.days]);
@@ -41,7 +41,7 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
   const [now, setNow] = useState<Date | null>(null);
   const [selection, setSelection] = useState(initialAppointment ?? null);
   const selected = data.appointments.find((appointment) => appointment.id === selection);
-  const [booking, setBooking] = useState<{ date: string; time: string; serviceIds?: string[]; clientId?: string | null; staffId?: string | null } | null>(initialTime && data.can.book ? { date: focusDate, time: initialTime, staffId: data.viewStaff } : null);
+  const [booking, setBooking] = useState<{ date: string; time: string; serviceIds?: string[]; clientId?: string | null; staffId?: string | null; threadId?: string } | null>(inbox ? { date: focusDate, time: "", clientId: inbox.clientId, threadId: inbox.threadId, staffId: inbox.providers.some((stylist) => stylist.id === data.viewStaff) ? data.viewStaff : undefined } : initialTime && data.can.book ? { date: focusDate, time: initialTime, staffId: data.viewStaff } : null);
   const [finding, setFinding] = useState<FindTimeStart | null>(null);
   const [closing, setClosing] = useState<{ a: CalAppointment; kind: CloseKind } | null>(null);
   const done = () => {
@@ -345,12 +345,13 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
       {booking && (
         <BookingSheet
           loadTimes={sampleOpenTimes ? sampleTimes(data) : undefined}
-          data={data}
+          data={booking.threadId && inbox ? { ...data, stylists: inbox.providers } : data}
           initialDate={booking.date}
           initialTime={booking.time}
           initialServiceIds={booking.serviceIds}
           initialClientId={booking.clientId}
           initialStaffId={booking.staffId}
+          inboxThreadId={booking.threadId}
           onClose={() => setBooking(null)}
           onSaved={() => {
             setBooking(null);

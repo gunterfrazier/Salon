@@ -6,6 +6,7 @@ import { canUseTask, type AiTask } from "@/lib/ai/tasks";
 import { loadPublicServices } from "@/lib/data/public-booking";
 import { DraftForm } from "../ai/AiTools";
 import { requirePermission } from "@/lib/context";
+import { canBookFromInbox, inboxBookingClient } from "@/lib/inbox/booking";
 import { listThreads, openThread } from "@/lib/inbox/server";
 import { isThreadFilter, showContact, type ThreadFilter } from "@/lib/inbox/rules";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,6 +38,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   ]);
   const people = (team ?? []).map((t) => ({ id: t.id as string, name: t.display_name as string }));
   const selected = tab === "clients" && sp.t ? await openThread(db, ctx.business.id, sp.t, ctx.staff.id) : null;
+  const canReviewBooking = selected && selected.thread.status === "open" && canBookFromInbox(ctx);
+  const bookingClient = canReviewBooking && selected.thread.clientId
+    ? await inboxBookingClient(ctx, selected.thread.id).catch(() => null) : null;
   const draftTasks = (["hours", "service", "policy"] as AiTask[]).filter((task) => canUseTask(ctx.can, ctx.has, task));
   const canDraft = selected && ctx.has("inbox") && draftTasks.length > 0 && openAIConfig() &&
     await pilotEnabled(ctx.business.id).catch(() => false);
@@ -96,6 +100,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             <section aria-label="Conversation">
               {selected ? (
                 <div className="space-y-3">
+                  {canReviewBooking && (bookingClient
+                    ? <Link className="staff-control" href={`/app/calendar?inbox=${selected.thread.id}`}>Review booking</Link>
+                    : <p className="rounded-xl border border-line bg-surface p-3 text-sm text-muted">This conversation needs a verified client record before you can book from Inbox.</p>)}
                   {canDraft && <details className="staff-filter">
                     <summary className="cursor-pointer py-2 font-semibold focus-visible:outline-2">Draft with AI</summary>
                     <DraftForm key={selected.thread.id} businessId={ctx.business.id} tasks={draftTasks} services={draftServices} handoffHref="#conversation-controls" />
