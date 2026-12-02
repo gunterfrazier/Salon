@@ -18,7 +18,7 @@ export default async function InventoryPage() {
   ]);
   return (
     <StaffShell current="/app/inventory">
-      <InventoryView products={products} location={ctx.business.name} markup={manage ? cleanMarkup(business?.catalog_pricing) ?? emptyMarkup : undefined} batches={batches ?? []} can={{ manage: ctx.can("inventory.manage"), count: ctx.can("inventory.count"), order: ctx.can("inventory.order") }} />
+      <InventoryView forecast={ctx.has("inventory")} products={products} location={ctx.business.name} markup={manage ? cleanMarkup(business?.catalog_pricing) ?? emptyMarkup : undefined} batches={batches ?? []} can={{ manage: ctx.can("inventory.manage"), count: ctx.can("inventory.count"), order: ctx.can("inventory.order") }} />
     </StaffShell>
   );
 }

@@ -78,7 +78,7 @@ export interface InventoryCan {
 }
 const Can = createContext<InventoryCan>({ manage: true, count: true, order: true });
 
-export default function InventoryView({ products, can = { manage: true, count: true, order: true }, location, markup, batches = [] }: { markup?: Markup; batches?: { id: string; created_at: string }[]; location?: string; products: Product[]; can?: InventoryCan }) {
+export default function InventoryView({ products, can = { manage: true, count: true, order: true }, location, markup, batches = [], forecast = false }: { markup?: Markup; batches?: { id: string; created_at: string }[]; location?: string; forecast?: boolean; products: Product[]; can?: InventoryCan }) {
   const [type, setType] = useState<CatalogType | "all">("all");
   const [tab, setTab] = useState<Tab>("stock");
   const [addPath, setAddPath] = useState<"color" | "general" | null>(null);
@@ -97,7 +97,10 @@ export default function InventoryView({ products, can = { manage: true, count: t
     <Can.Provider value={can}>
     <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
       <StaffPageHeader title="Inventory" description={location ? `Stock at ${location}` : "Stock by location"} actions={
-        can.manage && tab !== "add" && <button type="button" className="staff-primary" onClick={openAdd}>Add product</button>
+        <>
+          {forecast && <Link href="/app/inventory/forecast" className="staff-control">Service stock forecast</Link>}
+          {can.manage && tab !== "add" && <button type="button" className="staff-primary" onClick={openAdd}>Add product</button>}
+        </>
       } />
       <nav aria-label="Inventory" className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1 text-sm">
         {(
