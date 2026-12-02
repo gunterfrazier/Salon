@@ -1,6 +1,6 @@
 # Chairvana: your to-do and test checklist
 
-_Updated Nov 26, 2026. Check items off as you go. The app is now at **chairvana.app/app** (sign in at chairvana.app/app/login); old links still work._
+_Updated Dec 1, 2026. Check items off as you go. The app is now at **chairvana.app/app** (sign in at chairvana.app/app/login); old links still work._
 
 ## Part 1: Setup (things only you can do)
 
@@ -49,6 +49,26 @@ _Updated Nov 26, 2026. Check items off as you go. The app is now at **chairvana.
 - [ ] Enter the tube/bottle sizes, your costs, and SalonCentric / CosmoProf item numbers.
 - [ ] Do a first **Count** of everything on the shelf.
 - [ ] Tell me Karissa's usual Kenra mixing ratios so I can add them.
+
+### Buildout follow-ups (added Dec 1)
+Waiting on outside setup:
+- [ ] **Stripe**: set up the account. Then online payment in the shop, shipping, buying gift cards online and payout matching can be built.
+- [ ] **Phone and email provider**: pick one for the Inbox (calls, voicemail, email threads). Before phone launch: test devices, routing, voicemail, emergency calls, and decide on a call-recording notice.
+- [ ] **Shopify**: get Chairvana's Shopify app approved, then add `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` and `SHOPIFY_TOKEN_KEY` (32 random bytes, base64) in Cloudflare. Product sync gets built after that.
+- [ ] **Supplier program**: sign supplier contracts. It stays off until `FEATURE_SUPPLIER_PROGRAM=1` and it's switched on for a salon.
+
+Decisions to make (finance, legal, owners):
+- [ ] Does the no-processing-fee policy also cover salon-owned items sold in Chairvana's own online shop?
+- [ ] Tax and merchant handling for each kind of order, and whether Chairvana has marketplace-facilitator obligations.
+- [ ] Supplier program: commission basis, how discounts and refunds affect it, and which price floors are allowed (outside-supplier floors stay off pending competition-law review).
+- [ ] Rules for texting and emailing clients about promotions (consent), and the call-recording notice.
+- [ ] Whether one cart can ever hold items from different sellers.
+
+Still to build (no outside setup needed):
+- [ ] Track which featured look or stylist profile led to a booked visit.
+- [ ] Retail attachment rate (retail sales tied to visits).
+- [ ] Profit per chair hour (needs product costs and labor costs).
+- [ ] Then: the AI section of the buildout plan.
 
 ## Part 2: Testing
 
