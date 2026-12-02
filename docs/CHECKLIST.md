@@ -238,6 +238,17 @@ Use a second email address (a Gmail you control) as a pretend client, and a thir
 - [ ] Booth rent: set rent, **Due on** and **Renting since**; Pay shows what's owed and **Send reminder**. Turn on **Rent reminders**.
 - [ ] **Reports → QuickBooks account names**, then **Download → QuickBooks journal**; in QuickBooks Online: Settings → Import data → Journal entries.
 
+### Front desk, printing and scanners (Dec 1)
+- [ ] **Front desk** on the desk tablet: today's schedule on the left (check in right from the list), Checkout on the right. Switch days with the arrows.
+- [ ] Checkout → **Sell products & gift cards**: sell to someone who isn't a client (leave the client empty), and sell a gift card.
+- [ ] **Printers & scanners** on the desk tablet (Chrome): connect the receipt printer by Bluetooth or USB, pick 58 or 80 mm paper, **Print a test**.
+- [ ] After a sale, open the receipt and tap **Print**: it should print straight away with no dialog.
+- [ ] Turn on **Print jobs from other devices** on the desk tablet, then on your phone open a receipt and tap **Print on another device**.
+- [ ] Gift card: print the wallet size on card stock (or a card printer), and a slip on the receipt printer.
+- [ ] Front desk → **Card** on an appointment: print an appointment card (single or a sheet of 10).
+- [ ] Inventory → **Labels**: print a sheet of price stickers (Avery 5160) at 100% scale, a shelf tag, a placard and a hanging sign. Scan a printed barcode at the register.
+- [ ] Barcode scanner: plug in a USB scanner (or pair a Bluetooth one as a keyboard), choose **Wired or Bluetooth scanner** on Printers & scanners, use the test box, then scan a product on the register and in Inventory.
+
 ## Part 3: Known gaps (not built yet)
 - Texts don't send until Twilio is set up; email needs Cloudflare Workers Paid (or a Brevo key) to reach clients.
 - Clients without an email can't sign in (text-message sign-in can come with Twilio).

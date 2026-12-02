@@ -18,7 +18,7 @@ const mobileIcons: Record<string, Tab["icon"]> = { ...primary, "/app/sell": "sel
 function groupLinks(links: readonly StaffLink[]) {
   const groups = [
     { label: "Appointments and clients", paths: ["/app/inbox", "/app/waitlist", "/app/front-desk", "/app/walkins", "/app/clients", "/app/legend"] },
-    { label: "Business", paths: ["/app/inventory", "/app/sell", "/app/reports", "/app/marketing", "/app/reviews", "/app/screens"] },
+    { label: "Business", paths: ["/app/inventory", "/app/sell", "/app/reports", "/app/marketing", "/app/reviews", "/app/screens", "/app/devices", "/app/print-station"] },
     { label: "Team", paths: ["/app/team", "/app/locations", "/app/approvals", "/app/activity", "/app/shifts", "/app/clock", "/app/pay", "/app/licenses", "/app/out-sick", "/app/join-salon"] },
     { label: "Settings", paths: [] },
   ];
