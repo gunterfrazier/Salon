@@ -35,7 +35,7 @@ export default function WaitlistView({ items, services, stylists, clients, today
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold">Waitlist</h1>
-          <p className="text-sm text-muted">When a matching time opens, the client gets a text or email with a link to book it. Each person gets at most one offer a day; the first to book gets the time.</p>
+          <p className="text-sm text-muted">When new times match a client’s request, we send a text or email linking to all matching openings. The first to book gets the time.</p>
         </div>
         {!adding && (
           <button onClick={() => setAdding(true)} className="rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background">

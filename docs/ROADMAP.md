@@ -39,7 +39,7 @@ Reviewed Meevo, Zenoti, Vagaro (salon page + pricing), Booksy's buyer's guide, a
 - **Email sender:** `bookings@chairvana.app` with the salon's name as the display name and the salon's email as reply-to.
 
 **Features others have that we don't (candidate order):**
-1. **Done (Nov 26):** Waitlist: auto-notify when a slot opens (Meevo, Vagaro, Zenoti). Team Waitlist page, "Join the waitlist" in online booking, offers by text/email at most once a day with a link to book.
+1. **Done (Nov 26):** Waitlist: auto-notify when a slot opens (Meevo, Vagaro, Zenoti). Team Waitlist page, "Join the waitlist" in online booking, offers by text/email with a link to all matching times as new openings appear.
 2. Card on file, no-show/late fees charged automatically (Booksy's top point). With Stripe.
 3. **Done (Nov 26):** Digital forms: intake, color consultation, patch-test/consent, signed on a phone or the kiosk (Vagaro, Zenoti, Meevo). Settings → Forms; sent with bookings; shown on the client profile.
 4. **Done (Nov 26):** Gift cards and packages (prepaid visits). Memberships (monthly billing) wait for Stripe.
