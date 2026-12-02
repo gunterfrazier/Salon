@@ -14,6 +14,7 @@ import PreferButton from "./PreferButton";
 import SaveSalonButton from "./SaveSalonButton";
 import SectionPills, { type Pill } from "./SectionPills";
 import ShopButton from "./ShopButton";
+import VisitLinks from "./VisitLinks";
 import ShareButton from "./ShareButton";
 
 const DAY = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" } as const;
@@ -34,9 +35,15 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
   const focus = s.stylists.find((x) => x.id === stylistId) ?? null;
   // Stylists whose public profile the salon turned off still take bookings; they're just not featured.
   const team = s.stylists.filter((x) => x.profilePublic);
-  const address = [s.street, [s.city, s.state].filter(Boolean).join(", "), s.zip].filter(Boolean).join(" ");
+  const address = [s.street, [[s.city, s.state].filter(Boolean).join(", "), s.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const map = address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name} ${address}`)}` : null;
   const tz = tzAbbrev(new Date(), s.timezone);
+  // The week's hours for the Hours pop-up, with today marked (in the salon's time zone).
+  const hoursRows = WEEKDAY_KEYS.map((k) => {
+    const h = s.hours[k];
+    return { key: k, day: DAY[k], text: h ? `${formatMinutes(parseHHMM(h[0]))} – ${formatMinutes(parseHHMM(h[1]))}` : "Closed", closed: !h };
+  });
+  const todayKey = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: s.timezone }).format(new Date()).toLowerCase().slice(0, 3);
   const services = focus?.serviceIds ? s.services.filter((x) => focus.serviceIds!.includes(x.id)) : s.services;
   const cats = [...new Set(services.map((x) => x.category))];
   // Walk-ins only: the line instead of booking.
@@ -58,7 +65,7 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
     ...(team.length > 1 ? [{ label: "Team", section: "team", icon: "team" as const }] : []),
     ...(portfolioId ? [{ label: "Work", section: "portfolio", icon: "work" as const }] : []),
     ...(rated ? [{ label: "Reviews", section: "reviews", icon: "reviews" as const }] : []),
-    { label: "Info", section: "details", icon: "info" },
+    { label: "Details", section: "details", icon: "info" },
   ];
   // The salon's shops: its own online store and any outside shop links.
   const shops = [
@@ -112,6 +119,7 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
                 <h1 className="text-[1.7rem] leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-4xl">{s.name}</h1>
                 <span className="booking-stroke mt-1.5 block h-1 w-14 rounded-full" aria-hidden="true" />
                 {place && <p className="mt-1 text-base text-[#eee1ea]">{place}</p>}
+                <VisitLinks name={s.name} hours={hoursRows} today={todayKey} tz={tz} address={address || null} />
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
                   {rated && (
                     <a href="#reviews" aria-label={`${rated.summary.average} stars from ${rated.summary.count} review${rated.summary.count === 1 ? "" : "s"}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-base focus-visible:outline-2 focus-visible:outline-offset-2">
