@@ -1,9 +1,11 @@
 import "server-only";
 import type { Ctx } from "../context";
 import { calendarStaff } from "../data/calendar";
+import { loadClientInsights } from "../data/insights";
 import { loadProducts } from "../data/inventory";
 import { loadReport } from "../data/reports";
 import { stockLevel } from "../inventory/stock";
+import { createAdminClient } from "../supabase/admin";
 import { addDays, todayIn, wallParts, zonedToUtc } from "../time/zone";
 
 export async function loadDailyEvidence(ctx: Ctx) {
@@ -13,10 +15,12 @@ export async function loadDailyEvidence(ctx: Ctx) {
   const from = addDays(today, -28);
   const to = addDays(today, -1);
   const checkoutFrom = addDays(today, -7);
-  const [report, staff, products] = await Promise.all([
+  const canCheckout = ctx.has("checkout") && ctx.can("checkout");
+  const [report, staff, products, insights] = await Promise.all([
     loadReport(supabase, business, from, to),
-    ctx.can("checkout") ? calendarStaff(ctx) : Promise.resolve([]),
-    ctx.can("inventory.view") ? loadProducts(supabase, business.id) : Promise.resolve(null),
+    canCheckout ? calendarStaff(ctx) : Promise.resolve([]),
+    ctx.has("inventory") && ctx.can("inventory.view") ? loadProducts(supabase, business.id) : null,
+    ctx.can("clients.view_all") ? loadClientInsights(createAdminClient(), business, from, to, today) : null,
   ]);
   const visits = staff.length ? await supabase.from("appointments")
     .select("id,start_at,status", { count: "exact" })
@@ -35,7 +39,7 @@ export async function loadDailyEvidence(ctx: Ctx) {
     from,
     to,
     observedAt: now.toISOString(),
-    checkoutCount: visits ? visits.count ?? 0 : ctx.can("checkout") ? 0 : null,
+    checkoutCount: visits ? visits.count ?? 0 : canCheckout ? 0 : null,
     checkoutLinks: (visits?.data ?? []).map((visit) => ({
       id: visit.id as string,
       date: wallParts(new Date(visit.start_at), business.timezone).date,
@@ -44,6 +48,10 @@ export async function loadDailyEvidence(ctx: Ctx) {
     completedVisits: report.appointments.completed,
     rebookedVisits: report.clients.rebooked,
     serviceSalesCents: report.money.serviceSales,
+    retention: insights ? {
+      first: insights.segments.find((segment) => segment.key === "first_no_next")?.clients.filter((client) => client.canText).length ?? 0,
+      lapsed: insights.segments.find((segment) => segment.key === "lapsed")?.clients.filter((client) => client.canText).length ?? 0,
+    } : null,
     stock: products?.reduce((counts, product) => {
       const level = stockLevel(product);
       if (level === "low" || level === "out") counts[level]++;
@@ -58,6 +66,7 @@ export function dailyFacts(evidence: Awaited<ReturnType<typeof loadDailyEvidence
     completedVisits: evidence.completedVisits,
     repeatBookingMetric: { rebookedVisits: evidence.rebookedVisits, definition: "Rebooked visits as calculated by Chairvana Reports. It does not establish client eligibility for outreach." },
     serviceSalesCents: evidence.serviceSalesCents,
+    consentedFollowUpCounts: evidence.retention,
     directCosts: "Unavailable in this report. Do not estimate profitability.",
     pastScheduledEndStillCheckedInOrInService: evidence.checkoutCount,
     checkoutLookbackStart: evidence.checkoutFrom,

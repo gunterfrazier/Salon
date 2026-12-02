@@ -68,7 +68,8 @@ Still to build (no outside setup needed):
 - [ ] Track which featured look or stylist profile led to a booked visit.
 - [ ] Retail attachment rate (retail sales tied to visits).
 - [ ] Profit per chair hour (needs product costs and labor costs).
-- [ ] Then: the AI section of the buildout plan.
+- [x] Staff AI pilot and daily actions. [Setup and scope](ai-pilot.md)
+- [ ] Configure OpenAI for a test location and measure draft quality before expanding to inbound automation.
 
 ## Part 2: Testing
 

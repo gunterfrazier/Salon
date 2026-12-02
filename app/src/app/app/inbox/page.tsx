@@ -1,5 +1,10 @@
 import Link from "next/link";
 import { StaffShell } from "@/components/StaffShell";
+import { openAIConfig } from "@/lib/ai/openai";
+import { pilotEnabled } from "@/lib/ai/pilot";
+import { canUseTask, type AiTask } from "@/lib/ai/tasks";
+import { loadPublicServices } from "@/lib/data/public-booking";
+import { DraftForm } from "../ai/AiTools";
 import { requirePermission } from "@/lib/context";
 import { listThreads, openThread } from "@/lib/inbox/server";
 import { isThreadFilter, showContact, type ThreadFilter } from "@/lib/inbox/rules";
@@ -32,6 +37,11 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   ]);
   const people = (team ?? []).map((t) => ({ id: t.id as string, name: t.display_name as string }));
   const selected = tab === "clients" && sp.t ? await openThread(db, ctx.business.id, sp.t, ctx.staff.id) : null;
+  const draftTasks = (["hours", "service", "policy"] as AiTask[]).filter((task) => canUseTask(ctx.can, ctx.has, task));
+  const canDraft = selected && ctx.has("inbox") && draftTasks.length > 0 && openAIConfig() &&
+    await pilotEnabled(ctx.business.id).catch(() => false);
+  const menu = canDraft ? await loadPublicServices(ctx.business.id).catch(() => []) : [];
+  const draftServices = menu.filter((service) => !service.is_add_on).map(({ id, name }) => ({ id, name }));
   const { data: chat } = tab === "team"
     ? await db.from("team_messages").select("id,author_staff_id,body,created_at").eq("business_id", ctx.business.id).eq("channel", "general").order("created_at", { ascending: false }).limit(100)
     : { data: null };
@@ -85,12 +95,20 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             </section>
             <section aria-label="Conversation">
               {selected ? (
-                <ThreadPane
-                  thread={{ ...selected.thread, title: selected.thread.contactName ?? showContact(selected.thread.channel, selected.thread.contact), contactShown: showContact(selected.thread.channel, selected.thread.contact) }}
-                  messages={selected.messages.map((m) => ({ ...m, when: when(m.createdAt), author: m.authorStaffId ? people.find((p) => p.id === m.authorStaffId)?.name ?? "Team" : null }))}
-                  people={people}
-                  me={ctx.staff.id}
-                />
+                <div className="space-y-3">
+                  {canDraft && <details className="staff-filter">
+                    <summary className="cursor-pointer py-2 font-semibold focus-visible:outline-2">Draft with AI</summary>
+                    <DraftForm key={selected.thread.id} businessId={ctx.business.id} tasks={draftTasks} services={draftServices} handoffHref="#conversation-controls" />
+                  </details>}
+                  <div id="conversation-controls" className="scroll-mt-4">
+                    <ThreadPane
+                      thread={{ ...selected.thread, title: selected.thread.contactName ?? showContact(selected.thread.channel, selected.thread.contact), contactShown: showContact(selected.thread.channel, selected.thread.contact) }}
+                      messages={selected.messages.map((m) => ({ ...m, when: when(m.createdAt), author: m.authorStaffId ? people.find((p) => p.id === m.authorStaffId)?.name ?? "Team" : null }))}
+                      people={people}
+                      me={ctx.staff.id}
+                    />
+                  </div>
+                </div>
               ) : (
                 <p className="rounded-xl border border-dashed border-line p-6 text-sm text-muted">Pick a conversation to read and reply.</p>
               )}

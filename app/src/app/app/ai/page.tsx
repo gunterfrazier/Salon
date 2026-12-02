@@ -23,17 +23,18 @@ export default async function AiPage() {
   const isOwner = ctx.staff.role === "owner";
   const configured = openAIConfig() !== null;
   const pilot = await pilotEnabled(id).then((enabled) => ({ enabled, error: false })).catch(() => ({ enabled: false, error: true }));
-  const tasks = (Object.keys(AI_TASKS) as AiTask[]).filter((task) => canUseTask(ctx.can, task));
-  const canCheckOpenings = canUseTask(ctx.can, "service");
+  const tasks = (Object.keys(AI_TASKS) as AiTask[]).filter((task) => canUseTask(ctx.can, ctx.has, task));
+  const canCheckOpenings = ctx.has("online_booking") && tasks.includes("service");
   const active = pilot.enabled && configured;
   const [daily, menu, activity] = await Promise.all([
     active && tasks.includes("daily") ? loadDailyEvidence(ctx).catch(() => null) : null,
-    active && (canCheckOpenings || tasks.includes("campaign")) ? loadPublicServices(id).catch(() => null) : [],
+    active && (tasks.includes("service") || tasks.includes("campaign")) ? loadPublicServices(id).catch(() => null) : [],
     isOwner && !pilot.error ? draftActivity(ctx).catch(() => null) : [],
   ]);
   const services = (menu ?? []).filter((s) => !s.is_add_on).map(({ id, name }) => ({ id, name }));
   const today = todayIn(timezone);
   const reports = daily ? `/app/reports?range=custom&from=${daily.from}&to=${daily.to}` : "/app/reports";
+  const insights = daily ? `/app/reports/clients?range=custom&from=${daily.from}&to=${daily.to}` : "/app/reports/clients";
   const draftTasks = tasks.filter((task) => task !== "daily" || daily);
   return (
     <StaffShell current="/app/ai">
@@ -65,6 +66,12 @@ export default async function AiPage() {
                     <p className="text-sm text-muted">{daily.from} to {daily.to}. Direct costs are unavailable in this report.</p>
                     <Link href={reports} className="staff-control">Open report</Link>
                   </div>
+                  {daily.retention && <div className="space-y-2 rounded-xl border border-line p-3">
+                    <h3 className="font-semibold">Review client follow-up</h3>
+                    <p className="text-sm">{daily.retention.first} first-time guests in the report period and {daily.retention.lapsed} lapsed guests have no next booking and are opted in to texts.</p>
+                    <p className="text-sm text-muted">Review consent and the next booking again before contacting a client.</p>
+                    <Link href={insights} className="staff-control">Open client insights</Link>
+                  </div>}
                   {daily.stock && <div className="space-y-2 rounded-xl border border-line p-3">
                     <h3 className="font-semibold">Check current stock</h3>
                     <p className="text-sm">{daily.stock.low} low · {daily.stock.out} out, based on the latest recorded counts.</p>

@@ -33,7 +33,7 @@ export async function setAiPilot(businessId: string, enabled: boolean) {
 
 export async function generateAiDraft(businessId: string, task: string, serviceId: string): Promise<GenerateResult> {
   const ctx = await getContext();
-  if (ctx.business.id !== businessId || !isAiTask(task) || !canUseTask(ctx.can, task)) return denied;
+  if (ctx.business.id !== businessId || !isAiTask(task) || !canUseTask(ctx.can, ctx.has, task)) return denied;
   const config = openAIConfig();
   if (!config) return unavailable;
 
@@ -89,7 +89,7 @@ export async function reviewAiDraft(businessId: string, runId: string, review: R
   const { data: run, error } = await db.from("ai_draft_runs").select("task")
     .match(scope).in("outcome", ["ready", "handoff"]).maybeSingle();
   if (error) return unavailable;
-  if (!run || !isAiTask(run.task) || !canUseTask(ctx.can, run.task)) return denied;
+  if (!run || !isAiTask(run.task) || !canUseTask(ctx.can, ctx.has, run.task)) return denied;
   const { data, error: updateError } = await db.from("ai_draft_runs")
     .update({ review }).match(scope).is("review", null).select("id").maybeSingle();
   if (updateError || !data) return { ok: false, error: "This draft’s review couldn’t be saved or was already recorded." } as const;
@@ -99,7 +99,7 @@ export async function reviewAiDraft(businessId: string, runId: string, review: R
 
 export async function checkAiOpenings(businessId: string, date: string, serviceId: string) {
   const ctx = await getContext();
-  if (ctx.business.id !== businessId || !canUseTask(ctx.can, "service")) return denied;
+  if (ctx.business.id !== businessId || !canUseTask(ctx.can, ctx.has, "service") || !ctx.has("online_booking")) return denied;
   const today = todayIn(ctx.business.timezone);
   if (!isDateStr(date) || date < today || date > addDays(today, 14) || addDays(date, 0) !== date) {
     return { ok: false, error: "Choose a date in the next 14 days." } as const;

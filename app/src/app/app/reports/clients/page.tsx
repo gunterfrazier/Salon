@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
-import { clientInfo, visitRows } from "@/lib/data/insights";
-import { buildInsights } from "@/lib/reports/insights";
+import { loadClientInsights } from "@/lib/data/insights";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIn } from "@/lib/time/zone";
 import { parseRange } from "../range";
@@ -20,10 +19,7 @@ export default async function ClientInsightsPage({ searchParams }: { searchParam
   const tz = ctx.business.timezone;
   const today = todayIn(tz);
   const r = parseRange(await searchParams, today);
-  const db = createAdminClient();
-  const visits = await visitRows(db, ctx.business);
-  const info = await clientInfo(db, ctx.business, [...new Set(visits.map((v) => v.clientId))]);
-  const i = buildInsights(visits, info, r.from, r.to, today);
+  const i = await loadClientInsights(createAdminClient(), ctx.business, r.from, r.to, today);
   const card = "rounded-2xl border border-line bg-surface p-4";
   return (
     <StaffShell current="/app/reports">

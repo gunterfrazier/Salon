@@ -58,11 +58,13 @@ describe("OpenAI staff drafts", () => {
 
   it("requires AI access and the original staff permissions for each task", () => {
     const manager = permissionsFor("manager", {});
-    expect(canUseTask((permission) => manager.has(permission), "daily")).toBe(false);
+    expect(canUseTask((permission) => manager.has(permission), () => true, "daily")).toBe(false);
     const desk = permissionsFor("front_desk", {}, { "ai.use": true });
-    expect(canUseTask((permission) => desk.has(permission), "policy")).toBe(true);
-    expect(canUseTask((permission) => desk.has(permission), "daily")).toBe(false);
-    expect(canUseTask((permission) => desk.has(permission), "campaign")).toBe(false);
+    expect(canUseTask((permission) => desk.has(permission), () => true, "policy")).toBe(true);
+    expect(canUseTask((permission) => desk.has(permission), () => true, "daily")).toBe(false);
+    expect(canUseTask((permission) => desk.has(permission), () => true, "campaign")).toBe(false);
+    expect(canUseTask(() => true, () => false, "campaign")).toBe(false);
+    expect(canUseTask(() => true, () => false, "daily")).toBe(false);
     expect(isAiTask("constructor")).toBe(false);
   });
 });

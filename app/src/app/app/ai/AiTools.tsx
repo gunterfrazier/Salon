@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { AI_TASKS, requiresService, type AiTask, type GenerateResult, type Review } from "@/lib/ai/tasks";
 import { checkAiOpenings, generateAiDraft, reviewAiDraft, setAiPilot } from "./actions";
 
@@ -27,15 +27,17 @@ export function PilotControl({ businessId, enabled, disabled }: { businessId: st
 }
 
 function ServiceField({ services, value, onChange }: { services: Service[]; value: string; onChange: (id: string) => void }) {
-  return <label className="block text-sm font-semibold">Service
-    <select className={field} value={value} onChange={(event) => onChange(event.target.value)}>
+  const id = useId();
+  return <div>
+    <label className="block text-sm font-semibold" htmlFor={id}>Service</label>
+    <select id={id} className={field} value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">{services.length ? "Choose a published service" : "No published services"}</option>
       {services.map((service) => <option key={service.id} value={service.id}>{service.name}</option>)}
     </select>
-  </label>;
+  </div>;
 }
 
-export function DraftForm({ businessId, tasks, services }: { businessId: string; tasks: AiTask[]; services: Service[] }) {
+export function DraftForm({ businessId, tasks, services, handoffHref }: { businessId: string; tasks: AiTask[]; services: Service[]; handoffHref?: string }) {
   const [task, setTask] = useState(tasks[0]);
   const [service, setService] = useState("");
   const [result, setResult] = useState<GenerateResult | null>(null);
@@ -83,7 +85,7 @@ export function DraftForm({ businessId, tasks, services }: { businessId: string;
             <>
               <p role="status" className="font-semibold">A staff member should take over.</p>
               {result.draft.reason && <p className="text-sm">{result.draft.reason}</p>}
-              <Link href={task === "daily" ? "/app/reports" : task === "campaign" ? "/app/marketing" : "/app/front-desk"} className="staff-control">Open staff tools</Link>
+              <Link href={handoffHref ?? (task === "daily" ? "/app/reports" : task === "campaign" ? "/app/marketing" : "/app/front-desk")} className="staff-control">Open staff tools</Link>
             </>
           ) : (
             <label className="block text-sm font-semibold">AI draft for review
