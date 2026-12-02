@@ -22,7 +22,7 @@ export default async function ShopPage({ params, searchParams }: Props) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const s = await loadSalonProfile(slug);
   if (!s || !s.shopOpen) notFound();
-  const products = await shopProducts(createAdminClient(), s.id);
+  const products = await shopProducts(createAdminClient(), s.id, s.slug === "intensity-salon");
   return (
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 pb-28" style={accentStyle(s.branding)}>
       <p className="text-sm"><Link href={`/s/${s.slug}`} className="underline">← {s.name}</Link></p>
