@@ -22,6 +22,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // The app has its own dark theme, so browsers shouldn't recolor pages themselves.
+  colorScheme: "light dark",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
     { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
@@ -33,7 +35,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" suppressHydrationWarning className={`${inter.variable} ${cinzel.variable} ${cormorant.variable} ${mono.variable}`}>
       <head><script dangerouslySetInnerHTML={{ __html: themeBootstrap }} /></head>
       <body className="antialiased">
-        {children}
+        <div className="cv-page">{children}</div>
         <ChairvanaBadge />
       </body>
     </html>
