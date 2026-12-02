@@ -44,7 +44,12 @@ export default async function FrontDeskPage() {
         <StaffPageHeader title="Front desk" description="Arrivals and visits for today" actions={kiosk && (
           <Link href="/app/walkins" className="staff-primary">Walk-ins</Link>
         )} />
-        {kiosk && <Link href="/app/waitlist" className={btn}>Waitlist</Link>}
+        {kiosk && (
+          <div className="flex flex-wrap gap-2">
+            <Link href="/app/waitlist" className={btn}>Waitlist</Link>
+            {ctx.can("ai.use") && <Link href="/app/ai" className={btn}>AI tools</Link>}
+          </div>
+        )}
         {appointments.error ? <p role="alert" className="staff-error">Couldn’t load today’s visits. <Link href="/app/calendar" className="underline">Open Calendar</Link> to try there.</p> : (
           <div className="grid gap-3 lg:grid-cols-2">
             {[{ title: "Arrivals", rows: arrivals }, { title: "Checked in and in service", rows: visits }].map((group) => (

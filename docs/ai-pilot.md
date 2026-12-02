@@ -1,0 +1,25 @@
+# Chairvana AI pilot
+
+The first release covers the staff tools and daily actions pilot in the complete buildout plan. Open **AI tools** in the staff menu or from **Front desk**.
+
+| Workflow | What staff can do |
+| --- | --- |
+| Front desk replies | Draft answers about weekly hours, online menu prices and durations, or standard booking policies. Hand client-specific questions to staff. |
+| Live openings | Look up openings for a published service through the existing guest booking rules. Open the booking page to recheck availability before committing. |
+| Daily actions | Review unfinished visits, rebooking, recorded service sales and low or out-of-stock items. The cards link to Calendar, Reports and Inventory. Use AI to summarize the evidence. |
+| Marketing | Draft a text announcement from one published service and review it before copying. |
+| Activity | Owners can see recent draft attempts, handoffs and recorded review or dismissal. |
+
+## Enable a test location
+
+1. Apply migration `0058_ai_pilot.sql` through the regular migration runner.
+2. Set `OPENAI_API_KEY` as a **server runtime secret**. For Workers, set it on the intended worker and environment. For local development, use the shell environment or the ignored `app/.env.local`. Optionally set `OPENAI_MODEL` to a model that supports Responses structured outputs. The default is `gpt-4.1-mini`.
+3. As the location owner, open **AI tools** and choose **Enable AI**. Grant **Use AI tools** to individual staff or roles in **Team** as needed. Each task also checks access to its underlying staff workflow. **Pause AI** stops new drafts at that location.
+
+The Responses API receives selected menu and policy facts or approved aggregate metrics. The draft flow has no field for pasted conversations, client contact details, notes, payment data or media. Requests set `store: false` and use structured output with no tools. The audit saves task, staff, location, date, provider request ID and outcome, including review or dismissal. It stores no prompt or draft body. Each location is limited to six attempts per rolling minute and 60 per rolling 24 hours.
+
+The source cards use report definitions and current recorded stock, and label missing direct costs. An unfinished visit needs staff review. It is not proof of an unpaid sale. Availability is read from the booking engine and no slot is reserved by a lookup. Model output can be edited and reviewed before copying. It cannot send messages, publish content, make bookings, or change money or staff records.
+
+## Before expanding the pilot
+
+Review real responses against the current menu and policy, verify handoffs for ambiguity, and measure draft quality and staff time saved. Validate data coverage before offering client retention cohorts or estimating service profitability. The next rollout in the plan covers verified inbound booking and channel handoff, consultation, staff-set timers, stock demand forecasting, and consented media with withdrawal. Each requires its own permissions, provider setup and validation.
