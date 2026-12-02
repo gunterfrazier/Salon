@@ -1,6 +1,6 @@
 # Chairvana: your to-do and test checklist
 
-_Updated Dec 1, 2026. Check items off as you go. The app is now at **chairvana.app/app** (sign in at chairvana.app/app/login); old links still work._
+_Updated Dec 1, 2026 (setup wizard and phone booking). Check items off as you go. The app is now at **chairvana.app/app** (sign in at chairvana.app/app/login); old links still work._
 
 ## Part 1: Setup (things only you can do)
 
@@ -248,6 +248,18 @@ Use a second email address (a Gmail you control) as a pretend client, and a thir
 - [ ] Front desk → **Card** on an appointment: print an appointment card (single or a sheet of 10).
 - [ ] Inventory → **Labels**: print a sheet of price stickers (Avery 5160) at 100% scale, a shelf tag, a placard and a hanging sign. Scan a printed barcode at the register.
 - [ ] Barcode scanner: plug in a USB scanner (or pair a Bluetooth one as a keyboard), choose **Wired or Bluetooth scanner** on Printers & scanners, use the test box, then scan a product on the register and in Inventory.
+
+### Setup wizard, features and phone booking (Dec 1)
+- [ ] **Platform → Rollout**: put a test salon in the **Owner setup** pilot and the **Phone booking design** pilot. Leave Intensity Salon out until the pilot passes.
+- [ ] Setup: sign in as the test salon's owner. Setup opens by itself. Do a step, refresh, then sign in on your phone: it returns to the same step. Go back a step, skip an optional one, and finish.
+- [ ] Setup, each kind: try a solo stylist, a salon with a team, several locations, and walk-ins only. Each should reach "Review and launch" with the right steps.
+- [ ] Setup: online booking stays off until you press **Publish online booking**.
+- [ ] **Settings → Features**: turn off Inventory. It leaves the menu and Today. Opening its old address sends the team to Today, and you (owner) see a banner. Turn it back on and everything is there.
+- [ ] Access: sign in as a manager, a stylist and the front desk. Each sees only its own menu. Switch location and check again.
+- [ ] **Settings → Salon → Branding**: set the phone crop. The phone preview shows it before you save.
+- [ ] Phone booking (test salon, on your phone): the photo fills the screen, with lime strokes under the name and headline. Book two services, pick a day with no times, then a time, then a deposit. Check light and dark mode and larger text.
+- [ ] Stale time: open the same time in two browsers and book it in one. The other keeps your details and asks for another time.
+- [ ] **Platform → Rollout**: after a few test bookings, the guest numbers show each step. Pausing either rollout keeps the test salon's settings and bookings.
 
 ## Part 3: Known gaps (not built yet)
 - Texts don't send until Twilio is set up; email needs Cloudflare Workers Paid (or a Brevo key) to reach clients.

@@ -18,7 +18,7 @@ import { formatDay, formatMinutes, formatSlot, parseHHMM, toHHMM, tzAbbrev, WEEK
 import { NEW_CLIENT_STATE } from "@/lib/ui/standing";
 import { asDoneBy, type OwnPrices } from "@/lib/staff/stylists";
 import MonthCalendar from "./MonthCalendar";
-import { dayCounts, findPublicOpenings, getTimes, joinWaitlistOnline, previewPromo, submitOnlineBooking, type OnlineBookingResult } from "./actions";
+import { dayCounts, findPublicOpenings, getTimes, joinWaitlistOnline, logBookingStep, previewPromo, submitOnlineBooking, type OnlineBookingResult } from "./actions";
 
 const bookingActions = { dayCounts, findPublicOpenings, getTimes, joinWaitlistOnline, previewPromo, submitOnlineBooking };
 export type BookingActions = typeof bookingActions;
@@ -112,6 +112,17 @@ export default function BookingWizard({
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Extract<OnlineBookingResult, { ok: true }> | null>(null);
+  // Pilot numbers: count each booking step once per visit (live pages only, not the demo or preview).
+  const funnelStep = done ? "booked" : step;
+  useEffect(() => {
+    if (demoActions) return;
+    const key = `chairvana.funnel.${salon}.${funnelStep}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {}
+    void logBookingStep(salon, funnelStep, layout);
+  }, [demoActions, salon, funnelStep, layout]);
   const [loading, startLoading] = useTransition();
   const [saving, startSaving] = useTransition();
   const stepHeading = useRef<HTMLHeadingElement>(null);

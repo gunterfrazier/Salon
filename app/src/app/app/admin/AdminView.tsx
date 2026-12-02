@@ -14,7 +14,7 @@ function ownerMessage(a: App, slug: string) {
   return `Hi ${a.owner_name.split(" ")[0]}, ${a.salon_name} is approved on Chairvana! Sign in at https://chairvana.app/app/login with ${a.email} (tap "Email me a sign-in link", then set a password in Account). Your booking page: https://chairvana.app/s/${slug}. Start with Salon (address, about), Services (prices) and Team.`;
 }
 
-export default function AdminView({ applications, salons, mySalon }: { applications: App[]; salons: Salon[]; mySalon: string }) {
+export default function AdminView({ applications, salons, mySalon, children }: { applications: App[]; salons: Salon[]; mySalon: string; children?: React.ReactNode }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string; share?: string } | null>(null);
   const [pending, start] = useTransition();
   const waiting = applications.filter((a) => a.status === "pending");
@@ -107,6 +107,8 @@ export default function AdminView({ applications, salons, mySalon }: { applicati
           ))}
         </ul>
       </section>
+
+      {children}
 
       {decided.length > 0 && (
         <details className="rounded-xl border border-line bg-surface px-4 py-2 text-sm">
