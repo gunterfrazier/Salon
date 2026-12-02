@@ -3,20 +3,15 @@ import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import SalonProfileForm from "./SalonProfileForm";
 import BrandingForm from "./BrandingForm";
-import { branding } from "@/lib/branding";
-import { mediaUrl } from "@/lib/media";
+import { loadSalonForms } from "./load";
+import { setupStatus } from "@/lib/setup/status";
 
 export const metadata = { title: "Salon profile" };
 export const dynamic = "force-dynamic";
 
 export default async function SalonSettingsPage() {
   const ctx = await requirePermission("settings.salon");
-  const [{ data: b }, { data: photos }, { data: staff }] = await Promise.all([
-    ctx.supabase.from("businesses").select("name,slug,street,city,state,zip,phone,about,listed,status,lat,lng,branding").eq("id", ctx.business.id).single(),
-    ctx.supabase.from("salon_photos").select("id,path,caption,staff(display_name)").eq("business_id", ctx.business.id).order("sort").order("created_at", { ascending: false }).limit(60),
-    ctx.supabase.from("staff").select("id,display_name").eq("business_id", ctx.business.id).eq("active", true).eq("bookable", true).order("sort"),
-  ]);
-  const look = branding(b?.branding);
+  const { b, profile, brand } = await loadSalonForms(ctx);
   const setup = [
     { label: "Set up services", href: "/app/settings/services", detail: "Check prices, durations, packages, and which services guests can book online." },
     { label: "Set salon hours", href: "/app/settings/schedule", detail: "Review weekly hours, stylists’ hours, holidays, and booking notice." },
@@ -26,8 +21,14 @@ export default async function SalonSettingsPage() {
     { label: "Import your clients", href: "/app/clients/import", detail: "Map CSV fields, review duplicates, and use the visit count or mark returning clients where appropriate." },
     { label: "Transfer future appointments", href: "/app/calendar", detail: "Re-enter upcoming bookings and blocks manually. Review existing deposits and avoid sending a duplicate confirmation before you share the new link." },
   ];
+  const resume = ctx.staff.role === "owner" ? await setupStatus(ctx.business.id) : null;
   return (
     <StaffShell current="/app/settings/salon">
+      {resume && (
+        <p role="status" className="mx-auto mt-6 max-w-2xl px-4 text-sm">
+          <span className="block rounded-xl border border-foreground bg-surface px-4 py-3">Your salon setup isn&apos;t finished. <Link href="/app/setup" className="font-semibold underline">Resume setup</Link></span>
+        </p>
+      )}
       {ctx.staff.role === "owner" && (
         <section aria-labelledby="setup-title" className="mx-auto max-w-2xl px-4 pt-6">
           <details className="rounded-xl border border-line bg-surface p-4">
@@ -43,21 +44,8 @@ export default async function SalonSettingsPage() {
           </details>
         </section>
       )}
-      <SalonProfileForm
-        initial={{ name: b?.name ?? "", slug: b?.slug ?? "", street: b?.street ?? "", city: b?.city ?? "", state: b?.state ?? "", zip: b?.zip ?? "", phone: b?.phone ?? "", about: b?.about ?? "", listed: b?.listed ?? true }}
-        status={b?.status ?? "approved"}
-        located={b?.lat != null}
-      />
-      <BrandingForm
-        name={b?.name ?? ctx.business.name}
-        accent={look.accent}
-        logoUrl={mediaUrl(look.logoPath)}
-        coverUrl={mediaUrl(look.coverPath)}
-        logoStyle={look.logoStyle}
-        logoTint={look.logoTint}
-        photos={(photos ?? []).map((p) => ({ id: p.id, url: mediaUrl(p.path)!, caption: p.caption, staff: (p.staff as unknown as { display_name: string } | null)?.display_name ?? null }))}
-        stylists={(staff ?? []).map((x) => ({ id: x.id, name: x.display_name }))}
-      />
+      <SalonProfileForm {...profile} />
+      <BrandingForm {...brand} />
     </StaffShell>
   );
 }

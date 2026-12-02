@@ -13,6 +13,8 @@ import Link from "next/link";
 import { needsDisplayName } from "@/lib/staff/names";
 import { visibleClientIds } from "@/lib/data/client-scope";
 import { featureInfo, isFeature } from "@/lib/features/catalog";
+import { setupStatus } from "@/lib/setup/status";
+import { redirect } from "next/navigation";
 import TodayView from "./TodayView";
 
 export const metadata = { title: "Today" };
@@ -21,6 +23,9 @@ export const dynamic = "force-dynamic";
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ date?: string; denied?: string; staff?: string; off?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
+  // Setup not finished: it opens by itself the first time, then Today offers to resume it.
+  const setup = ctx.staff.role === "owner" ? await setupStatus(ctx.business.id) : null;
+  if (setup && !setup.seen) redirect("/app/setup");
   const tz = ctx.business.timezone;
   const today = todayIn(tz);
   const date = isDateStr(sp.date) ? sp.date : today;
@@ -67,6 +72,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <p role="status" className="mx-auto mt-4 max-w-3xl rounded-xl border border-foreground bg-surface px-4 py-3 text-sm">
           You show up on the calendar as &ldquo;{ctx.staff.display_name}&rdquo;.{" "}
           <Link href="/app/account?name=1#name" className="font-semibold underline">Add your name</Link> so clients and coworkers know who you are.
+        </p>
+      )}
+      {setup && (
+        <p role="status" className="mx-auto mt-4 flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-foreground bg-surface px-4 py-3 text-sm">
+          <span>Your salon setup isn&apos;t finished.</span>
+          <Link href="/app/setup" className="font-semibold underline">Resume setup</Link>
         </p>
       )}
       {sp.off && isFeature(sp.off) && (
