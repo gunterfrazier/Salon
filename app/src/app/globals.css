@@ -340,6 +340,22 @@ body:has(.public-salon) .cv-badge {
     background: var(--water);
   }
 }
+/* Shop online: the Chairvana lime, so it stands apart from the berry Book buttons. */
+.salon-shop {
+  background: var(--water);
+  color: #2c182d;
+}
+/* Section tabs: the one in view in full color (lime icon in dark mode). */
+.salon-tab[aria-current="true"] {
+  color: var(--foreground);
+  @variant dark {
+    color: var(--water);
+  }
+}
+.salon-tab[aria-current="true"] span:not(.booking-stroke) {
+  color: var(--foreground);
+}
+
 /* Phones: keep the last links clear of the fixed booking bar and the home indicator. */
 @media (width < 40rem) {
   .public-salon:has(.salon-book-bar) > .salon-credit {
