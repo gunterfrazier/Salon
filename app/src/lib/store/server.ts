@@ -4,9 +4,15 @@ import { pairCode } from "../screens/pairing";
 import { mediaUrl } from "../media";
 import { cleanBuyer, cleanCart, DEFAULT_HOLD_DAYS, orderError, type ShopProduct } from "./rules";
 
+// These are illustrative thumbnails for the seeded Intensity Salon catalog.
+const demoImageSkus = new Set([
+  "OLA-3", "OLA-4", "OLA-5", "RK-ABS", "RK-ASC",
+  "MO-TR", "KN-V25", "BB-HIO", "MER-TOTE", "MER-SCR", "WB-OD",
+]);
+
 /** Products shown in the salon's online store: listed, for consumers, priced, not archived. */
-export async function shopProducts(db: SupabaseClient, businessId: string): Promise<ShopProduct[]> {
-  const { data } = await db.from("products").select("id,name,brand,variant_label,catalog_group,catalog_type,price_cents,on_hand")
+export async function shopProducts(db: SupabaseClient, businessId: string, useDemoImages = false): Promise<ShopProduct[]> {
+  const { data } = await db.from("products").select("id,name,brand,variant_label,catalog_group,catalog_type,price_cents,on_hand,sku")
     .eq("business_id", businessId).eq("storefront_listed", true).eq("archived", false).not("price_cents", "is", null)
     .order("catalog_group", { nullsFirst: false }).order("name").limit(300);
   const rows = (data ?? []).filter((p) => p.catalog_type !== "professional");
@@ -19,13 +25,23 @@ export async function shopProducts(db: SupabaseClient, businessId: string): Prom
   ]);
   const photo = new Map<string, string>();
   for (const ph of photos ?? []) if (!photo.has(ph.product_id as string)) photo.set(ph.product_id as string, ph.path as string);
+  const demoProducts = new Set<string>();
+  if (useDemoImages) {
+    const candidates = rows.filter((p) => demoImageSkus.has(p.sku) && !photo.has(p.id));
+    if (candidates.length) {
+      const { data: demoRows } = await db.from("demo_rows").select("row_id")
+        .eq("business_id", businessId).eq("tbl", "products").in("row_id", candidates.map((p) => p.id));
+      for (const row of demoRows ?? []) demoProducts.add(row.row_id);
+    }
+  }
   const reserved = new Map<string, number>();
   for (const h of held ?? []) reserved.set(h.product_id as string, (reserved.get(h.product_id as string) ?? 0) + (h.qty as number));
   return rows.map((p) => ({
     id: p.id as string, name: p.name as string, brand: p.brand as string, variant: (p.variant_label as string | null) ?? null,
     group: (p.catalog_group as string | null) ?? null, priceCents: p.price_cents as number,
     available: Number(p.on_hand) - (reserved.get(p.id as string) ?? 0),
-    photo: photo.has(p.id as string) ? mediaUrl(photo.get(p.id as string)!) : null,
+    photo: mediaUrl(photo.get(p.id)) ??
+      (demoProducts.has(p.id) ? `/demo/shop/${p.sku.toLowerCase()}.webp` : null),
   }));
 }
 
