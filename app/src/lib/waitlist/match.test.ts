@@ -11,11 +11,9 @@ const base: WaitEntry = {
   timeTo: 12 * 60,
   dateFrom: "2026-12-01",
   dateTo: "2026-12-31",
-  lastOfferedAt: null,
   lastOfferedSlots: [],
   createdAt: new Date("2026-11-26T15:00:00Z"),
 };
-const now = new Date("2026-11-27T15:00:00Z");
 
 describe("waitlist matching", () => {
   it("keeps openings on the right days, times and dates, earliest first", () => {
@@ -35,26 +33,31 @@ describe("waitlist matching", () => {
     expect(entryCriteria({ ...base, timeFrom: 0, timeTo: 1440 }, "2026-12-10").block).toBe("any");
   });
 
-  it("offers up to three openings", () => {
-    const open = ["2026-12-04", "2026-12-11", "2026-12-18", "2026-12-25"].map((date) => ({ date, minutes: 600 }));
-    expect(offerFor(base, open, now)).toHaveLength(3);
-    expect(offerFor(base, [], now)).toBeNull();
+  it("offers every matching start even when more than three open on the same day", () => {
+    const open = [540, 555, 570, 585, 600, 615].map((minutes) => ({ date: "2026-12-04", minutes }));
+    expect(offerFor(base, open)).toEqual(open);
+    expect(offerFor(base, [])).toEqual([]);
   });
 
-  it("waits a day between offers and doesn't repeat the same times", () => {
-    const open = [{ date: "2026-12-04", minutes: 600 }];
-    expect(offerFor({ ...base, lastOfferedAt: new Date(now.getTime() - 3_600_000) }, [{ date: "2026-12-11", minutes: 600 }], now)).toBeNull();
-    expect(offerFor({ ...base, lastOfferedAt: new Date(now.getTime() - 30 * 3_600_000), lastOfferedSlots: ["2026-12-04 600"] }, open, now)).toBeNull();
-    expect(offerFor({ ...base, lastOfferedAt: new Date(now.getTime() - 30 * 3_600_000), lastOfferedSlots: ["2026-12-04 600"] }, [...open, { date: "2026-12-11", minutes: 540 }], now)).toHaveLength(2);
+  it("offers new openings immediately and suppresses old or repeated starts", () => {
+    const sent = { date: "2026-12-04", minutes: 600 };
+    const newSlot = { date: "2026-12-04", minutes: 615 };
+    const request = { ...base, lastOfferedSlots: ["2026-12-04 600"] };
+    expect(offerFor(request, [sent, newSlot, newSlot])).toEqual([newSlot]);
+    expect(offerFor(request, [sent])).toEqual([]);
   });
 
-  it("is fulfilled by a later booking of one of its services in range", () => {
-    const appt = { clientId: "c1", date: "2026-12-04", serviceIds: ["color", "cut"], createdAt: new Date("2026-11-28T00:00:00Z") };
-    expect(isFulfilled(base, [appt])).toBe(true);
-    expect(isFulfilled(base, [{ ...appt, clientId: "c2" }])).toBe(false);
-    expect(isFulfilled(base, [{ ...appt, serviceIds: ["cut"] }])).toBe(false);
-    expect(isFulfilled(base, [{ ...appt, date: "2027-01-04" }])).toBe(false);
-    expect(isFulfilled(base, [{ ...appt, createdAt: new Date("2026-11-20T00:00:00Z") }])).toBe(false);
+  it("closes only for a booking that matches the full request", () => {
+    const entry = { ...base, staffId: "stylist", serviceIds: ["color", "cut"] };
+    const appt = { clientId: "c1", staffId: "stylist", date: "2026-12-04", minutes: 600, serviceIds: ["color", "cut"], createdAt: new Date("2026-11-28T00:00:00Z") };
+    expect(isFulfilled(entry, [appt])).toBe(true);
+    expect(isFulfilled(entry, [{ ...appt, clientId: "c2" }])).toBe(false);
+    expect(isFulfilled(entry, [{ ...appt, serviceIds: ["cut"] }])).toBe(false);
+    expect(isFulfilled(entry, [{ ...appt, staffId: "another" }])).toBe(false);
+    expect(isFulfilled(entry, [{ ...appt, date: "2026-12-05" }])).toBe(false);
+    expect(isFulfilled(entry, [{ ...appt, minutes: 720 }])).toBe(false);
+    expect(isFulfilled(entry, [{ ...appt, date: "2027-01-04" }])).toBe(false);
+    expect(isFulfilled(entry, [{ ...appt, createdAt: new Date("2026-11-20T00:00:00Z") }])).toBe(false);
   });
 
   it("describes the window", () => {

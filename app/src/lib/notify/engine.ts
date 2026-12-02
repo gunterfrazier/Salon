@@ -144,7 +144,7 @@ export const PLACEHOLDERS: Record<string, string> = {
   review_link: "Review page link",
   weeks: "Weeks since last visit",
   openings: "Waitlist: the open times (e.g. Fri, Dec 4 at 10 AM)",
-  waitlist_link: "Waitlist: link to book the first open time",
+  waitlist_link: "Waitlist: link to all matching times",
   forms: "Forms to fill in (e.g. New client form)",
   form_link: "Link to fill in the forms",
   stylist: "Stylist's first name",

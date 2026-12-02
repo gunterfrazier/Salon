@@ -14,20 +14,14 @@ export interface WaitEntry {
   timeTo: number;
   dateFrom: DateStr;
   dateTo: DateStr;
-  lastOfferedAt: Date | null;
   lastOfferedSlots: string[];
   createdAt: Date;
 }
 
-/** At most one offer per entry in this many hours. */
-export const OFFER_GAP_HOURS = 20;
-/** Openings listed in one offer. */
-export const OFFER_SIZE = 3;
-
 export const slotKey = (o: Opening) => `${o.date} ${o.minutes}`;
 
 /** Search criteria for an entry, starting no earlier than today. */
-export function entryCriteria(e: WaitEntry, today: DateStr): SearchCriteria {
+export function entryCriteria(e: Pick<WaitEntry, "dateFrom" | "weekdays" | "timeFrom" | "timeTo">, today: DateStr): SearchCriteria {
   return {
     weekdays: e.weekdays,
     block: e.timeFrom === 0 && e.timeTo === 1440 ? "any" : { from: e.timeFrom, to: e.timeTo },
@@ -44,23 +38,22 @@ export function matchingOpenings(e: WaitEntry, openings: Opening[]): Opening[] {
     .sort((a, b) => a.date.localeCompare(b.date) || a.minutes - b.minutes);
 }
 
-/**
- * What to offer now, or null. Offers go out at most once per OFFER_GAP_HOURS,
- * and only when at least one opening wasn't in the last offer.
- */
-export function offerFor(e: WaitEntry, openings: Opening[], now: Date): Opening[] | null {
-  const list = matchingOpenings(e, openings).slice(0, OFFER_SIZE);
-  if (!list.length) return null;
-  if (e.lastOfferedAt && now.getTime() - e.lastOfferedAt.getTime() < OFFER_GAP_HOURS * 3_600_000) return null;
-  const before = new Set(e.lastOfferedSlots);
-  if (list.every((o) => before.has(slotKey(o)))) return null;
-  return list;
+/** Every matching time the entry has not already been offered. */
+export function offerFor(e: WaitEntry, openings: Opening[]): Opening[] {
+  const seen = new Set(e.lastOfferedSlots);
+  return matchingOpenings(e, openings).filter((o) => {
+    const key = slotKey(o);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
-/** The entry is done when the client has booked any of its services inside its dates, after joining. */
-export function isFulfilled(e: WaitEntry, appts: { clientId: string; date: DateStr; serviceIds: string[]; createdAt: Date }[]): boolean {
-  return appts.some(
-    (a) => a.clientId === e.clientId && a.date >= e.dateFrom && a.date <= e.dateTo && a.createdAt >= e.createdAt && a.serviceIds.some((s) => e.serviceIds.includes(s)),
+/** Close the entry when an appointment satisfies the waiting request. */
+export function isFulfilled(e: WaitEntry, appts: (Opening & { clientId: string; staffId: string; serviceIds: string[]; createdAt: Date })[]): boolean {
+  return appts.some((a) =>
+    a.clientId === e.clientId && (!e.staffId || a.staffId === e.staffId) && a.createdAt >= e.createdAt &&
+    e.serviceIds.every((s) => a.serviceIds.includes(s)) && matchingOpenings(e, [a]).length > 0,
   );
 }
 

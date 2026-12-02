@@ -245,10 +245,9 @@ export async function scheduleBusiness(db: SupabaseClient, b: Business, now: Dat
 
   // Waitlist: close finished entries any time; offer openings outside quiet hours.
   const quiet = afterQuiet(now, tz, s.quietHours).getTime() !== now.getTime();
-  out.push(...(await waitlistOffers(db, salon, quiet ? { ...s, client: { ...s.client, waitlist: { ...s.client.waitlist, enabled: false } } } : s, now)));
-
   await queueRows(db, out);
-  return { queued: out.filter((r) => r.status === "queued").length, released };
+  const waitlistQueued = await waitlistOffers(db, salon, quiet ? { ...s, client: { ...s.client, waitlist: { ...s.client.waitlist, enabled: false } } } : s, now);
+  return { queued: waitlistQueued + out.filter((r) => r.status === "queued").length, released };
 }
 
 /**
@@ -333,7 +332,7 @@ const SUBJECT: Record<string, string> = {
   receipt: "Your receipt",
   reviewRequest: "Thanks for coming in",
   rebookNudge: "Time for your next visit?",
-  waitlistOffer: "A time opened up",
+  waitlistOffer: "Matching appointment times",
   formRequest: "Please fill out before your visit",
   sickReschedule: "Your stylist is out: pick a new time",
   walkinNext: "You're almost up",
@@ -356,6 +355,20 @@ export async function deliverQueued(db: SupabaseClient, sender: Sender, now: Dat
       await finish({ status: "skipped", error: "Too late to send" });
       tally.skipped++;
       continue;
+    }
+    if (m.template === "waitlistOffer" && m.dedupe_key?.startsWith("waitlist:")) {
+      const entryId = m.dedupe_key.split(":")[1];
+      const { data: entry, error: lookupError } = await db.from("waitlist").select("status")
+        .eq("business_id", m.business_id).eq("id", entryId).maybeSingle();
+      if (lookupError) {
+        await finish({ status: "queued", send_after: new Date(now.getTime() + 5 * 60_000).toISOString(), error: "Could not verify waitlist status" });
+        continue;
+      }
+      if (entry?.status !== "active") {
+        await finish({ status: "skipped", error: "Waitlist request closed before delivery" });
+        tally.skipped++;
+        continue;
+      }
     }
     if (m.appointment_id && ["confirmation", "reminder", "depositRequest", "depositReminder"].includes(m.template)) {
       const { data: appointment, error: lookupError } = await db.from("appointments").select("start_at,status")

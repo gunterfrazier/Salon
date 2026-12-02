@@ -16,14 +16,16 @@ const STAGES = { consult: 0, chemical: 1, treatment: 2, cut: 3, style: 4, wax: 5
  * Openings at one salon for these services, with one stylist or anyone who
  * offers them all. Same rules as online booking (hours, notice, closures).
  */
-export async function salonOpenings(b: PublicBusiness, services: PublicService[], criteria: SearchCriteria, staffId?: string | null, opts: { limit?: number; perDay?: number } = {}): Promise<Opening[]> {
+export async function salonOpenings(b: PublicBusiness, services: PublicService[], criteria: SearchCriteria, staffId?: string | null, opts: { limit?: number; perDay?: number; through?: string; now?: Date } = {}): Promise<Opening[]> {
   const ids = services.map((s) => s.id);
   const able = whoOffers(b.stylists, ids);
   const who = staffId && staffId !== "any" ? able.filter((s) => s.id === staffId) : able;
   if (!who.length) return [];
   const tz = b.timezone;
-  const today = todayIn(tz);
-  const horizonDays = b.settings.maxDaysAhead;
+  const now = opts.now ?? new Date();
+  const today = todayIn(tz, now);
+  const horizonDays = Math.min(b.settings.maxDaysAhead, opts.through ? (Date.parse(opts.through) - Date.parse(today)) / 86_400_000 : Infinity);
+  if (horizonDays < 0) return [];
   const { first, last } = searchWindow(criteria.start, today, horizonDays);
   const from = zonedToUtc(first, 0, tz);
   const to = zonedToUtc(addDays(last, 1), 0, tz);
@@ -33,7 +35,7 @@ export async function salonOpenings(b: PublicBusiness, services: PublicService[]
   const db = createAdminClient();
   for (const st of who) {
     const busy = await loadBusyRange(db, b.id, st.id, from, to);
-    for (const o of findOpenings({ services: asDoneBy(ordered, st), criteria, today, tz, hours: hoursFor(st, b.hours), isClosed, busy, now: new Date(), settings: b.settings, horizonDays, limit: opts.limit ?? 24, perDay: opts.perDay ?? 4 })) {
+    for (const o of findOpenings({ services: asDoneBy(ordered, st), criteria, today, tz, hours: hoursFor(st, b.hours), isClosed, busy, now, settings: b.settings, horizonDays, limit: opts.limit ?? 24, perDay: opts.perDay ?? 4 })) {
       seen.set(`${o.date} ${o.minutes}`, o);
     }
   }
