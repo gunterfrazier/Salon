@@ -23,7 +23,7 @@ const services: PublicService[] = [
   svc("consult", "Consultations", "Color Consultation", 0, 15, { price_type: "free", categorySort: 2 }),
 ];
 
-/** Sample salon pages for checking the design: ?v=nocover, walkin, off, long. */
+/** Sample salon pages for checking the design: ?v=logo (own transparent logo), nocover, walkin, off, long. */
 export default async function DemoSalonPage({ searchParams }: { searchParams: Promise<{ v?: string; stylist?: string }> }) {
   const { v, stylist } = await searchParams;
   const s: SalonProfile = {
@@ -31,8 +31,8 @@ export default async function DemoSalonPage({ searchParams }: { searchParams: Pr
     timezone: sampleSalon.timezone, hours: { tue: ["15:30", "19:00"], thu: ["15:30", "20:30"], fri: ["09:00", "16:00"], sat: ["07:15", "14:00"] },
     street: "123 Main St", city: "Ranburne", state: "AL", zip: "36273", phone: v === "off" ? null : "(256) 555-0100",
     about: "A modern salon for color, cuts and blowouts.", social: { instagram: "https://instagram.com/" },
-    branding: { ...EMPTY_BRANDING, logoStyle: "free", logoTint: "white", coverFocus: { x: 50, y: 30 } },
-    logoUrl: "/brand/mark-ivory.png", coverUrl: v === "nocover" ? null : "/brand/sample-salon.webp",
+    branding: { ...EMPTY_BRANDING, logoStyle: v === "logo" ? "free" : "badge", logoTint: "original", logoTransparent: v === "logo", coverFocus: { x: 50, y: 30 } },
+    logoUrl: v === "logo" ? "/brand/logo-ivory.png" : null, coverUrl: v === "nocover" ? null : "/brand/sample-salon.webp",
     photos: [], lat: null, lng: null,
     stylists: [
       { id: "k", name: "Karissa Frazier", title: "Owner and stylist", bio: "Color and cuts.", serviceIds: null, specialties: ["Balayage"], profilePublic: true, hours: null },

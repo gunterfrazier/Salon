@@ -1,5 +1,6 @@
 import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
+import { BrandMark } from "@/components/Brand";
 import { SalonLogo } from "@/components/SalonLogo";
 import Stars, { RatingSummary } from "@/components/Stars";
 import { accentStyle, coverPosition } from "@/lib/branding";
@@ -92,11 +93,17 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
           >
             <div className="@container">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-3 sm:gap-x-4">
-              {(s.logoUrl || !s.coverUrl) && (
-                <div className="flex shrink-0 items-center self-stretch border-r border-white/25 pr-3 @max-[16.5rem]:border-r-0 sm:pr-4">
-                  <SalonLogo url={s.logoUrl} name={s.name} look={s.branding} tileClass="size-16 rounded-2xl border border-white/20 bg-black/30 font-display text-2xl sm:size-20 sm:text-3xl" freeClass="h-16 w-auto max-w-[28vw] sm:h-24 sm:max-w-56" />
-                </div>
-              )}
+              {/* The salon's own logo when it's a transparent PNG; otherwise the Chairvana mark. */}
+              <div className="flex shrink-0 items-center self-stretch border-r border-white/25 pr-3 @max-[16.5rem]:border-r-0 sm:pr-4">
+                {s.logoUrl && s.branding.logoTransparent ? (
+                  <SalonLogo url={s.logoUrl} name={s.name} look={{ logoStyle: "free", logoTint: s.branding.logoTint }} tileClass="" freeClass="h-16 w-auto max-w-[28vw] sm:h-24 sm:max-w-56" />
+                ) : (
+                  <span className="flex w-16 flex-col items-center gap-1.5 sm:w-20">
+                    <BrandMark className="h-11 w-auto text-water drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)] sm:h-14" />
+                    <span className="text-xs font-semibold tracking-wide sm:text-sm">Chairvana</span>
+                  </span>
+                )}
+              </div>
               <div className="min-w-[11rem] flex-1">
                 <h1 className="text-[1.7rem] leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-4xl">{s.name}</h1>
                 <span className="booking-stroke mt-1.5 block h-1 w-14 rounded-full" aria-hidden="true" />

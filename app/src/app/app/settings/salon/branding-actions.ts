@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { branding } from "@/lib/branding";
+import { branding, pngCanBeTransparent } from "@/lib/branding";
 import { denied, getContext } from "@/lib/context";
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -38,8 +38,10 @@ export async function uploadSalonImage(form: FormData): Promise<Result> {
   } else {
     const cur = branding(b?.branding);
     const old = kind === "logo" ? cur.logoPath : cur.coverPath;
-    // A new logo: a transparent one shows on its own over the cover; others in a tile.
-    const look = kind === "logo" ? { logoStyle: form.get("transparent") === "1" ? ("free" as const) : ("badge" as const), logoTint: "original" as const } : {};
+    // A new logo: a transparent PNG shows on its own over the cover (and beside the
+    // name on the salon page); others in a tile, with the Chairvana logo there instead.
+    const transparent = kind === "logo" && form.get("transparent") === "1" && file.type === "image/png" && pngCanBeTransparent(new Uint8Array(await file.arrayBuffer()));
+    const look = kind === "logo" ? { logoStyle: transparent ? ("free" as const) : ("badge" as const), logoTint: "original" as const, logoTransparent: transparent } : {};
     const next = { ...cur, ...look, [kind === "logo" ? "logoPath" : "coverPath"]: path };
     const { error: e3 } = await ctx.supabase.from("businesses").update({ branding: next }).eq("id", ctx.business.id);
     if (e3) return { ok: false, error: "Couldn't save." };
