@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import type { Application } from "@/lib/platform/salons";
-import { approveApplication, declineApplication, setSalonStatus } from "./actions";
+import { approveApplication, declineApplication, refreshDemo, removeDemo, setSalonStatus } from "./actions";
 
 type App = Application & { decision_note: string | null; business_id: string | null };
-type Salon = { id: string; name: string; slug: string; status: string; listed: boolean; place: string; located: boolean };
+type Salon = { id: string; name: string; slug: string; status: string; listed: boolean; place: string; located: boolean; demo?: boolean };
 
 const btn = "rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50";
 
@@ -89,8 +89,33 @@ export default function AdminView({ applications, salons, mySalon, children }: {
               <span>
                 <Link href={`/s/${s.slug}`} className="font-medium underline">{s.name}</Link>
                 <span className="text-muted"> · {s.place || "no address"}{!s.located ? " · not on the map" : ""}{!s.listed ? " · hidden from search" : ""}</span>
+                {s.demo && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold">Demo data</span>}
               </span>
-              <span className="flex items-center gap-2">
+              <span className="flex flex-wrap items-center gap-2">
+                {!s.demo && (
+                  <button className={btn} disabled={pending} onClick={() => {
+                    if (!confirm(`Fill ${s.name} with sample data for testing? It adds a sample team, 40 clients, six weeks of appointments and sales, inventory and more, and turns every feature on. Only for test salons.`)) return;
+                    start(async () => {
+                      const r = await refreshDemo(s.id);
+                      setMsg(r.ok ? { ok: true, text: `${s.name} is filled with demo data.` } : { ok: false, text: r.error });
+                    });
+                  }}>Load demo data</button>
+                )}
+                {s.demo && (
+                  <>
+                    <button className={btn} disabled={pending} onClick={() => start(async () => {
+                      const r = await refreshDemo(s.id);
+                      setMsg(r.ok ? { ok: true, text: `${s.name}'s demo data is rebuilt around today.` } : { ok: false, text: r.error });
+                    })}>Refresh demo data</button>
+                    <button className={btn} disabled={pending} onClick={() => {
+                      if (!confirm(`Remove the sample team, clients, appointments and sales from ${s.name}? Its own records stay.`)) return;
+                      start(async () => {
+                        const r = await removeDemo(s.id);
+                        setMsg(r.ok ? { ok: true, text: `Demo data removed from ${s.name}.` } : { ok: false, text: r.error });
+                      });
+                    }}>Remove demo data</button>
+                  </>
+                )}
                 <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${s.status === "approved" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" : "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"}`}>{s.status}</span>
                 {s.id !== mySalon && (
                   <button className={btn} disabled={pending} onClick={() => start(async () => {
