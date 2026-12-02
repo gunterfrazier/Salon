@@ -1,5 +1,5 @@
 import { mediaUrl } from "@/lib/media";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { cleanWalkinSettings } from "@/lib/walkins/engine";
 import { lineBusinessBySlug } from "@/lib/walkins/server";
 import BookingWizard from "@/app/book/BookingWizard";
@@ -12,6 +12,7 @@ import { todayIn } from "@/lib/time/zone";
 import { loadLoyalty } from "@/lib/promo/rewards";
 import { rewardLabel } from "@/lib/promo/loyalty";
 import { accentStyle, branding } from "@/lib/branding";
+import { rolloutFor } from "@/lib/rollout";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,8 @@ export async function generateMetadata({ params }: Props) {
 export default async function SalonBookPage({ params, searchParams }: Props) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const b = await loadPublicBusiness({ slug });
-  if (!b) notFound();
+  // Not bookable online (or online booking is off): back to the salon's page.
+  if (!b) redirect(`/s/${encodeURIComponent(slug)}`);
   // Walk-ins-only salons don't take appointments online: send people to the line.
   const lb = await lineBusinessBySlug(createAdminClient(), slug);
   if (lb && cleanWalkinSettings(lb.walkin_settings).mode === "only") redirect(`/s/${b.slug}/line`);
@@ -56,6 +58,8 @@ export default async function SalonBookPage({ params, searchParams }: Props) {
     <div style={accentStyle(salonBrand)} data-booking-accent={salonBrand.accent ? "" : undefined}>
     <BookingWizard
       coverUrl={mediaUrl(salonBrand.coverPath)}
+      coverFocus={salonBrand.coverFocus}
+      layout={(await rolloutFor("guest_booking_layout", b.id)) ? "photo" : "classic"}
       referral={referral}
       salon={b.slug}
       business={{ name: b.name, timezone: b.timezone, hours: b.hours, policy: b.policy, rules: b.rules }}

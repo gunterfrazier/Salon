@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { denied, getContext } from "@/lib/context";
+import { denied, featureOff, getContext } from "@/lib/context";
 
 type Result = { ok: true } | { ok: false; error: string };
 
 export async function replyToReview(id: string, reply: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "marketing");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.messages");
   if (no) return no;
   const text = (reply ?? "").trim().slice(0, 1000);
@@ -19,6 +21,8 @@ export async function replyToReview(id: string, reply: string): Promise<Result> 
 /** Hide a public review, or show it again (only reviews the client agreed to share). */
 export async function setReviewVisible(id: string, visible: boolean): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "marketing");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.messages");
   if (no) return no;
   const { data: r } = await ctx.supabase.from("reviews").select("status,rating").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();

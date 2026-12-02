@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { denied, getContext } from "@/lib/context";
 import { catalogType } from "@/lib/inventory/stock";
 import { cleanMarkup, emptyMarkup, suggestPrice } from "@/lib/inventory/markup";
+import { recordAudit } from "@/lib/audit/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -49,8 +50,14 @@ export async function publishPrices(picks: { id: string; current: number | null;
     }
     changes.push({ id, previous_price: current, next_price: suggestion.price, cost, override_price: override, vendor, brand, line, tags });
   }
-  const { data, error } = await createAdminClient().rpc("apply_catalog_prices", { location, expected_rules: business.catalog_pricing, picks: changes });
+  const admin = createAdminClient();
+  const { data, error } = await admin.rpc("apply_catalog_prices", { location, expected_rules: business.catalog_pricing, picks: changes });
   if (error) return { ok: false as const, error: error.code === "40001" ? error.message : "Couldn't publish prices." };
+  await recordAudit(admin, {
+    businessId: location, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id, action: "catalog.prices_published",
+    subjectType: "catalog_price_batch", subjectId: String(data),
+    after: { products: changes.length, changes: changes.map((c) => ({ id: c.id, from: c.previous_price, to: c.next_price })) },
+  });
   refreshed();
   return { ok: true as const, batch: String(data) };
 }
@@ -60,8 +67,10 @@ export async function undoPrices(batch: string) {
   const no = denied(ctx, "inventory.manage");
   if (no) return no;
   if (!uuid.test(batch)) return { ok: false as const, error: "Pick a published batch." };
-  const { error } = await createAdminClient().rpc("undo_catalog_prices", { location: ctx.business.id, batch });
+  const admin = createAdminClient();
+  const { error } = await admin.rpc("undo_catalog_prices", { location: ctx.business.id, batch });
   if (error) return { ok: false as const, error: error.code === "40001" ? error.message : "Couldn't undo prices." };
+  await recordAudit(admin, { businessId: ctx.business.id, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id, action: "catalog.prices_undone", subjectType: "catalog_price_batch", subjectId: batch });
   refreshed();
   return { ok: true as const };
 }

@@ -25,7 +25,7 @@ interface Member {
   joined: boolean;
   /** Access changes just for this person. */
   permissions?: Overrides;
-  stylist: { bookable: boolean; title: string; bio?: string; color: string | null; ownColor: string | null; hours: Hours | null; serviceIds: string[] | null };
+  stylist: { bookable: boolean; title: string; bio?: string; specialties?: string[]; profilePublic?: boolean; color: string | null; ownColor: string | null; hours: Hours | null; serviceIds: string[] | null };
 }
 
 type Svc = { id: string; name: string; category: string };
@@ -516,6 +516,8 @@ function StylistSheet({ m, services, salonHours, onClose, onSaved }: { m: Member
   const [bookable, setBookable] = useState(m.stylist.bookable);
   const [title, setTitle] = useState(m.stylist.title);
   const [bio, setBio] = useState(m.stylist.bio ?? "");
+  const [specialties, setSpecialties] = useState((m.stylist.specialties ?? []).join(", "));
+  const [profilePublic, setProfilePublic] = useState(m.stylist.profilePublic !== false);
   const [color, setColor] = useState<string | null>(m.stylist.ownColor);
   const [ownHours, setOwnHours] = useState(!!m.stylist.hours);
   const [hours, setHours] = useState<Hours>(m.stylist.hours ?? salonHours);
@@ -527,7 +529,7 @@ function StylistSheet({ m, services, salonHours, onClose, onSaved }: { m: Member
 
   const save = () =>
     start(async () => {
-      const r = await saveStylistSettings(m.id, { bookable, title, bio, color, hours: ownHours ? hours : null, serviceIds: allServices ? null : [...picked] });
+      const r = await saveStylistSettings(m.id, { bookable, title, bio, specialties: specialties.split(",").map((x) => x.trim()).filter(Boolean), profilePublic, color, hours: ownHours ? hours : null, serviceIds: allServices ? null : [...picked] });
       if (r.ok) onSaved(`Saved ${m.name}'s schedule and services.`);
       else setError(r.error);
     });
@@ -552,6 +554,14 @@ function StylistSheet({ m, services, salonHours, onClose, onSaved }: { m: Member
             <label className="block text-sm">
               Short bio (shown on the salon page)
               <textarea className={`${input} mt-1 w-full`} rows={3} maxLength={500} value={bio} onChange={(e) => setBio(e.target.value)} />
+            </label>
+            <label className="block text-sm">
+              Specialties (comma-separated, up to 8)
+              <input className={`${input} mt-1 w-full`} placeholder="e.g. Blonding, Curly cuts, Extensions" value={specialties} onChange={(e) => setSpecialties(e.target.value)} />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-5 w-5" checked={profilePublic} onChange={(e) => setProfilePublic(e.target.checked)} />
+              Feature on the salon&apos;s website (team list and profile page)
             </label>
             <div>
               <p className="text-sm">Calendar color</p>

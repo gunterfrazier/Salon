@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { replyKeyword, sameSignature, twilioSignature } from "@/lib/notify/inbound";
+import { recordInboundText } from "@/lib/inbox/server";
 import { setTextingFor } from "@/lib/notify/optout";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -11,7 +12,8 @@ const twiml = () => new NextResponse('<?xml version="1.0" encoding="UTF-8"?><Res
 /**
  * Twilio calls this when a client texts the salon number. Only requests signed
  * with this account's auth token are accepted. STOP turns off "OK to text" for
- * that number everywhere; START turns it back on where it was on before.
+ * that number everywhere; START turns it back on where it was on before. Any
+ * other text lands in the Inbox of the salon the client most likely means.
  */
 export async function POST(request: NextRequest) {
   const token = (process.env.TWILIO_AUTH_TOKEN ?? "").trim();
@@ -29,6 +31,13 @@ export async function POST(request: NextRequest) {
   if ((kw === "stop" || kw === "start") && params.From) {
     const r = await setTextingFor(createAdminClient(), params.From, kw === "start");
     console.log(`[sms] ${kw} from …${params.From.slice(-4)}: ${r.changed} record(s) updated`);
+  } else if (!kw && params.From && params.Body) {
+    // Anything else is a conversation: it goes to the salon's Inbox.
+    const r = await recordInboundText(createAdminClient(), { from: params.From, body: params.Body, providerId: params.MessageSid ?? null }).catch((e) => {
+      console.error(`[sms] inbound from …${params.From.slice(-4)} not saved: ${e}`);
+      return null;
+    });
+    if (!r) console.log(`[sms] inbound from …${params.From.slice(-4)}: no matching client`);
   }
   return twiml();
 }

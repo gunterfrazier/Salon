@@ -18,7 +18,7 @@ import { formatDay, formatMinutes, formatSlot, parseHHMM, toHHMM, tzAbbrev, WEEK
 import { NEW_CLIENT_STATE } from "@/lib/ui/standing";
 import { asDoneBy, type OwnPrices } from "@/lib/staff/stylists";
 import MonthCalendar from "./MonthCalendar";
-import { dayCounts, findPublicOpenings, getTimes, joinWaitlistOnline, previewPromo, submitOnlineBooking, type OnlineBookingResult } from "./actions";
+import { dayCounts, findPublicOpenings, getTimes, joinWaitlistOnline, logBookingStep, previewPromo, submitOnlineBooking, type OnlineBookingResult } from "./actions";
 
 const bookingActions = { dayCounts, findPublicOpenings, getTimes, joinWaitlistOnline, previewPromo, submitOnlineBooking };
 export type BookingActions = typeof bookingActions;
@@ -54,7 +54,11 @@ function priceRange(s: PublicService, stylists: { serviceIds: string[] | null; o
 }
 
 export default function BookingWizard({
-  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null, coverUrl = null, demoActions }: {
+  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null, coverUrl = null, demoActions, layout = "classic", coverFocus = { x: 50, y: 40 } }: {
+  /** "photo": on phones, the salon's cover fills the screen behind a rounded booking panel. */
+  layout?: "classic" | "photo";
+  /** The part of the cover to keep in view on phones (percent from left and top). */
+  coverFocus?: { x: number; y: number };
   demoActions?: BookingActions;
   coverUrl?: string | null;
   /** The salon's web address (slug). */
@@ -80,6 +84,9 @@ export default function BookingWizard({
   const [staffId, setStaffId] = useState<string>(initialStaff ?? "any");
   const [step, setStep] = useState<Step>(initialSlot && initialPicked.length ? "details" : "services");
   const [picked, setPicked] = useState<string[]>(() => initialPicked.filter((id) => services.some((s) => s.id === id)));
+  const photo = layout === "photo";
+  /** Phones, photo layout: the full service menu opens from a compact control. */
+  const [menuOpen, setMenuOpen] = useState(() => !initialPicked.length);
   const [date, setDate] = useState<string | null>(initialSlot && initialPicked.length ? initialSlot.date : null);
   const [times, setTimes] = useState<string[] | null>(null);
   const [time, setTime] = useState<string | null>(initialSlot && initialPicked.length ? initialSlot.time : null);
@@ -105,6 +112,17 @@ export default function BookingWizard({
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Extract<OnlineBookingResult, { ok: true }> | null>(null);
+  // Pilot numbers: count each booking step once per visit (live pages only, not the demo or preview).
+  const funnelStep = done ? "booked" : step;
+  useEffect(() => {
+    if (demoActions) return;
+    const key = `chairvana.funnel.${salon}.${funnelStep}`;
+    try {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, "1");
+    } catch {}
+    void logBookingStep(salon, funnelStep, layout);
+  }, [demoActions, salon, funnelStep, layout]);
   const [loading, startLoading] = useTransition();
   const [saving, startSaving] = useTransition();
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -336,7 +354,18 @@ export default function BookingWizard({
 
   const showBookingHero = step !== "details" && !done && !joined;
   const header = (
-    <header className="mb-4">
+    <header className={photo ? "mb-4 max-sm:mb-3" : "mb-4"}>
+      {photo && showBookingHero && (
+        <div className={`flex flex-col justify-end pb-4 ${step === "when" ? "min-h-[30svh]" : "min-h-[42svh]"} text-[#f5f0e7] [text-shadow:0_1px_14px_rgb(0_0_0/0.5)] sm:hidden`}>
+          <h1 className="text-lg font-semibold wrap-anywhere">
+            {business.name}
+            <span className="booking-stroke mt-1 block h-[3px] w-9 rounded-full" aria-hidden="true" />
+          </h1>
+          <p className="mt-5 text-[2.6rem] leading-[1.02] font-extrabold tracking-tight">Book an<br />appointment</p>
+          <span className="booking-stroke mt-3 block h-1 w-14 rounded-full" aria-hidden="true" />
+        </div>
+      )}
+      <div className={photo && showBookingHero ? "max-sm:hidden" : undefined}>
       <h1 className="mb-3 text-xl font-bold tracking-tight wrap-anywhere">{business.name}</h1>
       {showBookingHero && <div className={`relative isolate flex overflow-hidden rounded-2xl bg-[#2c182d] px-5 py-5 text-[#f5f0e7] ${coverUrl ? "min-h-[clamp(12rem,68vw,16rem)] items-end sm:min-h-40" : ""}`}>
         {coverUrl && (
@@ -347,6 +376,7 @@ export default function BookingWizard({
         )}
         <p className="min-w-0 max-w-64 text-2xl leading-tight font-extrabold tracking-tight sm:text-3xl">Book an appointment</p>
       </div>}
+      </div>
       {referral && showBookingHero && (
         <p className="mt-3 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm">
           <strong>{referral.from}</strong> sent you! New clients get <strong>{referral.reward}</strong> their first visit, taken off at checkout.
@@ -422,9 +452,17 @@ export default function BookingWizard({
   }
 
   return (
-    <main className={`mx-auto max-w-5xl px-4 pt-5 lg:pb-8 ${step === "when" ? "pb-[calc(1rem+env(safe-area-inset-bottom))]" : "pb-[calc(8rem+env(safe-area-inset-bottom))]"}`}>
+    <main className={`mx-auto max-w-5xl px-4 pt-5 lg:pb-8 ${photo ? "relative isolate max-sm:px-3 max-sm:pt-[max(1.25rem,env(safe-area-inset-top))]" : ""} ${step === "when" ? "pb-[calc(1rem+env(safe-area-inset-bottom))]" : "pb-[calc(8rem+env(safe-area-inset-bottom))]"}`}>
+      {photo && showBookingHero && (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[100svh] overflow-hidden bg-[#2c182d] sm:hidden">
+          {coverUrl
+            ? <Image src={coverUrl} alt="" fill sizes="100vw" unoptimized priority className="object-cover" style={{ objectPosition: `${coverFocus.x}% ${coverFocus.y}%` }} />
+            : <BrandMark className="absolute -right-10 top-16 h-72 w-auto text-water opacity-15" />}
+          <span className="absolute inset-0 bg-linear-to-b from-[#201020]/35 via-[#201020]/40 via-45% to-background" />
+        </div>
+      )}
       {header}
-      <ol className={`mb-4 flex gap-1 text-xs sm:gap-2 sm:text-sm ${step === "when" ? "sr-only sm:not-sr-only" : ""}`} aria-label="Steps">
+      <ol className={`mb-4 flex gap-1 text-xs sm:gap-2 sm:text-sm ${step === "when" || (photo && showBookingHero) ? "max-sm:sr-only" : ""}`} aria-label="Steps">
         {(["services", "when", "details"] as Step[]).map((s, i) => (
           <li key={s} className={`flex-1 rounded-full px-1 py-1.5 text-center ${step === s ? "bg-foreground font-semibold text-background" : "bg-surface text-muted"}`} aria-current={step === s ? "step" : undefined}>
             {i + 1}. {s === "services" ? "Services" : s === "when" ? "Day & time" : "Your details"}
@@ -433,8 +471,8 @@ export default function BookingWizard({
       </ol>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8">
-      <div>
-      <h2 ref={stepHeading} tabIndex={-1} className={`mb-3 text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 ${step === "when" ? "sr-only sm:not-sr-only" : ""}`}>{step === "services" ? "Choose services" : step === "when" ? "Choose a time" : "Your details"}</h2>
+      <div className={photo && showBookingHero ? "max-sm:rounded-[1.75rem] max-sm:border max-sm:border-line max-sm:bg-surface/95 max-sm:p-4 max-sm:shadow-2xl max-sm:backdrop-blur-md" : undefined}>
+      <h2 ref={stepHeading} tabIndex={-1} className={`mb-3 text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 ${step === "when" || (photo && showBookingHero) ? "max-sm:sr-only" : ""}`}>{step === "services" ? "Choose services" : step === "when" ? "Choose a time" : "Your details"}</h2>
       {error && <p ref={detailsError} tabIndex={step === "details" ? -1 : undefined} className="mb-4 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-red-950 dark:text-red-200" role="alert">{error}</p>}
       {step === "services" && savedFav && ordered.length > 0 && (
         <section className="mb-6 rounded-2xl border-2 border-accent bg-surface p-4" aria-live="polite">
@@ -452,8 +490,19 @@ export default function BookingWizard({
         </section>
       )}
 
+      {step === "services" && photo && (
+        <button type="button" aria-expanded={menuOpen} aria-controls={`${stylistId}-menu`} onClick={() => setMenuOpen(!menuOpen)}
+          className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-muted px-4 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 sm:hidden">
+          <span className="min-w-0">
+            <span className="block text-xs text-muted">{ordered.length > 1 ? `${ordered.length} services` : "Service"}</span>
+            <span className="block font-semibold wrap-anywhere">{ordered.length ? ordered.map((x) => x.name).join(" + ") : "Choose a service"}</span>
+            {estimate && <span className="block text-xs text-muted">{duration(estimate.plan.totalMinutes)} · {estimate.plan.priceMayVary ? "From " : "Est. "}{money(estimate.priced.total)}</span>}
+          </span>
+          <span aria-hidden="true" className={`shrink-0 transition-transform ${menuOpen ? "rotate-180" : ""}`}>⌄</span>
+        </button>
+      )}
       {step === "services" && (
-        <section className="space-y-5">
+        <section id={`${stylistId}-menu`} className={`space-y-5 ${photo ? `max-sm:mt-4 ${menuOpen ? "" : "max-sm:hidden"}` : ""}`}>
           {groups.map(([cat, list]) => (
             <div key={cat}>
               <h3 className="text-sm font-semibold uppercase tracking-wide text-muted">{cat}</h3>
@@ -489,8 +538,11 @@ export default function BookingWizard({
 
       {step === "when" && (
         <>
-          <section className="space-y-3 rounded-2xl border border-line bg-surface p-3 sm:p-4" aria-label="Booking selection">
+          <section className={`space-y-3 rounded-2xl border border-line bg-surface p-3 sm:p-4 ${photo ? "max-sm:border-0 max-sm:bg-transparent max-sm:p-0" : ""}`} aria-label="Booking selection">
             <div className="border-b border-line pb-3">
+              {photo && (
+                <button type="button" onClick={() => { setMenuOpen(true); goBack(); }} className="mb-1 text-xs font-semibold text-muted underline sm:hidden">Change services</button>
+              )}
               <p className="break-words font-semibold">{ordered.map((service) => service.name).join(" + ")}</p>
               {estimate && <p className="mt-0.5 text-sm text-muted">{duration(estimate.plan.totalMinutes)} · {estimate.plan.priceMayVary ? "From " : "Est. "}{money(estimate.priced.total)}</p>}
               {selectedStylistName && <p className="mt-0.5 break-words text-sm text-muted">With {selectedStylistName}</p>}

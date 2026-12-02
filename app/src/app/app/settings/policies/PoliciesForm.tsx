@@ -101,7 +101,7 @@ export default function PoliciesForm({ initial, policy }: { initial: PolicyForm;
         )}
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface p-3 [body:has(.tabbar)_&]:bottom-16">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface p-3 [body:has(.tabbar)_&]:bottom-[5.25rem]">
         <div className="mx-auto flex max-w-2xl items-center justify-end gap-3">
           {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-muted" : "font-semibold text-red-700 dark:text-red-300"}`}>{msg.text}</p>}
           <button

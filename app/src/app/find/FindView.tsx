@@ -9,7 +9,7 @@ import { money } from "@/lib/format";
 import { formatDay, formatMinutes, toHHMM, tzAbbrev, zonedToUtc } from "@/lib/time/zone";
 import { searchArea, type AreaSearch } from "./actions";
 
-const input = "w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-base";
+const input = "min-h-11 w-full min-w-0 rounded-xl border border-muted bg-background px-3 py-2.5 text-base placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2";
 const POPULAR = ["Women's cut", "Men's cut", "Color", "Highlights", "Blowout", "Balayage", "Kids cut", "Waxing"];
 
 /** Find salons and openings near a ZIP or city. */
@@ -33,16 +33,14 @@ export default function FindView({ initialWhere, initialMiles, initialService, s
   }, []);
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 px-4 py-6">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="font-display text-4xl">Find a salon</h1>
-        <nav className="text-sm">
-          {signedIn ? <Link href="/app/me" className="underline">My appointments</Link> : <><Link href="/app/login" className="underline">Sign in</Link> · <Link href="/signup" className="underline">Create an account</Link></>}
-        </nav>
+    <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6 sm:py-12">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+        <h1 className="public-heading text-4xl font-extrabold tracking-tight sm:text-5xl">Find a salon</h1>
+        {!signedIn && <Link href="/signup" className="inline-flex min-h-11 items-center rounded-lg text-sm font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">Create an account</Link>}
       </header>
 
       <form
-        className="space-y-3 rounded-2xl border border-line bg-surface p-4"
+        className="space-y-4 rounded-2xl border border-line bg-surface p-4 sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
           run();
@@ -52,14 +50,14 @@ export default function FindView({ initialWhere, initialMiles, initialService, s
           What do you need? (optional)
           <input className={`${input} mt-1`} value={service} onChange={(e) => setService(e.target.value)} placeholder="Search services, e.g. highlights" />
         </label>
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Popular services">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Popular services">
           {POPULAR.map((p) => (
-            <button key={p} type="button" onClick={() => setService(service === p ? "" : p)} aria-pressed={service === p} className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${service === p ? "border-foreground bg-foreground text-background" : "border-line"}`}>
+            <button key={p} type="button" onClick={() => setService(service === p ? "" : p)} aria-pressed={service === p} className="public-service-chip min-h-11 rounded-full border border-line bg-background px-3 py-1.5 text-sm font-semibold hover:border-muted focus-visible:outline-2 focus-visible:outline-offset-2">
               {p}
             </button>
           ))}
         </div>
-        <div className="grid grid-cols-[1fr_8rem] gap-2">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(7rem,0.42fr)] gap-3">
           <label className="text-sm font-medium">
             Near
             <input className={`${input} mt-1`} value={where} onChange={(e) => setWhere(e.target.value)} placeholder="ZIP or City, ST" inputMode="text" />
@@ -73,13 +71,13 @@ export default function FindView({ initialWhere, initialMiles, initialService, s
         </div>
         {service.trim() && (
           <details className="text-sm">
-            <summary className="cursor-pointer underline">Days and times</summary>
+            <summary className="cursor-pointer rounded font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2">Days and times</summary>
             <div className="mt-2">
               <SearchControls criteria={criteria} onChange={setCriteria} openDays={[0, 1, 2, 3, 4, 5, 6]} zone="local time" />
             </div>
           </details>
         )}
-        <button disabled={pending || !where.trim()} className="w-full rounded-lg bg-foreground py-3 font-semibold text-background disabled:opacity-50">
+        <button disabled={pending || !where.trim()} type="submit" className="staff-primary w-full text-base">
           {pending ? "Searching…" : service.trim() ? "Find openings" : "Find salons"}
         </button>
       </form>

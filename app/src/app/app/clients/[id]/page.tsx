@@ -54,7 +54,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const items: ClientFormItem[] = (forms ?? []).map((f) => ({ id: f.id, token: f.token, title: f.title, status: f.status, createdAt: f.created_at, completedAt: f.completed_at, fields: f.fields, answers: f.answers, signature: f.signature }));
   return (
     <StaffShell current="/app/clients">
-      <ClientProfile data={data} canWaitlist={ctx.can("booking.manage")} formsSlot={<>{prepaid}<ClientForms clientId={id} forms={items} templates={templates ?? []} canEdit={ctx.can("clients.edit")} tz={ctx.business.timezone} /></>} />
+      <ClientProfile data={data} canWaitlist={ctx.can("booking.manage")} formsSlot={<>{ctx.can("inbox.use") && <a href={`/app/inbox/new?client=${id}`} className="staff-control inline-flex">Message in Inbox</a>}{prepaid}<ClientForms clientId={id} forms={items} templates={templates ?? []} canEdit={ctx.can("clients.edit")} tz={ctx.business.timezone} /></>} />
     </StaffShell>
   );
 }

@@ -87,6 +87,7 @@ export default function CatalogPricing({ products, markup, batches }: { products
               onClick={() => run(() => setStorefrontListing(product.id, !product.storefrontListed), product.storefrontListed ? "Listing disabled." : "Listing enabled.")}>
               {product.storefrontListed ? "Remove listing" : "Opt in to storefront"}
             </button>}
+            {(catalogType(product) !== "professional" || product.storefrontListed) && <a href={`/app/inventory/photos?product=${product.id}`} className={button}>Photos</a>}
           </li>
         ))}
       </ul>

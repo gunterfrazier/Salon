@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { money } from "@/lib/format";
+import { disconnectShopify, saveLinks } from "./actions";
+
+const card = "space-y-3 rounded-2xl border border-line bg-surface p-4";
+const input = "w-full rounded-lg border border-line bg-background px-3 py-2.5 text-base";
+const btn = "rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-background disabled:opacity-60";
+const primary = "rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background disabled:opacity-60";
+
+export default function StoreSettingsView({ slug, listed, links, shopify, program, notice }: {
+  slug: string | null;
+  listed: number;
+  links: { key: string; label: string; url: string; clicks: number }[];
+  shopify: { available: boolean; isOwner: boolean; connection: { domain: string; status: string; detail: string | null } | null };
+  program: { id: string; name: string; min: number; advertised: number | null; consumer: boolean }[] | null;
+  notice: string | null;
+}) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(notice);
+  const [rows, setRows] = useState(links.length ? links.map(({ key, label, url }) => ({ key, label, url })) : [{ key: "", label: "", url: "" }]);
+  const [shop, setShop] = useState("");
+
+  return (
+    <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
+      <header>
+        <h1 className="font-display text-3xl">Online store</h1>
+        <p className="text-sm text-muted">Ways to sell online. Each one is separate: use any, all or none.</p>
+      </header>
+      {msg && <p role="status" className="rounded-xl border border-line bg-surface p-3 text-sm font-semibold">{msg}</p>}
+
+      <section aria-labelledby="own-h" className={card}>
+        <h2 id="own-h" className="text-lg font-semibold">Your Chairvana shop</h2>
+        <p className="text-sm">{listed > 0 ? `${listed} product${listed === 1 ? "" : "s"} listed. Clients order online and pick up and pay at the salon.` : "Nothing listed yet. Choose products under Inventory → Online."}</p>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/app/inventory" className={btn}>Choose products</Link>
+          <Link href="/app/sell/orders" className={btn}>Online orders</Link>
+          {slug && listed > 0 && <a href={`/s/${slug}/shop`} target="_blank" rel="noreferrer" className={btn}>See your shop</a>}
+        </div>
+      </section>
+
+      <section aria-labelledby="links-h" className={card}>
+        <h2 id="links-h" className="text-lg font-semibold">Links to your other shops</h2>
+        <p className="text-sm text-muted">For merch you sell elsewhere (a print-on-demand site, for example). That site handles checkout, shipping and returns; Chairvana counts the clicks.</p>
+        <form onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await saveLinks(rows.filter((x) => x.label.trim() || x.url.trim())); setMsg(r.ok ? (r.message ?? "Saved.") : r.error); }); }} className="space-y-2">
+          {rows.map((r, i) => (
+            <div key={i} className="grid gap-2 sm:grid-cols-[12rem_1fr_auto]">
+              <input value={r.label} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} maxLength={60} placeholder="Name, e.g. Salon merch" aria-label={`Link ${i + 1} name`} className={input} />
+              <input value={r.url} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} placeholder="https://…" aria-label={`Link ${i + 1} address`} type="url" className={input} />
+              <span className="self-center text-xs text-muted">{links.find((l) => l.key === r.key)?.clicks ?? 0} clicks, 30 days</span>
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            {rows.length < 3 && <button type="button" onClick={() => setRows([...rows, { key: "", label: "", url: "" }])} className={btn}>Add a link</button>}
+            <button disabled={pending} className={primary}>Save links</button>
+          </div>
+        </form>
+      </section>
+
+      <section aria-labelledby="shopify-h" className={card}>
+        <h2 id="shopify-h" className="text-lg font-semibold">Shopify</h2>
+        <p className="text-sm text-muted">Already selling on Shopify? Connect it to show your Shopify products here. Shopify keeps handling checkout, payments, taxes and orders, and each product has one place where its stock is counted.</p>
+        {!shopify.available ? (
+          <p className="text-sm">Coming soon: Chairvana&apos;s Shopify app is waiting on approval.</p>
+        ) : shopify.connection ? (
+          <div className="space-y-2 text-sm">
+            <p><span className="font-semibold">{shopify.connection.domain}</span> · {shopify.connection.status === "active" ? "Connected" : shopify.connection.status === "uninstalled" ? "Removed in Shopify" : "Needs attention"}{shopify.connection.detail ? ` · ${shopify.connection.detail}` : ""}</p>
+            {shopify.isOwner && <button disabled={pending} onClick={() => start(async () => { const r = await disconnectShopify(); setMsg(r.ok ? (r.message ?? "Done.") : r.error); })} className={btn}>Disconnect</button>}
+          </div>
+        ) : shopify.isOwner ? (
+          <form action="/api/shopify/install" method="get" className="flex flex-wrap gap-2">
+            <label className="flex-1"><span className="sr-only">Your Shopify store address</span><input name="shop" required value={shop} onChange={(e) => setShop(e.target.value)} placeholder="your-store.myshopify.com" className={input} /></label>
+            <button className={primary}>Connect</button>
+          </form>
+        ) : <p className="text-sm">Ask the owner to connect Shopify.</p>}
+      </section>
+
+      <section aria-labelledby="program-h" className={card}>
+        <h2 id="program-h" className="text-lg font-semibold">Supplier program</h2>
+        {program === null ? (
+          <p className="text-sm text-muted">Coming later: offer approved supplier products in your shop, shipped by the supplier, with your share paid to you. It starts once supplier agreements, tax handling and fees are final.</p>
+        ) : program.length === 0 ? <p className="text-sm text-muted">No program products yet.</p> : (
+          <ul className="divide-y divide-line text-sm">
+            {program.map((p) => (
+              <li key={p.id} className="flex flex-wrap justify-between gap-2 py-2">
+                <span>{p.name}</span>
+                <span className="text-muted">{p.consumer ? `Minimum ${money(p.min)}${p.advertised ? ` · usually ${money(p.advertised)}` : ""}` : "Professional only"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </main>
+  );
+}

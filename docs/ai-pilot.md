@@ -12,7 +12,7 @@ The first release covers the staff tools and daily actions pilot in the complete
 
 ## Enable a test location
 
-1. Apply migration `0058_ai_pilot.sql` through the regular migration runner.
+1. Apply migration `0067_ai_pilot.sql` through the regular migration runner.
 2. Set `OPENAI_API_KEY` as a **server runtime secret**. For Workers, set it on the intended worker and environment. For local development, use the shell environment or the ignored `app/.env.local`. Optionally set `OPENAI_MODEL` to a model that supports Responses structured outputs. The default is `gpt-4.1-mini`.
 3. As the location owner, open **AI tools** and choose **Enable AI**. Grant **Use AI tools** to individual staff or roles in **Team** as needed. Each task also checks access to its underlying staff workflow. **Pause AI** stops new drafts at that location.
 

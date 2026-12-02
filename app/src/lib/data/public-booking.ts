@@ -1,4 +1,6 @@
 import "server-only";
+import { featuresOf } from "../features/server";
+import { withoutDeposits } from "../features/effects";
 import { bookingSettings, type BookingSettings, type Hours } from "../booking/availability";
 import type { ServiceRow } from "../booking/build";
 import type { StoredMethods } from "../payments/settings";
@@ -39,7 +41,7 @@ export async function loadPublicBusiness(sel: { slug?: string | null; id?: strin
   const admin = createAdminClient();
   let q = admin
     .from("businesses")
-    .select("id,slug,name,timezone,business_hours,policy_settings,pricing_rules,booking_settings,payment_methods,holidays");
+    .select("id,slug,name,timezone,business_hours,policy_settings,pricing_rules,booking_settings,payment_methods,holidays,features,group_id");
   // Public pages only show approved salons; a client's own link (e.g. a sick-day reschedule) works for any.
   if (!sel.anyStatus) q = q.eq("status", "approved");
   if (sel.id) q = q.eq("id", sel.id);
@@ -47,6 +49,9 @@ export async function loadPublicBusiness(sel: { slug?: string | null; id?: strin
   const { data: rows } = await q.order("created_at").limit(2);
   if (!rows?.length || (!sel.id && !sel.slug && rows.length > 1)) return null;
   const b = rows[0];
+  const features = await featuresOf(b.id, admin);
+  // Booking by the salon's link needs online booking on; a client's own links (by id) keep working.
+  if (!sel.id && !sel.anyStatus && !features.has("online_booking")) return null;
   const { data: staff } = await admin.from("staff").select(STAFF_COLS).eq("business_id", b.id).order("created_at");
   // Public pages list only stylists clients may book online; a client's own link (anyStatus) keeps their stylist.
   const all = toStylists((staff ?? []) as StaffRow[]);
@@ -58,7 +63,7 @@ export async function loadPublicBusiness(sel: { slug?: string | null; id?: strin
     name: b.name,
     timezone: b.timezone,
     hours: b.business_hours as Hours,
-    policy: b.policy_settings as PolicySettings,
+    policy: features.has("deposits") ? (b.policy_settings as PolicySettings) : withoutDeposits(b.policy_settings as PolicySettings),
     rules: (b.pricing_rules as { bundles?: BundleRule[] })?.bundles ?? [],
     settings: bookingSettings(b.booking_settings),
     paymentMethods: b.payment_methods as StoredMethods,

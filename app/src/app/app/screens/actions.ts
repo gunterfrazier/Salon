@@ -2,7 +2,7 @@
 
 import { screenPhotoError, screenPhotoExtension } from "@/lib/screens/photo-upload";
 import { revalidatePath } from "next/cache";
-import { getContext } from "@/lib/context";
+import { featureOff, getContext } from "@/lib/context";
 import { cleanPlaylist, cleanSettings, fromTemplate, TEMPLATES } from "@/lib/screens/slides";
 import { newKey, normalizeCode, sha256 } from "@/lib/screens/pairing";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -52,6 +52,8 @@ export async function screenClientCard(id: string): Promise<CardData | null> {
 type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
 function canManage(ctx: Awaited<ReturnType<typeof getContext>>): { ok: false; error: string } | null {
+  const off = featureOff(ctx, "screens");
+  if (off) return off;
   return ctx.can("settings.salon") ? null : { ok: false, error: "Your access doesn't include setting up screens." };
 }
 

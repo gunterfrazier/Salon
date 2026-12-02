@@ -232,7 +232,7 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
         Delete this screen
       </button>
 
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-surface p-3 md:bottom-0 md:left-40 lg:left-48">
+      <div className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-surface p-3 md:bottom-0 md:left-40 lg:left-48">
         <div className="mx-auto flex max-w-3xl items-center justify-end gap-3">
           {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "text-sm text-muted" : "staff-error"}>{msg.text}</p>}
           <button className="staff-primary" disabled={pending} onClick={save}>{pending ? "Publishing…" : "Publish playlist"}</button>

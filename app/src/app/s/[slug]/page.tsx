@@ -56,6 +56,8 @@ export default async function SalonPage({ params, searchParams }: Props) {
     pref = { business: data?.preferred_business_id ?? null, staff: data?.preferred_staff_id ?? null };
   }
   const focus = s.stylists.find((x) => x.id === sp.stylist) ?? null;
+  // Stylists whose public profile the salon turned off still take bookings; they're just not featured.
+  const team = s.stylists.filter((x) => x.profilePublic);
   const address = [s.street, [s.city, s.state].filter(Boolean).join(", "), s.zip].filter(Boolean).join(" ");
   const map = address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name} ${address}`)}` : null;
   const tz = tzAbbrev(new Date(), s.timezone);
@@ -66,7 +68,10 @@ export default async function SalonPage({ params, searchParams }: Props) {
   const walk = lb ? cleanWalkinSettings(lb.walkin_settings) : null;
   const line = lb && walk && walk.mode !== "off" ? await loadLine(createAdminClient(), lb).catch(() => null) : null;
   const only = walk?.mode === "only";
-  const book = (q = "") => (only ? `/s/${s.slug}/line${q}` : `/s/${s.slug}/book${q}`);
+  // Online booking (or the online line) turned off: point guests to a call instead.
+  const canBook = only ? !!lb : s.bookingOpen;
+  const tel = s.phone ? `tel:${s.phone.replace(/[^\d+]/g, "")}` : null;
+  const book = (q = "") => (!canBook ? tel ?? "#details" : only ? `/s/${s.slug}/line${q}` : `/s/${s.slug}/book${q}`);
 
   const reviews = await loadPublicReviews(createAdminClient(), s.id).catch(() => null);
   const rated = reviews && reviews.summary.count > 0 ? reviews : null;
@@ -116,7 +121,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
           )}
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <Link href={book(focus ? `?staff=${focus.id}` : "")} className={`inline-flex min-h-11 items-center rounded-xl px-5 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${s.branding.accent ? "bg-accent text-on-accent" : "bg-foreground text-background"}`}>
-              {only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
+              {!canBook ? "Call to book" : only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
             </Link>
             {line && !only && walk?.joinOnline && <Link href={`/s/${s.slug}/line`} className="rounded-full border border-line px-5 py-3 text-sm">Walk in: {line.anyone.wait}</Link>}
             {pref && <PreferButton businessId={s.id} label="Make this my salon" active={pref.business === s.id} />}
@@ -128,9 +133,11 @@ export default async function SalonPage({ params, searchParams }: Props) {
       <nav aria-label="On this page" className="sticky top-0 z-30 border-b border-line bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-2xl gap-6 px-4 text-sm">
           <a href="#services" className="border-b-2 border-foreground py-3 font-semibold">Services</a>
-          {s.photos.length > 0 && <a href="#portfolio" className="py-3 text-muted hover:text-foreground">Portfolio</a>}
+          {(s.photos.length > 0 || s.stories.length > 0) && <a href="#portfolio" className="py-3 text-muted hover:text-foreground">Our work</a>}
           {rated && <a href="#reviews" className="py-3 text-muted hover:text-foreground">Reviews</a>}
           {s.stylists.length > 1 && <a href="#team" className="py-3 text-muted hover:text-foreground">Team</a>}
+          {s.shopOpen && <Link href={`/s/${s.slug}/shop`} className="py-3 text-muted hover:text-foreground">Shop</Link>}
+          {s.shopLinks.map((l) => <a key={l.key} href={`/s/${s.slug}/go/${l.key}`} rel="noopener" className="py-3 text-muted hover:text-foreground">{l.label} ↗</a>)}
           <a href="#details" className="py-3 text-muted hover:text-foreground">Details</a>
         </div>
       </nav>
@@ -152,9 +159,9 @@ export default async function SalonPage({ params, searchParams }: Props) {
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
                     <span className="text-right font-mono text-sm font-semibold">{x.price_type === "free" ? "Free" : `${money(x.price_cents)}${x.price_type === "starting_at" ? "+" : ""}`}</span>
-                    <Link href={book(`?services=${x.id}${focus ? `&staff=${focus.id}` : ""}`)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Book ${x.name}`}>
+                    {canBook && <Link href={book(`?services=${x.id}${focus ? `&staff=${focus.id}` : ""}`)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Book ${x.name}`}>
                       Book
-                    </Link>
+                    </Link>}
                   </span>
                 </li>
               ))}
@@ -164,23 +171,43 @@ export default async function SalonPage({ params, searchParams }: Props) {
         {services.length === 0 && <p className="text-sm text-muted">Services coming soon.</p>}
       </section>
 
-      {s.stylists.length > 1 && (
+      {team.length > 1 && (
         <section id="team" className="scroll-mt-14">
           <h2 className="font-display text-2xl">Team</h2>
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {s.stylists.map((x) => (
+            {team.map((x) => (
               <li key={x.id} className={`flex gap-3 rounded-2xl border bg-surface p-3 ${focus?.id === x.id ? "border-foreground" : "border-line"}`}>
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-background font-semibold">{x.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
                 <span className="min-w-0">
                   <span className="block font-semibold">{x.name}</span>
                   {x.title && <span className="block text-sm text-muted">{x.title}</span>}
                   {x.bio && <span className="mt-1 block text-sm">{x.bio}</span>}
+                  {x.specialties.length > 0 && <span className="mt-1 block text-xs text-muted">{x.specialties.join(" · ")}</span>}
                   <span className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-                    <Link href={book(`?staff=${x.id}`)} className="font-semibold underline">Book</Link>
+                    {canBook && <Link href={book(`?staff=${x.id}`)} className="font-semibold underline">Book</Link>}
+                    <Link href={`/s/${s.slug}/stylists/${x.id}`} className="underline">Profile</Link>
                     <Link href={`/s/${s.slug}?stylist=${x.id}#services`} className="underline">Services</Link>
                     {pref && <PreferButton businessId={s.id} staffId={x.id} label={`Make ${x.name.split(" ")[0]} my stylist`} active={pref.staff === x.id} />}
                   </span>
                 </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {s.stories.length > 0 && (
+        <section id={s.photos.length ? undefined : "portfolio"} className="scroll-mt-14 space-y-3">
+          <h2 className="font-display text-2xl">Featured looks</h2>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {s.stories.map((st) => (
+              <li key={st.slug}>
+                <Link href={`/s/${s.slug}/looks/${st.slug}`} className="group block space-y-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- salon's own photos */}
+                  <img src={st.afterUrl} alt={st.title} className="aspect-[4/5] w-full rounded-2xl object-cover transition group-hover:scale-[1.02]" loading="lazy" />
+                  <span className="block font-semibold">{st.title}</span>
+                  {st.staffId && <span className="block text-xs text-muted">by {s.stylists.find((x) => x.id === st.staffId)?.name ?? s.name}</span>}
+                </Link>
               </li>
             ))}
           </ul>
@@ -275,7 +302,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
         <Link href={book(focus ? `?staff=${focus.id}` : "")} className="booking-continue block min-h-11 rounded-xl py-3 text-center font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
-          {only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
+          {!canBook ? "Call to book" : only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
         </Link>
       </div>
       <SiteFooter />

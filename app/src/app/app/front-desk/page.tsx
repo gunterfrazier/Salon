@@ -1,118 +1,154 @@
 import Link from "next/link";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
-import { Icon } from "@/components/TabBar";
 import { StaffShell } from "@/components/StaffShell";
-import { calendarStaff } from "@/lib/data/calendar";
-import { addDays, formatTime, todayIn, zonedToUtc } from "@/lib/time/zone";
 import { requirePermission } from "@/lib/context";
+import { calendarStaff } from "@/lib/data/calendar";
+import { unreadCount } from "@/lib/inbox/server";
+import { posData } from "@/lib/sell/pos";
+import { toStylists } from "@/lib/staff/stylists";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { addDays, formatDay, formatTime, isDateStr, todayIn, zonedToUtc } from "@/lib/time/zone";
+import SellView from "../sell/SellView";
+import { CheckInButton, CheckoutTabs } from "./DeskParts";
 
 export const metadata = { title: "Front desk" };
 export const dynamic = "force-dynamic";
 
 const card = "rounded-2xl border border-line bg-surface p-4 sm:p-5";
 const btn = "staff-control";
+const STATUS: Record<string, string> = { pending: "Deposit due", booked: "Booked", confirmed: "Confirmed", checked_in: "Checked in", in_service: "In the chair", completed: "Done", no_show: "No-show" };
 
-/** For the salon's own devices: the check-in kiosk and the screens around the salon. */
-export default async function FrontDeskPage() {
+type Row = { id: string; start_at: string; end_at: string; status: string; staff_id: string; clients: { first_name: string; last_name: string | null } | null; appointment_services: { services: { name: string } | null }[] };
+
+/** The desk's screen: the day's schedule beside checkout, and a register for walk-up sales. */
+export default async function FrontDeskPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
   const ctx = await requirePermission(["booking.manage", "calendar.all"]);
-  const kiosk = ctx.can("booking.manage");
-  const manage = ctx.can("settings.salon");
   const tz = ctx.business.timezone;
-  const date = todayIn(tz);
+  const today = todayIn(tz);
+  const sp = await searchParams;
+  const date = isDateStr(sp.date) ? sp.date : today;
   const start = zonedToUtc(date, 0, tz).toISOString();
   const end = zonedToUtc(addDays(date, 1), 0, tz).toISOString();
-  const [screenResult, appointments] = await Promise.all([
-    ctx.supabase.from("screens").select("id,name,audience").eq("business_id", ctx.business.id).order("sort").order("created_at"),
-    (async () => {
-      const allowed = (await calendarStaff(ctx)).filter((staff) => ctx.can("calendar.all") || staff.id === ctx.staff.id);
-      if (!allowed.length) return { data: [], error: null };
-      return ctx.supabase.from("appointments")
-        .select("id,start_at,status,clients(first_name,last_name),appointment_services(services(name))")
-        .eq("business_id", ctx.business.id).in("staff_id", allowed.map((staff) => staff.id))
-        .lt("start_at", end).gt("end_at", start)
-        .in("status", ["booked", "confirmed", "checked_in", "in_service", "pending"]).order("start_at");
-    })().catch(() => ({ data: null, error: true })),
-  ]);
-  const screens = screenResult.data ?? [];
-  const rows = (appointments.data ?? []) as unknown as { id: string; start_at: string; status: string; clients: { first_name: string; last_name: string | null } | null; appointment_services: { services: { name: string } | null }[] }[];
-  const arrivals = rows.filter((row) => ["booked", "confirmed", "pending"].includes(row.status));
-  const visits = rows.filter((row) => ["checked_in", "in_service"].includes(row.status));
+  // Everyone whose book this person may see, including people not taking new bookings: their visits still happen.
+  const staff = (await calendarStaff(ctx)).filter((s) => ctx.can("calendar.all") || s.id === ctx.staff.id);
+  const colors = new Map(toStylists(staff, { includeUnbookable: true }).map((s) => [s.id, s.color]));
+  const names = new Map(staff.map((s) => [s.id, { name: s.display_name, color: colors.get(s.id) ?? null }]));
+  const admin = createAdminClient();
+  const canSell = ctx.can("sell");
   const canCheckout = ctx.can("checkout");
+  const [appts, pos, approvalsWaiting, unread, timeOff, pickups] = await Promise.all([
+    staff.length
+      ? ctx.supabase.from("appointments").select("id,start_at,end_at,status,staff_id,clients(first_name,last_name),appointment_services(services(name))")
+        .eq("business_id", ctx.business.id).in("staff_id", staff.map((s) => s.id)).lt("start_at", end).gt("end_at", start)
+        .in("status", ["pending", "booked", "confirmed", "checked_in", "in_service", "completed", "no_show"]).order("start_at")
+      : Promise.resolve({ data: [], error: null }),
+    canSell ? posData(ctx) : Promise.resolve(null),
+    ctx.can("approvals.decide") ? admin.from("approvals").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).eq("status", "pending").then((r) => r.count ?? 0) : Promise.resolve(null),
+    ctx.can("inbox.use") ? unreadCount(admin, ctx.business.id, ctx.staff.id).catch(() => 0) : Promise.resolve(null),
+    ctx.can("time.manage") ? admin.from("staff_time_off_requests").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).eq("status", "pending").then((r) => r.count ?? 0) : Promise.resolve(null),
+    canSell ? admin.from("shop_orders").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).in("status", ["reserved", "ready"]).then((r) => r.count ?? 0) : Promise.resolve(null),
+  ]);
+  const rows = ((appts.data ?? []) as unknown as Row[]);
+  const ready = rows.filter((r) => ["checked_in", "in_service"].includes(r.status));
+  const who = (r: Row) => (r.clients ? [r.clients.first_name, r.clients.last_name].filter(Boolean).join(" ") : "Client");
+  const services = (r: Row) => r.appointment_services.map((l) => l.services?.name).filter(Boolean).join(" + ") || "Appointment";
+  const open = (r: Row) => `/app/calendar?date=${date}&view=day&appointment=${r.id}`;
+  const attention = [
+    approvalsWaiting !== null && { href: "/app/approvals", label: "Approvals waiting", count: approvalsWaiting },
+    unread !== null && { href: "/app/inbox", label: "Unread messages", count: unread },
+    timeOff !== null && { href: "/app/shifts", label: "Time off to review", count: timeOff },
+    pickups !== null && { href: "/app/sell/orders", label: "Online orders to pick up", count: pickups },
+  ].filter((x): x is { href: string; label: string; count: number } => !!x && x.count > 0);
+
+  const visits = ready.length === 0 ? (
+    <p className={`${card} text-sm text-muted`}>No one is waiting to check out. Check a client in from the schedule, or sell products and gift cards to anyone in the other tab.</p>
+  ) : (
+    <ul className={`${card} divide-y divide-line`}>
+      {ready.map((r) => (
+        <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+          <div className="min-w-0">
+            <p className="font-semibold">{who(r)}</p>
+            <p className="text-sm text-muted">{services(r)} · {names.get(r.staff_id)?.name ?? "Stylist"}</p>
+          </div>
+          <Link href={open(r)} className="staff-primary" aria-label={`Check out ${who(r)}`}>{canCheckout ? "Check out" : "Open visit"}</Link>
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <StaffShell current="/app/front-desk">
-      <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
-        <StaffPageHeader title="Front desk" description="Arrivals and visits for today" actions={kiosk && (
-          <Link href="/app/walkins" className="staff-primary">Walk-ins</Link>
-        )} />
-        {kiosk && (
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-4">
+        <StaffPageHeader title="Front desk" description={date === today ? "Today" : formatDay(date, { weekday: "long", month: "long", day: "numeric" })} actions={
           <div className="flex flex-wrap gap-2">
+            <Link href={`/app/calendar?date=${date}&view=day&staff=all`} className="staff-primary">New booking</Link>
+            <Link href="/app/walkins" className={btn}>Walk-ins</Link>
             <Link href="/app/waitlist" className={btn}>Waitlist</Link>
             {ctx.can("ai.use") && <Link href="/app/ai" className={btn}>AI tools</Link>}
           </div>
-        )}
-        {appointments.error ? <p role="alert" className="staff-error">Couldn’t load today’s visits. <Link href="/app/calendar" className="underline">Open Calendar</Link> to try there.</p> : (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {[{ title: "Arrivals", rows: arrivals }, { title: "Checked in and in service", rows: visits }].map((group) => (
-              <section key={group.title} className={card} aria-label={group.title}>
-                <h2 className="text-lg font-bold">{group.title}</h2>
-                {group.rows.length ? <ul className="mt-2 divide-y divide-line">
-                  {group.rows.map((appointment) => {
-                    const client = appointment.clients ? [appointment.clients.first_name, appointment.clients.last_name].filter(Boolean).join(" ") : "Client";
-                    const arrived = ["checked_in", "in_service"].includes(appointment.status);
-                    const action = appointment.status === "pending" ? "Review deposit" : arrived ? canCheckout ? "Check out" : "View visit" : kiosk ? "Check in" : "View visit";
-                    return <li key={appointment.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold wrap-anywhere">{client}</p>
-                        <p className="text-sm text-muted">{formatTime(new Date(appointment.start_at), tz)} · {appointment.appointment_services.map((line) => line.services?.name).filter(Boolean).join(" + ") || "Appointment"}</p>
-                        {appointment.status === "pending" && <p className="text-sm font-semibold">Pending deposit</p>}
-                      </div>
-                      <Link href={`/app/calendar?date=${date}&view=day&appointment=${appointment.id}`} aria-label={`${action} · ${client}`} className={btn}>{action}</Link>
-                    </li>;
-                  })}
-                </ul> : <p className="mt-2 text-sm text-muted">{group.title === "Arrivals" ? "No arrivals to review today." : "No visits waiting for checkout."}</p>}
-              </section>
+        } />
+
+        {attention.length > 0 && (
+          <section aria-label="Needs attention" className="grid gap-3 sm:grid-cols-4">
+            {attention.map((a) => (
+              <Link key={a.href} href={a.href} className={`${card} block hover:bg-background`}>
+                <span className="block font-display text-3xl tabular-nums">{a.count}</span>
+                <span className="text-sm font-semibold">{a.label}</span>
+              </Link>
             ))}
-          </div>
+          </section>
         )}
-        <details className={card}>
-          <summary className="cursor-pointer font-semibold focus-visible:outline-2">Kiosk and displays</summary>
-          <div className="mt-3 space-y-4">
-            {kiosk && (
-              <section className={`${card} flex flex-wrap items-center gap-4`}>
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-water text-[#2c182d]"><Icon name="book" /></span>
-                <div className="min-w-0 flex-1 basis-52">
-                  <h2 className="text-lg font-semibold">Check-in kiosk</h2>
-                  <p className="text-sm text-muted">Clients can check in and complete outstanding forms on this device.</p>
-                </div>
-                <Link href="/app/kiosk" className="inline-flex min-h-11 items-center rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent">Open kiosk</Link>
-              </section>
-            )}
-            <section className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-lg font-semibold">Screens</h2>
-                {manage && <Link href="/app/screens" className={`${btn} bg-surface`}>Set up screens</Link>}
-              </div>
-              {screens.length ? (
-                <ul className="grid gap-3 sm:grid-cols-2">
-                  {screens.map((s) => (
-                    <li key={s.id} className={card}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="break-words font-semibold">{s.name}</p>
-                        <p className="rounded-full bg-background px-2 py-1 text-xs font-semibold text-muted">{s.audience === "staff" ? "Staff only" : "Public"}</p>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
+          <section aria-labelledby="schedule-h" className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="schedule-h" className="text-lg font-bold">Schedule</h2>
+              <nav aria-label="Day" className="flex flex-wrap gap-2 text-sm">
+                <Link href={`/app/front-desk?date=${addDays(date, -1)}`} className={btn} aria-label="Previous day">←</Link>
+                {date !== today && <Link href="/app/front-desk" className={btn}>Today</Link>}
+                <Link href={`/app/front-desk?date=${addDays(date, 1)}`} className={btn} aria-label="Next day">→</Link>
+                <Link href={`/app/calendar?date=${date}&view=day&staff=all`} className={btn}>Full calendar</Link>
+              </nav>
+            </div>
+            {appts.error ? <p role="alert" className="staff-error">Couldn’t load the schedule. <Link href="/app/calendar" className="underline">Open Calendar</Link> to try there.</p> : rows.length === 0 ? (
+              <p className={`${card} text-sm text-muted`}>Nothing booked{date === today ? " today" : " this day"}.</p>
+            ) : (
+              <ol className={`${card} divide-y divide-line`}>
+                {rows.map((r) => {
+                  const s = names.get(r.staff_id);
+                  const arrived = ["checked_in", "in_service"].includes(r.status);
+                  const upcoming = ["booked", "confirmed"].includes(r.status);
+                  return (
+                    <li key={r.id} className={`flex flex-wrap items-center gap-3 py-3 ${["completed", "no_show"].includes(r.status) ? "opacity-60" : ""}`}>
+                      <span className="w-20 shrink-0 text-sm tabular-nums">{formatTime(new Date(r.start_at), tz)}<span className="block text-xs text-muted">{formatTime(new Date(r.end_at), tz)}</span></span>
+                      <span aria-hidden className="h-10 w-1 shrink-0 rounded-full" style={{ background: s?.color ?? "currentColor" }} />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold wrap-anywhere">{who(r)}</p>
+                        <p className="text-sm text-muted">{services(r)} · {s?.name ?? "Stylist"}</p>
                       </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Link href={`/app/screens/${s.id}/play`} className={btn}>Open on this device</Link>
-                        <Link href={`/app/screens/${s.id}/remote`} className={btn}>Remote</Link>
+                      <span className="rounded-full bg-background px-2 py-1 text-xs font-semibold">{STATUS[r.status] ?? r.status}</span>
+                      <div className="flex flex-wrap gap-2">
+                        {upcoming && ctx.can("booking.manage") && <CheckInButton id={r.id} label={who(r)} />}
+                        {arrived && <Link href={open(r)} className="staff-primary">{canCheckout ? "Check out" : "Open"}</Link>}
+                        {r.status === "pending" && <Link href={open(r)} className={btn}>Review deposit</Link>}
+                        {r.status === "completed" && <Link href={`/app/receipt?appointment=${r.id}`} className={btn}>Receipt</Link>}
+                        {!["completed", "no_show"].includes(r.status) && <Link href={`/app/print/appointment-card?appointment=${r.id}`} className={btn} aria-label={`Appointment card for ${who(r)}`}>Card</Link>}
+                        {!arrived && r.status !== "pending" && <Link href={open(r)} className={btn}>Open</Link>}
                       </div>
                     </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className={`${card} text-sm text-muted`}>{manage ? "No screens yet. Set up a front-window sign, a waiting-area TV or a stylist station under Screens." : "No screens set up yet. Ask the salon owner."}</p>
-              )}
-            </section>
-          </div>
-        </details>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+
+          <section aria-labelledby="checkout-h" className="space-y-3">
+            <h2 id="checkout-h" className="text-lg font-bold">Checkout</h2>
+            {pos ? (
+              <CheckoutTabs ready={ready.length} visits={visits} pos={<SellView embedded products={pos.products} clients={pos.clients} templates={pos.templates} methods={pos.methods} />} />
+            ) : visits}
+          </section>
+        </div>
       </main>
     </StaffShell>
   );

@@ -3,6 +3,7 @@ import { requirePermission } from "@/lib/context";
 import { loadReport } from "@/lib/data/reports";
 import { previousRange } from "@/lib/reports/build";
 import { todayIn, zoneLabel } from "@/lib/time/zone";
+import ReportsNav from "./ReportsNav";
 import ReportView from "./ReportView";
 import AccountsForm from "./AccountsForm";
 import { cleanAccounts } from "@/lib/reports/journal";
@@ -23,6 +24,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   ]);
   return (
     <StaffShell current="/app/reports">
+      <ReportsNav current="/app/reports" />
       <ReportView r={report} prev={prev} range={r.key} zone={zoneLabel(tz)} />
       {ctx.can("settings.payments") && <AccountsForm initial={cleanAccounts(acct?.accounting as Record<string, unknown> | null)} />}
     </StaffShell>

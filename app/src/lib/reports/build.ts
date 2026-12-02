@@ -80,6 +80,8 @@ export interface Report {
   byWeekday: { day: number; visits: number; minutes: number }[];
   byHour: { hour: number; visits: number }[];
   utilization: number | null;
+  /** The minutes behind utilization: hands-on booked, and open salon time. */
+  utilizationMinutes: { booked: number; open: number };
   daily: { date: string; collected: number; sales: number; visits: number }[];
 }
 
@@ -228,6 +230,7 @@ export function buildReport(i: ReportInput): Report {
     byWeekday,
     byHour: [...byHour.entries()].map(([hour, visits]) => ({ hour, visits })).sort((a, b) => a.hour - b.hour),
     utilization: openMinutes > 0 ? bookedMinutes / openMinutes : null,
+    utilizationMinutes: { booked: bookedMinutes, open: openMinutes },
     daily: [...daily.values()],
   };
 }

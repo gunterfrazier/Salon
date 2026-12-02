@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getContext } from "@/lib/context";
 import { createSalonFromApplication, isPlatformAdmin, type Application } from "@/lib/platform/salons";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { loadRollout, type RolloutKey } from "@/lib/rollout";
 
 type Result = { ok: true; slug?: string } | { ok: false; error: string };
 
@@ -58,6 +59,41 @@ export async function setSalonStatus(businessId: string, status: "approved" | "s
   if (!ctx) return { ok: false, error: "Only platform admins can do this." };
   if (businessId === ctx.business.id && status === "suspended") return { ok: false, error: "You can't suspend your own salon here." };
   const { error } = await createAdminClient().from("businesses").update({ status }).eq("id", businessId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/app/admin");
+  return { ok: true };
+}
+
+const ROLLOUT_KEYS = ["onboarding_wizard", "guest_booking_layout"] as const;
+const isKey = (k: string): k is RolloutKey => (ROLLOUT_KEYS as readonly string[]).includes(k);
+
+/**
+ * Turn an experience off, on for pilot salons, or on for everyone. Turning it
+ * off keeps everything salons already set up; turning it back on restores it.
+ */
+export async function setRollout(key: string, mode: string, newSalons: boolean): Promise<Result> {
+  const ctx = await admin();
+  if (!ctx) return { ok: false, error: "Only platform admins can do this." };
+  if (!isKey(key) || !["off", "pilot", "all"].includes(mode)) return { ok: false, error: "That isn't a rollout setting." };
+  const db = createAdminClient();
+  const now = await loadRollout(key, db);
+  const { error } = await db.from("platform_rollout").upsert({ key, mode, new_salons: !!newSalons, pilot_business_ids: now.pilot, updated_by: ctx.user.email, updated_at: new Date().toISOString() });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/app/admin");
+  return { ok: true };
+}
+
+/** Add a salon to a pilot, or take it out. */
+export async function setPilotSalon(key: string, businessId: string, on: boolean): Promise<Result> {
+  const ctx = await admin();
+  if (!ctx) return { ok: false, error: "Only platform admins can do this." };
+  if (!isKey(key)) return { ok: false, error: "That isn't a rollout setting." };
+  const db = createAdminClient();
+  const { data: b } = await db.from("businesses").select("id").eq("id", businessId).maybeSingle();
+  if (!b) return { ok: false, error: "That salon wasn't found." };
+  const now = await loadRollout(key, db);
+  const pilot = on ? [...new Set([...now.pilot, businessId])] : now.pilot.filter((id) => id !== businessId);
+  const { error } = await db.from("platform_rollout").upsert({ key, mode: now.mode, new_salons: now.newSalons, pilot_business_ids: pilot, updated_by: ctx.user.email, updated_at: new Date().toISOString() });
   if (error) return { ok: false, error: error.message };
   revalidatePath("/app/admin");
   return { ok: true };

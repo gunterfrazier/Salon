@@ -1,4 +1,5 @@
 import { OPTED_OUT_ERROR } from "./inbound";
+import { featuresOf } from "../features/server";
 import { setTextingFor } from "./optout";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientStanding } from "../policy/flags";
@@ -108,6 +109,11 @@ export function contactFor(b: Business, staffId: string | null | undefined): Con
   return m && (m.phone || m.email || m.push) ? m : b.staff;
 }
 
+/** Appointment reminders turned off for the salon: no reminders are scheduled (confirmations still go). */
+function withoutRemindersIfOff<T extends { client: { reminders: unknown[] } }>(settings: T, features: Set<string>): T {
+  return features.has("reminders") ? settings : { ...settings, client: { ...settings.client, reminders: [] } };
+}
+
 export async function loadBusinesses(db: SupabaseClient, siteUrl: string, onlyId?: string): Promise<Business[]> {
   let q = db.from("businesses").select("id,slug,name,timezone,notification_settings,payment_methods,policy_settings");
   if (onlyId) q = q.eq("id", onlyId);
@@ -121,7 +127,7 @@ export async function loadBusinesses(db: SupabaseClient, siteUrl: string, onlyId
     for (const m of staff ?? []) team.set(m.id, { id: m.id, name: m.display_name, phone: m.phone, email: m.email, bookable: m.bookable, push: await hasPushDevice(db, m.id) });
     out.push({
       salon: { id: b.id, slug: b.slug, name: b.name, timezone: b.timezone, paymentMethods: b.payment_methods, siteUrl },
-      settings: mergeNotificationSettings(b.notification_settings),
+      settings: withoutRemindersIfOff(mergeNotificationSettings(b.notification_settings), await featuresOf(b.id, db)),
       policy: b.policy_settings,
       staff: owner ? team.get(owner.id)! : { phone: null, email: null },
       team,

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { denied, getContext } from "@/lib/context";
+import { denied, featureOff, getContext } from "@/lib/context";
 import { SOCIAL_KEYS, type Social } from "@/lib/social";
 import { cleanPromo } from "@/lib/promo/promo";
 import { loyaltySettings } from "@/lib/promo/loyalty";
@@ -10,6 +10,8 @@ import { loyaltySettings } from "@/lib/promo/loyalty";
 /** Save social links (shown on the salon page). Handles like @intensitysalon become links. */
 export async function saveSocial(raw: Social): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "marketing");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.salon");
   if (no) return no;
   const base = { instagram: "https://instagram.com/", facebook: "https://facebook.com/", tiktok: "https://tiktok.com/@", website: "https://" };
@@ -35,6 +37,8 @@ export async function saveSocial(raw: Social): Promise<{ ok: true } | { ok: fals
 /** Create or update a promo code. */
 export async function savePromo(id: string | null, raw: Record<string, unknown>): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "marketing");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.salon");
   if (no) return no;
   const c = cleanPromo(raw);
@@ -49,6 +53,8 @@ export async function savePromo(id: string | null, raw: Record<string, unknown>)
 
 export async function setPromoActive(id: string, active: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "marketing");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.salon");
   if (no) return no;
   const { error } = await ctx.supabase.from("promo_codes").update({ active }).eq("id", id).eq("business_id", ctx.business.id);
@@ -60,6 +66,8 @@ export async function setPromoActive(id: string, active: boolean): Promise<{ ok:
 /** Save the punch card and referral settings. */
 export async function saveLoyalty(raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "marketing");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.salon");
   if (no) return no;
   const s = loyaltySettings(raw);

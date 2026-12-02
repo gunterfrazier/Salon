@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { cleanOverrides, ROLES, type Role, cleanPersonal } from "@/lib/auth/permissions";
-import { denied, getContext, type Ctx } from "@/lib/context";
+import { type Ctx, denied, featureOff, getContext } from "@/lib/context";
+import { recordAudit } from "@/lib/audit/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanJoinRole, newJoinCode } from "@/lib/team/codes";
 import { addToTeam } from "@/lib/team/join";
@@ -27,6 +28,8 @@ async function activeOwners(ctx: Ctx): Promise<string[]> {
 
 export async function addTeamMember(input: { name: string; email: string; phone: string; role: string }): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const name = input.name.trim().slice(0, 80);
@@ -55,9 +58,11 @@ export async function addTeamMember(input: { name: string; email: string; phone:
 
 export async function updateTeamMember(id: string, patch: { name?: string; phone?: string; role?: string; active?: boolean }): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
-  const { data: m } = await ctx.supabase.from("staff").select("id,role,active").eq("business_id", ctx.business.id).eq("id", id).single();
+  const { data: m } = await ctx.supabase.from("staff").select("id,role,active,display_name,phone").eq("business_id", ctx.business.id).eq("id", id).single();
   if (!m) return { ok: false, error: "Team member not found." };
   const row: Record<string, unknown> = {};
   if (patch.name !== undefined) {
@@ -87,6 +92,14 @@ export async function updateTeamMember(id: string, patch: { name?: string; phone
   }
   const { error } = await ctx.supabase.from("staff").update(row).eq("business_id", ctx.business.id).eq("id", id);
   if (error) return { ok: false, error: error.message };
+  const was = m as Record<string, unknown>;
+  await recordAudit(createAdminClient(), {
+    businessId: ctx.business.id, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id,
+    action: row.role !== undefined && row.role !== m.role ? "team.role_changed" : "team.member_updated",
+    subjectType: "staff", subjectId: id,
+    before: Object.fromEntries(Object.keys(row).map((k) => [k, was[k] ?? null])),
+    after: row,
+  });
   done();
   return { ok: true };
 }
@@ -94,10 +107,18 @@ export async function updateTeamMember(id: string, patch: { name?: string; phone
 /** What each role can do (owner always has everything). */
 export async function saveRolePermissions(raw: unknown): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const o = ownerOnly(ctx);
   if (o) return o;
-  const { error } = await ctx.supabase.from("businesses").update({ role_permissions: cleanOverrides(raw) }).eq("id", ctx.business.id);
+  const next = cleanOverrides(raw);
+  const { error } = await ctx.supabase.from("businesses").update({ role_permissions: next }).eq("id", ctx.business.id);
   if (error) return { ok: false, error: error.message };
+  await recordAudit(createAdminClient(), {
+    businessId: ctx.business.id, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id, action: "team.role_permissions_changed",
+    subjectType: "business", subjectId: ctx.business.id,
+    before: { role_permissions: cleanOverrides(ctx.business.role_permissions) }, after: { role_permissions: next },
+  });
   done();
   revalidatePath("/", "layout");
   return { ok: true };
@@ -106,13 +127,20 @@ export async function saveRolePermissions(raw: unknown): Promise<Result> {
 /** Access changes for one person, on top of their role. */
 export async function saveMemberPermissions(id: string, raw: unknown): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const o = ownerOnly(ctx);
   if (o) return o;
-  const { data: m } = await ctx.supabase.from("staff").select("role").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: m } = await ctx.supabase.from("staff").select("role,permissions").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
   if (!m) return { ok: false, error: "Team member not found." };
   if (m.role === "owner") return { ok: false, error: "Owners always have full access." };
-  const { error } = await ctx.supabase.from("staff").update({ permissions: cleanPersonal(raw) }).eq("id", id).eq("business_id", ctx.business.id);
+  const next = cleanPersonal(raw);
+  const { error } = await ctx.supabase.from("staff").update({ permissions: next }).eq("id", id).eq("business_id", ctx.business.id);
   if (error) return { ok: false, error: error.message };
+  await recordAudit(createAdminClient(), {
+    businessId: ctx.business.id, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id, action: "team.member_permissions_changed",
+    subjectType: "staff", subjectId: id, before: { permissions: cleanPersonal(m.permissions) }, after: { permissions: next },
+  });
   done();
   return { ok: true };
 }
@@ -124,6 +152,10 @@ export interface StylistSettings {
   bookable: boolean;
   title: string;
   bio?: string;
+  /** Up to 8 short specialties shown on the public profile, e.g. "Blonding". */
+  specialties?: string[];
+  /** Feature them on the salon's site (team list and profile page). */
+  profilePublic?: boolean;
   color: string | null;
   /** null = the salon's hours. */
   hours: Partial<Record<(typeof DAYS)[number], [string, string] | null>> | null;
@@ -134,6 +166,8 @@ export interface StylistSettings {
 /** Who takes appointments, and their hours, services, title and calendar color. */
 export async function saveStylistSettings(id: string, s: StylistSettings): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   let hours: Record<string, [string, string] | null> | null = null;
@@ -158,7 +192,11 @@ export async function saveStylistSettings(id: string, s: StylistSettings): Promi
   }
   const { error } = await ctx.supabase
     .from("staff")
-    .update({ bookable: !!s.bookable, title: s.title.trim().slice(0, 60) || null, bio: (s.bio ?? "").trim().slice(0, 500) || null, color: s.color, hours, service_ids: serviceIds })
+    .update({
+      bookable: !!s.bookable, title: s.title.trim().slice(0, 60) || null, bio: (s.bio ?? "").trim().slice(0, 500) || null, color: s.color, hours, service_ids: serviceIds,
+      ...(s.specialties ? { specialties: [...new Set(s.specialties.map((x) => String(x).replace(/\s+/g, " ").trim().slice(0, 40)).filter(Boolean))].slice(0, 8) } : {}),
+      ...(typeof s.profilePublic === "boolean" ? { profile_public: s.profilePublic } : {}),
+    })
     .eq("business_id", ctx.business.id)
     .eq("id", id);
   if (error) return { ok: false, error: error.message };
@@ -175,6 +213,8 @@ const UUID_RE = /^[0-9a-f-]{36}$/i;
 /** Accept a stylist's request: they join the team with this role (they keep their own business too). */
 export async function acceptJoinRequest(id: string, role: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   if (!UUID_RE.test(id)) return { ok: false, error: "Refresh and try again." };
@@ -190,6 +230,8 @@ export async function acceptJoinRequest(id: string, role: string): Promise<Resul
 
 export async function declineJoinRequest(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   if (!UUID_RE.test(id)) return { ok: false, error: "Refresh and try again." };
@@ -202,6 +244,8 @@ export async function declineJoinRequest(id: string): Promise<Result> {
 /** A join code to hand a new stylist (or print as a QR code). */
 export async function createJoinCode(input: { role: string; autoApprove: boolean; maxUses: number | null; days: number | null; note: string }): Promise<Result & { code?: string }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const maxUses = input.maxUses === null ? null : Math.trunc(Number(input.maxUses));
@@ -231,6 +275,8 @@ export async function createJoinCode(input: { role: string; autoApprove: boolean
 
 export async function revokeJoinCode(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const { error } = await ctx.supabase.from("salon_join_codes").update({ revoked_at: new Date().toISOString() }).eq("business_id", ctx.business.id).eq("id", id).is("revoked_at", null);
@@ -248,6 +294,8 @@ export async function revokeJoinCode(id: string): Promise<Result> {
  */
 export async function suspendMember(id: string, note: string): Promise<Result & { upcoming?: number }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   if (id === ctx.staff.id) return { ok: false, error: "You can't suspend yourself." };
@@ -268,6 +316,8 @@ export async function suspendMember(id: string, note: string): Promise<Result & 
 
 export async function reinstateMember(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const { error } = await ctx.supabase.from("staff").update({ suspended_at: null, suspended_note: null }).eq("business_id", ctx.business.id).eq("id", id);
@@ -281,6 +331,8 @@ export async function reinstateMember(id: string): Promise<Result> {
 
 export async function saveTeamSettings(raw: unknown): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const o = ownerOnly(ctx);
@@ -294,6 +346,8 @@ export async function saveTeamSettings(raw: unknown): Promise<Result> {
 /** Copy a (removed) team member's clients into their own Chairvana business, if they have one. */
 export async function copyClientsToMember(id: string): Promise<Result & { text?: string }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const db = createAdminClient();

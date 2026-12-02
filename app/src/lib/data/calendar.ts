@@ -61,7 +61,8 @@ export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" |
   const staffRows = await calendarStaff(ctx);
   const stylists = toStylists(staffRows);
   const allStaffIds = staffRows.map((r) => r.id);
-  const preferred = opts.preferOwn && stylists.length > 1 && stylists.some((stylist) => stylist.id === ctx.staff.id) ? ctx.staff.id : opts.staff;
+  const preferred = opts.staff === undefined && opts.preferOwn && stylists.some((stylist) => stylist.id === ctx.staff.id)
+    ? ctx.staff.id : opts.staff;
   const viewStaff = all && preferred && allStaffIds.includes(preferred) ? preferred : all ? null : ctx.staff.id;
 
   const [appts, services, clients] = await Promise.all([

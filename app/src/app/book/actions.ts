@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { availableStarts, bookableDates } from "@/lib/booking/availability";
+import { featuresOf } from "@/lib/features/server";
 import { buildBooking, type BookingInput, toBookable } from "@/lib/booking/build";
 import { phoneKey } from "@/lib/clients/import";
 import { loadClientStates, reviveClientState } from "@/lib/data/clients";
@@ -24,6 +25,7 @@ import { linePrice } from "@/lib/schedule/plan";
 import { cleanEntry } from "@/lib/data/waitlist";
 import { describeWindow } from "@/lib/waitlist/match";
 import { whoAmI } from "@/lib/auth/whoami";
+import { isBookingStep } from "@/lib/platform/pilot";
 
 import { NEW_CLIENT_STATE } from "@/lib/ui/standing";
 
@@ -308,6 +310,7 @@ export async function joinWaitlistOnline(req: WaitlistJoinRequest): Promise<{ ok
   if (req.website) return { ok: false, error: "Something went wrong. Please try again." };
   const b = await loadPublicBusiness({ slug: req.salon });
   if (!b) return { ok: false, error: "Online booking isn't open yet." };
+  if (!(await featuresOf(b.id)).has("waitlist")) return { ok: false, error: "This salon isn't taking waitlist requests online." };
   const firstName = clean(req.firstName, 100);
   const lastName = clean(req.lastName, 100);
   const email = clean(req.email, 200)?.toLowerCase() ?? null;
@@ -363,4 +366,19 @@ export async function previewPromo(salon: string, code: string, serviceIds: stri
   const r = await checkPromo(createAdminClient(), b.id, code, { clientId: null, date: date && isDateStr(date) ? date : todayIn(b.timezone), lines: services.map((s) => ({ serviceId: s.id, cents: linePrice(s) })) });
   if (!r.ok) return r;
   return { ok: true, code: r.promo.code, label: r.promo.description ?? promoLabel(r.promo), saved: r.total };
+}
+
+/**
+ * Count a guest reaching a booking step (the pilot's drop-off numbers). Counts
+ * only, nothing about the guest; the page sends each step once per visit.
+ */
+export async function logBookingStep(salon: string, step: string, layout: string): Promise<void> {
+  if (!isBookingStep(step) || (layout !== "classic" && layout !== "photo")) return;
+  try {
+    const b = await loadPublicBusiness({ slug: String(salon).slice(0, 80) });
+    if (!b) return;
+    await createAdminClient().rpc("bump_booking_step", { p_business: b.id, p_day: todayIn(b.timezone), p_layout: layout, p_step: step });
+  } catch {
+    // Counting never gets in the way of booking.
+  }
 }

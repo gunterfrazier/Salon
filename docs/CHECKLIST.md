@@ -1,6 +1,6 @@
 # Chairvana: your to-do and test checklist
 
-_Updated Nov 26, 2026. Check items off as you go. The app is now at **chairvana.app/app** (sign in at chairvana.app/app/login); old links still work._
+_Updated Dec 1, 2026 (setup wizard and phone booking). Check items off as you go. The app is now at **chairvana.app/app** (sign in at chairvana.app/app/login); old links still work._
 
 ## Part 1: Setup (things only you can do)
 
@@ -49,6 +49,26 @@ _Updated Nov 26, 2026. Check items off as you go. The app is now at **chairvana.
 - [ ] Enter the tube/bottle sizes, your costs, and SalonCentric / CosmoProf item numbers.
 - [ ] Do a first **Count** of everything on the shelf.
 - [ ] Tell me Karissa's usual Kenra mixing ratios so I can add them.
+
+### Buildout follow-ups (added Dec 1)
+Waiting on outside setup:
+- [ ] **Stripe**: set up the account. Then online payment in the shop, shipping, buying gift cards online and payout matching can be built.
+- [ ] **Phone and email provider**: pick one for the Inbox (calls, voicemail, email threads). Before phone launch: test devices, routing, voicemail, emergency calls, and decide on a call-recording notice.
+- [ ] **Shopify**: get Chairvana's Shopify app approved, then add `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` and `SHOPIFY_TOKEN_KEY` (32 random bytes, base64) in Cloudflare. Product sync gets built after that.
+- [ ] **Supplier program**: sign supplier contracts. It stays off until `FEATURE_SUPPLIER_PROGRAM=1` and it's switched on for a salon.
+
+Decisions to make (finance, legal, owners):
+- [ ] Does the no-processing-fee policy also cover salon-owned items sold in Chairvana's own online shop?
+- [ ] Tax and merchant handling for each kind of order, and whether Chairvana has marketplace-facilitator obligations.
+- [ ] Supplier program: commission basis, how discounts and refunds affect it, and which price floors are allowed (outside-supplier floors stay off pending competition-law review).
+- [ ] Rules for texting and emailing clients about promotions (consent), and the call-recording notice.
+- [ ] Whether one cart can ever hold items from different sellers.
+
+Still to build (no outside setup needed):
+- [ ] Track which featured look or stylist profile led to a booked visit.
+- [ ] Retail attachment rate (retail sales tied to visits).
+- [ ] Profit per chair hour (needs product costs and labor costs).
+- [ ] Then: the AI section of the buildout plan.
 
 ## Part 2: Testing
 
@@ -217,6 +237,29 @@ Use a second email address (a Gmail you control) as a pretend client, and a thir
 - [ ] **Time clock → Timesheets**: fix an entry (reason required, shows "edited"); **Download timesheets (CSV)**. **Pay** shows hours, overtime and wages.
 - [ ] Booth rent: set rent, **Due on** and **Renting since**; Pay shows what's owed and **Send reminder**. Turn on **Rent reminders**.
 - [ ] **Reports → QuickBooks account names**, then **Download → QuickBooks journal**; in QuickBooks Online: Settings → Import data → Journal entries.
+
+### Front desk, printing and scanners (Dec 1)
+- [ ] **Front desk** on the desk tablet: today's schedule on the left (check in right from the list), Checkout on the right. Switch days with the arrows.
+- [ ] Checkout → **Sell products & gift cards**: sell to someone who isn't a client (leave the client empty), and sell a gift card.
+- [ ] **Printers & scanners** on the desk tablet (Chrome): connect the receipt printer by Bluetooth or USB, pick 58 or 80 mm paper, **Print a test**.
+- [ ] After a sale, open the receipt and tap **Print**: it should print straight away with no dialog.
+- [ ] Turn on **Print jobs from other devices** on the desk tablet, then on your phone open a receipt and tap **Print on another device**.
+- [ ] Gift card: print the wallet size on card stock (or a card printer), and a slip on the receipt printer.
+- [ ] Front desk → **Card** on an appointment: print an appointment card (single or a sheet of 10).
+- [ ] Inventory → **Labels**: print a sheet of price stickers (Avery 5160) at 100% scale, a shelf tag, a placard and a hanging sign. Scan a printed barcode at the register.
+- [ ] Barcode scanner: plug in a USB scanner (or pair a Bluetooth one as a keyboard), choose **Wired or Bluetooth scanner** on Printers & scanners, use the test box, then scan a product on the register and in Inventory.
+
+### Setup wizard, features and phone booking (Dec 1)
+- [ ] **Platform → Rollout**: put a test salon in the **Owner setup** pilot and the **Phone booking design** pilot. Leave Intensity Salon out until the pilot passes.
+- [ ] Setup: sign in as the test salon's owner. Setup opens by itself. Do a step, refresh, then sign in on your phone: it returns to the same step. Go back a step, skip an optional one, and finish.
+- [ ] Setup, each kind: try a solo stylist, a salon with a team, several locations, and walk-ins only. Each should reach "Review and launch" with the right steps.
+- [ ] Setup: online booking stays off until you press **Publish online booking**.
+- [ ] **Settings → Features**: turn off Inventory. It leaves the menu and Today. Opening its old address sends the team to Today, and you (owner) see a banner. Turn it back on and everything is there.
+- [ ] Access: sign in as a manager, a stylist and the front desk. Each sees only its own menu. Switch location and check again.
+- [ ] **Settings → Salon → Branding**: set the phone crop. The phone preview shows it before you save.
+- [ ] Phone booking (test salon, on your phone): the photo fills the screen, with lime strokes under the name and headline. Book two services, pick a day with no times, then a time, then a deposit. Check light and dark mode and larger text.
+- [ ] Stale time: open the same time in two browsers and book it in one. The other keeps your details and asks for another time.
+- [ ] **Platform → Rollout**: after a few test bookings, the guest numbers show each step. Pausing either rollout keeps the test salon's settings and bookings.
 
 ## Part 3: Known gaps (not built yet)
 - Texts don't send until Twilio is set up; email needs Cloudflare Workers Paid (or a Brevo key) to reach clients.
