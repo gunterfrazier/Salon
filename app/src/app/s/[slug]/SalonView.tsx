@@ -118,18 +118,23 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
               <div className="min-w-[11rem] flex-1">
                 <h1 className="text-[1.7rem] leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-4xl">{s.name}</h1>
                 <span className="booking-stroke mt-1.5 block h-1 w-14 rounded-full" aria-hidden="true" />
-                {place && <p className="mt-1 text-base text-[#eee1ea]">{place}</p>}
-                <VisitLinks name={s.name} hours={hoursRows} today={todayKey} tz={tz} address={address || null} />
+                {(place || address) && (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0">
+                    {place && <p className="text-base text-[#eee1ea]">{place}</p>}
+                    <VisitLinks show="directions" name={s.name} address={address || null} />
+                  </div>
+                )}
+                {rated && (
+                  <a href="#reviews" aria-label={`${rated.summary.average} stars from ${rated.summary.count} review${rated.summary.count === 1 ? "" : "s"}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg text-base focus-visible:outline-2 focus-visible:outline-offset-2">
+                    <svg viewBox="0 0 24 24" className="size-5 text-amber-400" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg>
+                    <span className="font-bold">{rated.summary.average}</span>
+                    <span className="text-[#eee1ea]">
+                      ({rated.summary.count}<span> review{rated.summary.count === 1 ? "" : "s"}</span>)
+                    </span>
+                  </a>
+                )}
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
-                  {rated && (
-                    <a href="#reviews" aria-label={`${rated.summary.average} stars from ${rated.summary.count} review${rated.summary.count === 1 ? "" : "s"}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-base focus-visible:outline-2 focus-visible:outline-offset-2">
-                      <svg viewBox="0 0 24 24" className="size-5 text-amber-400" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg>
-                      <span className="font-bold">{rated.summary.average}</span>
-                      <span className="text-[#eee1ea]">
-                        ({rated.summary.count}<span className="max-[400px]:hidden"> review{rated.summary.count === 1 ? "" : "s"}</span>)
-                      </span>
-                    </a>
-                  )}
+                  <VisitLinks show="hours" name={s.name} hours={hoursRows} today={todayKey} tz={tz} />
                   <SaveSalonButton businessId={s.id} signedIn={!!pref} saved={pref?.business === s.id} />
                 </div>
               </div>
