@@ -87,7 +87,7 @@ export default function CleanupView({ clients, tz }: { clients: CleanupClient[];
       {msg && <p role="status" className="rounded-xl border border-line bg-surface p-3 text-sm">{msg}</p>}
 
       {picked.size > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface p-4 shadow-2xl [body:has(.tabbar)_&]:bottom-16">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface p-4 shadow-2xl [body:has(.tabbar)_&]:bottom-[5.25rem]">
           <div className="mx-auto max-w-3xl space-y-2">
             <p className="text-sm">
               <strong>{picked.size} client{picked.size === 1 ? "" : "s"}</strong> selected: {totals.booked} booking{totals.booked === 1 ? "" : "s"}
