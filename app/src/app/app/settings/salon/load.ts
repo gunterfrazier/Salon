@@ -24,6 +24,7 @@ export async function loadSalonForms(ctx: Ctx) {
       coverUrl: mediaUrl(look.coverPath),
       logoStyle: look.logoStyle,
       logoTint: look.logoTint,
+      coverFocus: look.coverFocus,
       photos: (photos ?? []).map((p) => ({ id: p.id, url: mediaUrl(p.path)!, caption: p.caption, staff: (p.staff as unknown as { display_name: string } | null)?.display_name ?? null })),
       stylists: (staff ?? []).map((x) => ({ id: x.id, name: x.display_name })),
     },

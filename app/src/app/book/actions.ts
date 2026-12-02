@@ -309,6 +309,7 @@ export async function joinWaitlistOnline(req: WaitlistJoinRequest): Promise<{ ok
   if (req.website) return { ok: false, error: "Something went wrong. Please try again." };
   const b = await loadPublicBusiness({ slug: req.salon });
   if (!b) return { ok: false, error: "Online booking isn't open yet." };
+  if (!(await featuresOf(b.id)).has("waitlist")) return { ok: false, error: "This salon isn't taking waitlist requests online." };
   const firstName = clean(req.firstName, 100);
   const lastName = clean(req.lastName, 100);
   const email = clean(req.email, 200)?.toLowerCase() ?? null;

@@ -87,6 +87,19 @@ export async function setLogoLook(style: "badge" | "free", tint: "original" | "w
   return { ok: true };
 }
 
+/** Which part of the cover photo stays in view on phones (the booking screen's background). */
+export async function setCoverFocus(x: number, y: number): Promise<Result> {
+  const ctx = await getContext();
+  const no = denied(ctx, "settings.salon");
+  if (no) return no;
+  const { data: b } = await ctx.supabase.from("businesses").select("slug,branding").eq("id", ctx.business.id).single();
+  const next = branding({ ...branding(b?.branding), coverFocus: { x: Number(x), y: Number(y) } });
+  const { error } = await ctx.supabase.from("businesses").update({ branding: next }).eq("id", ctx.business.id);
+  if (error) return { ok: false, error: "Couldn't save." };
+  refresh(b?.slug);
+  return { ok: true };
+}
+
 export async function deletePhoto(id: string): Promise<Result> {
   const ctx = await getContext();
   const no = denied(ctx, "settings.salon");

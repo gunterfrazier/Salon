@@ -303,6 +303,14 @@ body:has(.public-salon) .cv-badge {
   color: #2c182d;
 }
 
+/* Short highlight strokes under the salon name and headline on the phone booking screen. */
+.booking-stroke {
+  background: var(--water);
+}
+[data-booking-accent] .booking-stroke {
+  background: var(--accent);
+}
+
 .booking-continue {
   background: #2c182d;
   color: #f5f0e7;

@@ -1,5 +1,7 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import BookingWizard, { type BookingActions } from "@/app/book/BookingWizard";
 import { buildBooking, toBookable } from "@/lib/booking/build";
 import { blockRange, searchDays } from "@/lib/booking/search";
@@ -59,8 +61,15 @@ const demoActions: BookingActions = {
 };
 
 export default function DemoBookingPage() {
+  return <Suspense><DemoBooking /></Suspense>;
+}
+
+/** ?layout=photo shows the full-photo phone design. */
+function DemoBooking() {
+  const layout = useSearchParams().get("layout") === "photo" ? "photo" : "classic";
   return (
     <BookingWizard
+      layout={layout}
       salon="juniper-ash-demo"
       business={sampleSalon}
       services={sampleServices}
