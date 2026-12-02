@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { KIOSK_MODES } from "@/lib/kiosk/device";
 import { lockThisTablet, revokeDevice } from "./actions";
@@ -18,6 +19,7 @@ export default function DevicesView({ devices }: { devices: { id: string; name: 
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-4">
       <header>
         <h1 className="font-display text-3xl">Kiosk tablets</h1>
+        <p className="text-sm"><Link href="/app/kiosk" className="underline">Open the check-in kiosk on this device</Link> (stays signed in) · <Link href="/app/screens" className="underline">Screens</Link></p>
         <p className="text-sm text-muted">Lock a shared tablet to one job. It has no staff sign-in, can&apos;t open the rest of the app, and only the exit PIN unlocks it. Turn off a lost tablet here.</p>
       </header>
 

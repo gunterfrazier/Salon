@@ -4,6 +4,8 @@ import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import BarcodeScanner from "@/app/app/inventory/BarcodeScanner";
+import { useHardwareScanner } from "@/components/useHardwareScanner";
+import { useScannerMode } from "@/components/useScannerMode";
 import { money } from "@/lib/format";
 import { quickSale } from "./actions";
 import { lookupGiftCard } from "../calendar/actions";
@@ -26,8 +28,12 @@ interface Line {
 const input = "rounded-lg border border-line bg-background px-3 py-2 text-base";
 const toCents = (s: string) => (s.trim() === "" ? NaN : Math.round(Number(s) * 100));
 
+function Frame({ embedded, children }: { embedded: boolean; children: React.ReactNode }) {
+  return embedded ? <div className="space-y-4">{children}</div> : <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">{children}</main>;
+}
+
 /** Quick retail sale: pick or scan products, optional client, payment method. */
-export default function SellView({ products, clients, methods, templates = [] }: { products: P[]; clients: { id: string; name: string; phone: string | null }[]; methods: { key: string; label: string }[]; templates?: SellTemplate[] }) {
+export default function SellView({ products, clients, methods, templates = [], embedded = false }: { products: P[]; clients: { id: string; name: string; phone: string | null }[]; methods: { key: string; label: string }[]; templates?: SellTemplate[]; /** Inside another page (the Front desk): no page header or outer frame. */ embedded?: boolean }) {
   const [mode, setMode] = useState<"products" | "gift" | "package">("products");
   const [giftCode, setGiftCode] = useState("");
   const [gift, setGift] = useState<{ id: string; code: string; balanceCents: number } | null>(null);
@@ -51,6 +57,14 @@ export default function SellView({ products, clients, methods, templates = [] }:
     });
     setSearch("");
   };
+  const scanned = (code: string) => {
+    const p = products.find((x) => x.barcode === code);
+    if (p) { setMode("products"); add(p); }
+    else setMsg({ ok: false, text: `No product with barcode ${code}. Add it in Inventory first.` });
+  };
+  // A wired or Bluetooth scanner works without tapping anything.
+  useHardwareScanner(scanned);
+  const scannerMode = useScannerMode();
   const total = lines.reduce((n, l) => n + l.qty * toCents(l.price || "0"), 0);
   const giftCents = gift && Number.isFinite(total) ? Math.min(gift.balanceCents, total) : 0;
   const valid = lines.length > 0 && lines.every((l) => l.qty > 0 && Number.isFinite(toCents(l.price)));
@@ -71,8 +85,8 @@ export default function SellView({ products, clients, methods, templates = [] }:
     });
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
-      <StaffPageHeader title="Sell" description="Sell retail, gift cards and packages outside an appointment." />
+    <Frame embedded={embedded}>
+      {!embedded && <StaffPageHeader title="Sell" description="Sell retail, gift cards and packages outside an appointment." />}
       <div className="staff-filter">
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Sale type">
           {(
@@ -114,8 +128,8 @@ export default function SellView({ products, clients, methods, templates = [] }:
       ) : (
         <section className="space-y-2 rounded-xl border border-line bg-surface p-4">
           <div className="flex gap-2">
-            <input className={`${input} min-w-0 flex-1`} placeholder="Find a product…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find a product" />
-            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => setScan(true)}>Scan</button>
+            <input className={`${input} min-w-0 flex-1`} placeholder="Find or scan a product…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Find or scan a product" data-scan-ok />
+            <button type="button" className="rounded-lg border border-line px-3 py-2 text-sm" onClick={() => (scannerMode === "hardware" ? setMsg({ ok: true, text: "Scanner ready: scan a barcode. (Camera scanning is set up under Printers & scanners.)" }) : setScan(true))}>{scannerMode === "hardware" ? "Scanner ready" : "Scan"}</button>
           </div>
           {matches.length > 0 && (
             <ul className="rounded-lg border border-line">
@@ -231,13 +245,11 @@ export default function SellView({ products, clients, methods, templates = [] }:
           onClose={() => setScan(false)}
           onCode={(code) => {
             setScan(false);
-            const p = products.find((x) => x.barcode === code);
-            if (p) add(p);
-            else setMsg({ ok: false, text: `No product with barcode ${code}. Add it in Inventory first.` });
+            scanned(code);
           }}
         />
       )}
       {msg && !msg.ok && lines.length === 0 && <p role="alert" className="staff-error text-sm font-semibold">{msg.text}</p>}
-    </main>
+    </Frame>
   );
 }

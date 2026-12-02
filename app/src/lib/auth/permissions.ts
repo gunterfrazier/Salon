@@ -141,6 +141,8 @@ export const NAV: { href: string; label: string; need?: Permission | Permission[
   { href: "/app/reviews", label: "Reviews", need: "settings.messages" },
   { href: "/app/marketing", label: "Marketing", need: "settings.salon" },
   { href: "/app/screens", label: "Screens", need: "settings.salon" },
+  { href: "/app/devices", label: "Kiosk tablets", need: ["settings.salon", "time.manage"] },
+  { href: "/app/print-station", label: "Printers", need: ["sell", "checkout", "inventory.manage"] },
   { href: "/app/team", label: "Team", need: "team.manage" },
   { href: "/app/locations", label: "Locations", need: "team.manage" },
   { href: "/app/approvals", label: "Approvals", need: "approvals.decide" },

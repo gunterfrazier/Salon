@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { StaffDialog } from "@/components/StaffDialog";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { lineInfo, linesFor, soldAt, SUPPLY_BRANDS } from "@/lib/inventory/supply";
@@ -29,6 +30,7 @@ import { addFromCatalog, archiveProduct, changeStock, saveProduct, type ProductF
 import type { Markup } from "@/lib/inventory/markup";
 import CatalogPricing from "./CatalogPricing";
 import BarcodeScanner from "./BarcodeScanner";
+import { useHardwareScanner } from "@/components/useHardwareScanner";
 
 type Tab = "stock" | "reorder" | "add" | "pricing";
 const input = "w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base";
@@ -160,6 +162,13 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
   const [sheet, setSheet] = useState<{ p: Product; mode: Mode } | null>(null);
   const [scanning, setScanning] = useState(false);
   const [newBarcode, setNewBarcode] = useState<string | null>(null);
+  const scanned = (code: string) => {
+    const hit = barcodeProducts.find((p) => p.barcode === code);
+    if (hit) setSheet({ p: hit, mode: "count" });
+    else setNewBarcode(code);
+  };
+  // Wired or Bluetooth scanners work any time this screen is open, without tapping Scan.
+  useHardwareScanner(scanned, !sheet && newBarcode === null);
   /** Quick +/− changes shown right away, before the page refreshes. */
   const [bump, setBump] = useState<Record<string, number>>({});
   const [, start] = useTransition();
@@ -228,6 +237,7 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
           <button className={`${btn} flex items-center gap-1.5`} onClick={() => setScanning(true)} aria-label="Scan a barcode">
             <ScanIcon /> <span className="hidden sm:inline">Scan</span>
           </button>
+          <Link href="/app/inventory/labels" className={`${btn} flex items-center`}>Labels</Link>
         </div>
         <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 text-sm" role="group" aria-label="Show">
           {[["all", `All · ${products.length}`], ["low", `Low or out · ${low}`], ...kindsHere].map(([k, l]) => (
@@ -261,9 +271,7 @@ function StockTab({ products, barcodeProducts, onAdd }: { products: Product[]; b
           onClose={() => setScanning(false)}
           onCode={(code) => {
             setScanning(false);
-            const hit = barcodeProducts.find((p) => p.barcode === code);
-            if (hit) setSheet({ p: hit, mode: "count" });
-            else setNewBarcode(code);
+            scanned(code);
           }}
         />
       )}
