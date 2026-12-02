@@ -10,9 +10,16 @@ export interface Branding {
   logoStyle: "badge" | "free";
   /** Show the logo as uploaded, or all white (for dark lettering over the dark cover). */
   logoTint: "original" | "white";
+  /** The part of the cover photo to keep in view on phones, in percent from the left and top. */
+  coverFocus: { x: number; y: number };
 }
 
-export const EMPTY_BRANDING: Branding = { accent: null, logoPath: null, coverPath: null, logoStyle: "badge", logoTint: "original" };
+export const EMPTY_BRANDING: Branding = { accent: null, logoPath: null, coverPath: null, logoStyle: "badge", logoTint: "original", coverFocus: { x: 50, y: 40 } };
+
+const pct = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(100, Math.max(0, v))) : d);
+
+/** CSS object-position for the cover, from its focal point. */
+export const coverPosition = (b: Pick<Branding, "coverFocus">) => `${b.coverFocus.x}% ${b.coverFocus.y}%`;
 
 /** CSS filter that turns a transparent logo white (keeps its shape, drops its colors). */
 export const WHITE_LOGO = "brightness(0) invert(1)";
@@ -28,6 +35,7 @@ export function branding(stored: unknown): Branding {
     coverPath: path(b.coverPath),
     logoStyle: b.logoStyle === "free" ? "free" : "badge",
     logoTint: b.logoTint === "white" ? "white" : "original",
+    coverFocus: { x: pct(b.coverFocus?.x, 50), y: pct(b.coverFocus?.y, 40) },
   };
 }
 

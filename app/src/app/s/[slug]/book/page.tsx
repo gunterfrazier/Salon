@@ -12,6 +12,7 @@ import { todayIn } from "@/lib/time/zone";
 import { loadLoyalty } from "@/lib/promo/rewards";
 import { rewardLabel } from "@/lib/promo/loyalty";
 import { accentStyle, branding } from "@/lib/branding";
+import { rolloutFor } from "@/lib/rollout";
 
 export const dynamic = "force-dynamic";
 
@@ -57,6 +58,8 @@ export default async function SalonBookPage({ params, searchParams }: Props) {
     <div style={accentStyle(salonBrand)} data-booking-accent={salonBrand.accent ? "" : undefined}>
     <BookingWizard
       coverUrl={mediaUrl(salonBrand.coverPath)}
+      coverFocus={salonBrand.coverFocus}
+      layout={(await rolloutFor("guest_booking_layout", b.id)) ? "photo" : "classic"}
       referral={referral}
       salon={b.slug}
       business={{ name: b.name, timezone: b.timezone, hours: b.hours, policy: b.policy, rules: b.rules }}

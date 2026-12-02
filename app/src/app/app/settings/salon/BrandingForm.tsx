@@ -1,16 +1,18 @@
 "use client";
 
+import { PhonePreview } from "@/components/PhonePreview";
 /* eslint-disable @next/next/no-img-element -- user photos from storage */
 import { useRef, useState, useTransition } from "react";
 import { SalonLogo } from "@/components/SalonLogo";
 import { ACCENT_PRESETS, onAccent } from "@/lib/branding";
 import { shrinkImage, shrinkLogo } from "@/lib/ui/resize";
-import { deletePhoto, removeBrandImage, setAccent, setLogoLook, uploadSalonImage } from "./branding-actions";
+import { deletePhoto, removeBrandImage, setAccent, setLogoLook, uploadSalonImage, setCoverFocus } from "./branding-actions";
 
 type Photo = { id: string; url: string; caption: string | null; staff: string | null };
 const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
 
-export default function BrandingForm({ name, accent, logoUrl, coverUrl, photos, stylists, logoStyle = "badge", logoTint = "original" }: { name: string; accent: string | null; logoUrl: string | null; coverUrl: string | null; photos: Photo[]; stylists: { id: string; name: string }[]; logoStyle?: "badge" | "free"; logoTint?: "original" | "white" }) {
+export default function BrandingForm({ name, accent, logoUrl, coverUrl, photos, stylists, logoStyle = "badge", logoTint = "original", coverFocus = { x: 50, y: 40 } }: { name: string; accent: string | null; logoUrl: string | null; coverUrl: string | null; photos: Photo[]; stylists: { id: string; name: string }[]; logoStyle?: "badge" | "free"; logoTint?: "original" | "white"; coverFocus?: { x: number; y: number } }) {
+  const [focus, setFocus] = useState(coverFocus);
   const [color, setColor] = useState(accent ?? "#3f6a84");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -52,6 +54,12 @@ export default function BrandingForm({ name, accent, logoUrl, coverUrl, photos, 
         <p className="text-sm text-muted">Your logo, cover photo and color on your salon page and online booking.</p>
       </div>
 
+      <details className="rounded-2xl border border-line bg-surface p-4">
+        <summary className="cursor-pointer font-semibold">Phone booking preview</summary>
+        <p className="mt-1 text-sm text-muted">Shows your color and photo crop before you save them.</p>
+        <div className="mt-3"><PhonePreview accent={color} focus={focus} /></div>
+      </details>
+
       {/* Preview */}
       <div className="overflow-hidden rounded-2xl border border-line">
         <div className="relative h-36 bg-[#0f0f11]">
@@ -72,6 +80,40 @@ export default function BrandingForm({ name, accent, logoUrl, coverUrl, photos, 
         <Picker label="Logo" hint="A PNG with a transparent background shows on its own over your cover. Square works best for a tile." has={!!logoUrl} pending={pending} onPick={(f) => upload("logo", f)} onRemove={() => start(async () => void (await removeBrandImage("logo")))} />
         <Picker label="Cover photo" hint="Wide photo of your space or your work." has={!!coverUrl} pending={pending} onPick={(f) => upload("cover", f)} onRemove={() => start(async () => void (await removeBrandImage("cover")))} />
       </div>
+
+      {coverUrl && (
+        <fieldset className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+          <legend className="sr-only">Phone crop</legend>
+          <p className="font-semibold">Phone crop</p>
+          <p className="text-sm text-muted">On phones the cover fills the whole booking screen. Tap the part to keep in view, like a face or your work, or use the sliders.</p>
+          <div className="flex flex-wrap items-start gap-4">
+            <button type="button" aria-label="Set the focal point" className="relative w-56 max-w-full cursor-crosshair overflow-hidden rounded-xl border border-line"
+              onClick={(e) => {
+                const r = e.currentTarget.getBoundingClientRect();
+                setFocus({ x: Math.round(((e.clientX - r.left) / r.width) * 100), y: Math.round(((e.clientY - r.top) / r.height) * 100) });
+              }}>
+              <img src={coverUrl} alt="" className="block w-full" />
+              <span aria-hidden="true" className="absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-black/30" style={{ left: `${focus.x}%`, top: `${focus.y}%` }} />
+            </button>
+            <div className="relative h-52 w-24 overflow-hidden rounded-[1.25rem] border-4 border-[#0f0f11] bg-[#2c182d]" aria-hidden="true">
+              <img src={coverUrl} alt="" className="absolute inset-0 size-full object-cover" style={{ objectPosition: `${focus.x}% ${focus.y}%` }} />
+              <span className="absolute inset-x-2 bottom-2 h-14 rounded-xl bg-[#2d2330]/90" />
+            </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <label className="text-sm">Left to right
+              <input type="range" min={0} max={100} value={focus.x} onChange={(e) => setFocus({ ...focus, x: Number(e.target.value) })} className="block w-full" />
+            </label>
+            <label className="text-sm">Top to bottom
+              <input type="range" min={0} max={100} value={focus.y} onChange={(e) => setFocus({ ...focus, y: Number(e.target.value) })} className="block w-full" />
+            </label>
+          </div>
+          <button type="button" className={btn} disabled={pending} onClick={() => start(async () => {
+            const r = await setCoverFocus(focus.x, focus.y);
+            setMsg(r.ok ? { ok: true, text: "Phone crop saved." } : { ok: false, text: r.error });
+          })}>Save phone crop</button>
+        </fieldset>
+      )}
 
       {logoUrl && (
         <fieldset className="space-y-2 rounded-2xl border border-line bg-surface p-4">
