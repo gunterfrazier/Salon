@@ -1,5 +1,6 @@
 "use server";
 
+import { featuresOf } from "@/lib/features/server";
 import { cookies } from "next/headers";
 import { checkInToday, joinAtKiosk, lineBusinessById, lookupToday, type KioskMatch } from "@/lib/kiosk/checkin";
 import { KIOSK_COOKIE } from "@/lib/kiosk/device";
@@ -17,7 +18,8 @@ const GONE: Fail = { ok: false, error: "This tablet isn't set up as a kiosk any 
 async function device(mode: KioskDevice["mode"]): Promise<{ db: ReturnType<typeof createAdminClient>; d: KioskDevice } | null> {
   const db = createAdminClient();
   const d = await deviceFromKey(db, (await cookies()).get(KIOSK_COOKIE)?.value);
-  return d && d.mode === mode ? { db, d } : null;
+  if (!d || d.mode !== mode || !(await featuresOf(d.businessId, db)).has("kiosk")) return null;
+  return { db, d };
 }
 
 async function salon(db: ReturnType<typeof createAdminClient>, id: string) {

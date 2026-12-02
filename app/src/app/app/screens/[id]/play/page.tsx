@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import ScreenPlayer from "@/components/screens/ScreenPlayer";
-import { requirePermission } from "@/lib/context";
+import { requireFeature, requirePermission } from "@/lib/context";
 import { resolveScreen } from "@/lib/screens/resolve";
 import { playerSettings } from "@/lib/screens/slides";
 import { screenClientCard, screenClientSearch } from "../../actions";
@@ -13,6 +13,7 @@ export default async function PlayScreen({ params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const ctx = await requirePermission(["calendar.all", "booking.manage"]);
+  await requireFeature("screens");
   const r = await resolveScreen(ctx.supabase, ctx.business.id, id, { onlyStaffId: ctx.can("calendar.all") ? null : ctx.staff.id });
   if (!r) notFound();
   const lookup = r.audience === "staff" && ctx.can("formulas") ? { search: screenClientSearch, card: screenClientCard } : undefined;

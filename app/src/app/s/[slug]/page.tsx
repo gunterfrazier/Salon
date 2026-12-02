@@ -68,7 +68,10 @@ export default async function SalonPage({ params, searchParams }: Props) {
   const walk = lb ? cleanWalkinSettings(lb.walkin_settings) : null;
   const line = lb && walk && walk.mode !== "off" ? await loadLine(createAdminClient(), lb).catch(() => null) : null;
   const only = walk?.mode === "only";
-  const book = (q = "") => (only ? `/s/${s.slug}/line${q}` : `/s/${s.slug}/book${q}`);
+  // Online booking (or the online line) turned off: point guests to a call instead.
+  const canBook = only ? !!lb : s.bookingOpen;
+  const tel = s.phone ? `tel:${s.phone.replace(/[^\d+]/g, "")}` : null;
+  const book = (q = "") => (!canBook ? tel ?? "#details" : only ? `/s/${s.slug}/line${q}` : `/s/${s.slug}/book${q}`);
 
   const reviews = await loadPublicReviews(createAdminClient(), s.id).catch(() => null);
   const rated = reviews && reviews.summary.count > 0 ? reviews : null;
@@ -118,7 +121,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
           )}
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <Link href={book(focus ? `?staff=${focus.id}` : "")} className={`inline-flex min-h-11 items-center rounded-xl px-5 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 ${s.branding.accent ? "bg-accent text-on-accent" : "bg-foreground text-background"}`}>
-              {only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
+              {!canBook ? "Call to book" : only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
             </Link>
             {line && !only && walk?.joinOnline && <Link href={`/s/${s.slug}/line`} className="rounded-full border border-line px-5 py-3 text-sm">Walk in: {line.anyone.wait}</Link>}
             {pref && <PreferButton businessId={s.id} label="Make this my salon" active={pref.business === s.id} />}
@@ -156,9 +159,9 @@ export default async function SalonPage({ params, searchParams }: Props) {
                   </span>
                   <span className="flex shrink-0 items-center gap-3">
                     <span className="text-right font-mono text-sm font-semibold">{x.price_type === "free" ? "Free" : `${money(x.price_cents)}${x.price_type === "starting_at" ? "+" : ""}`}</span>
-                    <Link href={book(`?services=${x.id}${focus ? `&staff=${focus.id}` : ""}`)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Book ${x.name}`}>
+                    {canBook && <Link href={book(`?services=${x.id}${focus ? `&staff=${focus.id}` : ""}`)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2" aria-label={`Book ${x.name}`}>
                       Book
-                    </Link>
+                    </Link>}
                   </span>
                 </li>
               ))}
@@ -181,7 +184,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
                   {x.bio && <span className="mt-1 block text-sm">{x.bio}</span>}
                   {x.specialties.length > 0 && <span className="mt-1 block text-xs text-muted">{x.specialties.join(" · ")}</span>}
                   <span className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-                    <Link href={book(`?staff=${x.id}`)} className="font-semibold underline">Book</Link>
+                    {canBook && <Link href={book(`?staff=${x.id}`)} className="font-semibold underline">Book</Link>}
                     <Link href={`/s/${s.slug}/stylists/${x.id}`} className="underline">Profile</Link>
                     <Link href={`/s/${s.slug}?stylist=${x.id}#services`} className="underline">Services</Link>
                     {pref && <PreferButton businessId={s.id} staffId={x.id} label={`Make ${x.name.split(" ")[0]} my stylist`} active={pref.staff === x.id} />}
@@ -299,7 +302,7 @@ export default async function SalonPage({ params, searchParams }: Props) {
 
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
         <Link href={book(focus ? `?staff=${focus.id}` : "")} className="booking-continue block min-h-11 rounded-xl py-3 text-center font-semibold focus-visible:outline-2 focus-visible:outline-offset-2">
-          {only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
+          {!canBook ? "Call to book" : only ? "Join the line" : focus ? `Book with ${focus.name.split(" ")[0]}` : "Book now"}
         </Link>
       </div>
       <SiteFooter />

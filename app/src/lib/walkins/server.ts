@@ -1,4 +1,5 @@
 import "server-only";
+import { featuresOf } from "../features/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildBooking, toBookable, type BookableService, type ServiceRow } from "../booking/build";
 import { phoneKey } from "../clients/import";
@@ -253,6 +254,7 @@ export const nowParts = (tz: string) => wallParts(new Date(), tz);
 /** A salon's line by its web address (public pages), or null. */
 export async function lineBusinessBySlug(db: SupabaseClient, slug: string): Promise<(LineBusiness & { slug: string; phone: string | null; branding: unknown }) | null> {
   const { data } = await db.from("businesses").select("id,name,slug,phone,timezone,business_hours,holidays,walkin_settings,branding").eq("slug", slug.toLowerCase()).eq("status", "approved").maybeSingle();
+  if (data && !(await featuresOf(data.id as string, db)).has("walkins")) return null;
   return data ? (data as unknown as LineBusiness & { slug: string; phone: string | null; branding: unknown }) : null;
 }
 

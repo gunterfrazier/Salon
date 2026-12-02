@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { denied, getContext } from "@/lib/context";
+import { denied, featureOff, getContext } from "@/lib/context";
 import { addDays, isDateStr, parseHHMM, wallParts, zonedToUtc } from "@/lib/time/zone";
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
@@ -10,6 +10,8 @@ type Result = { ok: true; message?: string } | { ok: false; error: string };
 /** A shift on the staff schedule, in salon time (an end before the start runs past midnight). */
 export async function addShift(staffId: string, date: string, start: string, end: string, note: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   if (!isDateStr(date)) return { ok: false, error: "Pick the day." };
@@ -36,6 +38,8 @@ export async function addShift(staffId: string, date: string, start: string, end
 
 export async function deleteShift(id: string, revision: number): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   const { data, error } = await ctx.supabase.from("shifts").delete().eq("id", id).eq("business_id", ctx.business.id).eq("revision", revision).select("id").maybeSingle();
@@ -47,6 +51,8 @@ export async function deleteShift(id: string, revision: number): Promise<Result>
 /** Copy every shift from one week (Monday) into the next, skipping any that would overlap. */
 export async function copyWeek(week: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   if (!isDateStr(week)) return { ok: false, error: "Pick the week." };
@@ -74,6 +80,8 @@ export async function copyWeek(week: string): Promise<Result> {
 
 export async function saveStaffingRules(raw: unknown): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   const { validateStaffingRules } = await import("@/lib/staffing/coverage");
@@ -87,6 +95,8 @@ export async function saveStaffingRules(raw: unknown): Promise<Result> {
 
 export async function moveShift(id: string, revision: number, staffId: string, date: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   if (!isDateStr(date)) return { ok: false, error: "Pick the destination day." };
@@ -108,6 +118,8 @@ export async function moveShift(id: string, revision: number, staffId: string, d
 
 export async function publishStaffingWeek(picks: { id: string; revision: number }[]): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   if (!Array.isArray(picks) || !picks.length || picks.length > 500) return { ok: false, error: "Select a week with draft shifts." };
@@ -120,6 +132,8 @@ export async function publishStaffingWeek(picks: { id: string; revision: number 
 
 export async function requestStaffTimeOff(first: string, last: string, reason: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   if (!isDateStr(first) || !isDateStr(last) || first > last || last > addDays(first, 366)) {
     return { ok: false, error: "Enter a valid date range of up to one year." };
   }
@@ -134,6 +148,8 @@ export async function requestStaffTimeOff(first: string, last: string, reason: s
 
 export async function decideStaffTimeOff(id: string, status: "approved" | "declined" | "cancelled"): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const manage = ctx.can("time.manage");
   if (!["approved", "declined", "cancelled"].includes(status) || (!manage && status !== "cancelled")) return { ok: false, error: "This change requires a manager." };
   let update = createAdminClient().from("staff_time_off_requests")
@@ -149,6 +165,8 @@ export async function decideStaffTimeOff(id: string, status: "approved" | "decli
 
 export async function approvePlanningEntry(id: string, clockOut: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   const { data, error } = await createAdminClient().from("time_entries")

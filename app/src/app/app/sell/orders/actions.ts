@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { denied, getContext } from "@/lib/context";
+import { denied, featureOff, getContext } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
@@ -15,6 +15,8 @@ const refresh = () => {
 /** Bagged and waiting at the front desk. */
 export async function markReady(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "storefront");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "sell");
   if (no) return no;
   const { data, error } = await createAdminClient().from("shop_orders").update({ status: "ready", ready_at: new Date().toISOString() })
@@ -28,6 +30,8 @@ export async function markReady(id: string): Promise<Result> {
 /** Picked up and paid: records the retail sale (stock and money) and closes the order. */
 export async function completePickup(id: string, method: string, reference: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "storefront");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "sell");
   if (no) return no;
   if (!METHODS.has(method)) return { ok: false, error: "Pick how they paid." };
@@ -41,6 +45,8 @@ export async function completePickup(id: string, method: string, reference: stri
 /** Cancel: the held items go back on the shelf. */
 export async function cancelOrder(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "storefront");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "sell");
   if (no) return no;
   const { data, error } = await createAdminClient().from("shop_orders").update({ status: "cancelled", cancelled_at: new Date().toISOString() })

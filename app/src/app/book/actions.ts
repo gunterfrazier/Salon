@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { availableStarts, bookableDates } from "@/lib/booking/availability";
+import { featuresOf } from "@/lib/features/server";
 import { buildBooking, type BookingInput, toBookable } from "@/lib/booking/build";
 import { phoneKey } from "@/lib/clients/import";
 import { loadClientStates, reviveClientState } from "@/lib/data/clients";

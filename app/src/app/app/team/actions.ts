@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { cleanOverrides, ROLES, type Role, cleanPersonal } from "@/lib/auth/permissions";
-import { denied, getContext, type Ctx } from "@/lib/context";
+import { type Ctx, denied, featureOff, getContext } from "@/lib/context";
 import { recordAudit } from "@/lib/audit/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanJoinRole, newJoinCode } from "@/lib/team/codes";
@@ -28,6 +28,8 @@ async function activeOwners(ctx: Ctx): Promise<string[]> {
 
 export async function addTeamMember(input: { name: string; email: string; phone: string; role: string }): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const name = input.name.trim().slice(0, 80);
@@ -56,6 +58,8 @@ export async function addTeamMember(input: { name: string; email: string; phone:
 
 export async function updateTeamMember(id: string, patch: { name?: string; phone?: string; role?: string; active?: boolean }): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const { data: m } = await ctx.supabase.from("staff").select("id,role,active,display_name,phone").eq("business_id", ctx.business.id).eq("id", id).single();
@@ -103,6 +107,8 @@ export async function updateTeamMember(id: string, patch: { name?: string; phone
 /** What each role can do (owner always has everything). */
 export async function saveRolePermissions(raw: unknown): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const o = ownerOnly(ctx);
   if (o) return o;
   const next = cleanOverrides(raw);
@@ -121,6 +127,8 @@ export async function saveRolePermissions(raw: unknown): Promise<Result> {
 /** Access changes for one person, on top of their role. */
 export async function saveMemberPermissions(id: string, raw: unknown): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const o = ownerOnly(ctx);
   if (o) return o;
   const { data: m } = await ctx.supabase.from("staff").select("role,permissions").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
@@ -158,6 +166,8 @@ export interface StylistSettings {
 /** Who takes appointments, and their hours, services, title and calendar color. */
 export async function saveStylistSettings(id: string, s: StylistSettings): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   let hours: Record<string, [string, string] | null> | null = null;
@@ -203,6 +213,8 @@ const UUID_RE = /^[0-9a-f-]{36}$/i;
 /** Accept a stylist's request: they join the team with this role (they keep their own business too). */
 export async function acceptJoinRequest(id: string, role: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   if (!UUID_RE.test(id)) return { ok: false, error: "Refresh and try again." };
@@ -218,6 +230,8 @@ export async function acceptJoinRequest(id: string, role: string): Promise<Resul
 
 export async function declineJoinRequest(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   if (!UUID_RE.test(id)) return { ok: false, error: "Refresh and try again." };
@@ -230,6 +244,8 @@ export async function declineJoinRequest(id: string): Promise<Result> {
 /** A join code to hand a new stylist (or print as a QR code). */
 export async function createJoinCode(input: { role: string; autoApprove: boolean; maxUses: number | null; days: number | null; note: string }): Promise<Result & { code?: string }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const maxUses = input.maxUses === null ? null : Math.trunc(Number(input.maxUses));
@@ -259,6 +275,8 @@ export async function createJoinCode(input: { role: string; autoApprove: boolean
 
 export async function revokeJoinCode(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const { error } = await ctx.supabase.from("salon_join_codes").update({ revoked_at: new Date().toISOString() }).eq("business_id", ctx.business.id).eq("id", id).is("revoked_at", null);
@@ -276,6 +294,8 @@ export async function revokeJoinCode(id: string): Promise<Result> {
  */
 export async function suspendMember(id: string, note: string): Promise<Result & { upcoming?: number }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   if (id === ctx.staff.id) return { ok: false, error: "You can't suspend yourself." };
@@ -296,6 +316,8 @@ export async function suspendMember(id: string, note: string): Promise<Result & 
 
 export async function reinstateMember(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const { error } = await ctx.supabase.from("staff").update({ suspended_at: null, suspended_note: null }).eq("business_id", ctx.business.id).eq("id", id);
@@ -309,6 +331,8 @@ export async function reinstateMember(id: string): Promise<Result> {
 
 export async function saveTeamSettings(raw: unknown): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const o = ownerOnly(ctx);
@@ -322,6 +346,8 @@ export async function saveTeamSettings(raw: unknown): Promise<Result> {
 /** Copy a (removed) team member's clients into their own Chairvana business, if they have one. */
 export async function copyClientsToMember(id: string): Promise<Result & { text?: string }> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "team");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "team.manage");
   if (no) return no;
   const db = createAdminClient();

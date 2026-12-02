@@ -1,5 +1,5 @@
 import { mediaUrl } from "@/lib/media";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { cleanWalkinSettings } from "@/lib/walkins/engine";
 import { lineBusinessBySlug } from "@/lib/walkins/server";
 import BookingWizard from "@/app/book/BookingWizard";
@@ -26,7 +26,8 @@ export async function generateMetadata({ params }: Props) {
 export default async function SalonBookPage({ params, searchParams }: Props) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const b = await loadPublicBusiness({ slug });
-  if (!b) notFound();
+  // Not bookable online (or online booking is off): back to the salon's page.
+  if (!b) redirect(`/s/${encodeURIComponent(slug)}`);
   // Walk-ins-only salons don't take appointments online: send people to the line.
   const lb = await lineBusinessBySlug(createAdminClient(), slug);
   if (lb && cleanWalkinSettings(lb.walkin_settings).mode === "only") redirect(`/s/${b.slug}/line`);

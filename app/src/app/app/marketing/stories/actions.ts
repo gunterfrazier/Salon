@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { recordAudit } from "@/lib/audit/audit";
-import { denied, getContext } from "@/lib/context";
+import { denied, featureOff, getContext } from "@/lib/context";
 import { cleanStoryText, freeSlug, publishBlocker, storySlug } from "@/lib/portfolio/rules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -12,7 +12,7 @@ const uuid = /^[0-9a-f-]{36}$/i;
 
 async function ctxFor() {
   const ctx = await getContext();
-  return denied(ctx, "settings.salon") ? null : ctx;
+  return denied(ctx, "settings.salon") || featureOff(ctx, "marketing") ? null : ctx;
 }
 
 async function refresh(businessId: string) {

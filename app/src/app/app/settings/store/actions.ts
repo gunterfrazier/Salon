@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { recordAudit } from "@/lib/audit/audit";
-import { denied, getContext } from "@/lib/context";
+import { denied, featureOff, getContext } from "@/lib/context";
 import { cleanLinks, type ExternalLink } from "@/lib/store/links";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -11,6 +11,8 @@ type Result = { ok: true; message?: string } | { ok: false; error: string };
 /** Links to the salon's own merch sites, shown in its shop and on its page. */
 export async function saveLinks(raw: ExternalLink[]): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "storefront");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.payments");
   if (no) return no;
   const links = cleanLinks(raw.map((l, i) => ({ ...l, key: l.key || `link-${i + 1}` })));
@@ -29,6 +31,8 @@ export async function saveLinks(raw: ExternalLink[]): Promise<Result> {
 /** Stop using the Shopify connection here. The app is removed from the store in Shopify's admin. */
 export async function disconnectShopify(): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "storefront");
+  if (featureBlock) return featureBlock;
   if (ctx.staff.role !== "owner") return { ok: false, error: "Only the owner disconnects Shopify." };
   const db = createAdminClient();
   const { data } = await db.from("shopify_connections").delete().eq("business_id", ctx.business.id).select("shop_domain");

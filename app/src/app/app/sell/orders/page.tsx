@@ -22,7 +22,7 @@ export default async function OrdersPage() {
   const enabled = new Set(mergeMethods(ctx.business.payment_methods).filter((m) => m.enabled).map((m) => m.key));
   const when = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: ctx.business.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
   return (
-    <StaffShell current="/app/sell">
+    <StaffShell current="/app/sell" feature="storefront">
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-4">
         <header className="space-y-1">
           <p className="text-sm"><Link href="/app/sell" className="underline">← Sell</Link></p>

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { denied, getContext } from "@/lib/context";
+import { denied, featureOff, getContext } from "@/lib/context";
 import { visibleClientIds } from "@/lib/data/client-scope";
 import { cleanEntry } from "@/lib/data/waitlist";
 import { todayIn } from "@/lib/time/zone";
@@ -22,6 +22,8 @@ export interface WaitlistAdd {
 
 export async function addToWaitlist(req: WaitlistAdd): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "waitlist");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "booking.manage");
   if (no) return no;
   const scope = await visibleClientIds(ctx);
@@ -40,6 +42,8 @@ export async function addToWaitlist(req: WaitlistAdd): Promise<Result> {
 
 export async function removeFromWaitlist(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "waitlist");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "booking.manage");
   if (no) return no;
   const { error } = await ctx.supabase.from("waitlist").update({ status: "removed", closed_at: new Date().toISOString() }).eq("id", id).eq("business_id", ctx.business.id).eq("status", "active");
