@@ -10,11 +10,16 @@ export interface Branding {
   logoStyle: "badge" | "free";
   /** Show the logo as uploaded, or all white (for dark lettering over the dark cover). */
   logoTint: "original" | "white";
+  /**
+   * The logo is a PNG with a transparent background (checked at upload). Only
+   * then does it replace the Chairvana logo beside the name on the salon page.
+   */
+  logoTransparent: boolean;
   /** The part of the cover photo to keep in view on phones, in percent from the left and top. */
   coverFocus: { x: number; y: number };
 }
 
-export const EMPTY_BRANDING: Branding = { accent: null, logoPath: null, coverPath: null, logoStyle: "badge", logoTint: "original", coverFocus: { x: 50, y: 40 } };
+export const EMPTY_BRANDING: Branding = { accent: null, logoPath: null, coverPath: null, logoStyle: "badge", logoTint: "original", logoTransparent: false, coverFocus: { x: 50, y: 40 } };
 
 const pct = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(100, Math.max(0, v))) : d);
 
@@ -29,12 +34,16 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export function branding(stored: unknown): Branding {
   const b = (stored ?? {}) as Partial<Branding>;
   const path = (p: unknown) => (typeof p === "string" && /^[0-9a-f-]{36}\/[\w./-]{1,120}$/.test(p) ? p : null);
+  const logoPath = path(b.logoPath);
+  const logoStyle = b.logoStyle === "free" ? "free" : "badge";
   return {
     accent: typeof b.accent === "string" && HEX.test(b.accent) ? b.accent.toLowerCase() : null,
-    logoPath: path(b.logoPath),
+    logoPath,
     coverPath: path(b.coverPath),
-    logoStyle: b.logoStyle === "free" ? "free" : "badge",
+    logoStyle,
     logoTint: b.logoTint === "white" ? "white" : "original",
+    // Logos from before the check: a PNG already shown on its own counts.
+    logoTransparent: !!logoPath && /\.png$/i.test(logoPath) && (typeof b.logoTransparent === "boolean" ? b.logoTransparent : logoStyle === "free"),
     coverFocus: { x: pct(b.coverFocus?.x, 50), y: pct(b.coverFocus?.y, 40) },
   };
 }
@@ -71,3 +80,24 @@ export const ACCENT_PRESETS = [
   ["Ocean", "#1f5f8b"],
   ["Obsidian", "#141417"],
 ] as const;
+
+/**
+ * Whether PNG bytes can hold a transparent background: an alpha channel
+ * (gray+alpha or RGBA) or a transparency chunk before the image data.
+ */
+export function pngCanBeTransparent(bytes: Uint8Array): boolean {
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (bytes.length < 33 || sig.some((v, i) => bytes[i] !== v)) return false;
+  const colorType = bytes[25];
+  if (colorType === 4 || colorType === 6) return true;
+  // Walk the chunks looking for tRNS before IDAT.
+  let i = 8;
+  while (i + 8 <= bytes.length) {
+    const len = ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
+    const type = String.fromCharCode(bytes[i + 4], bytes[i + 5], bytes[i + 6], bytes[i + 7]);
+    if (type === "tRNS") return true;
+    if (type === "IDAT" || type === "IEND") return false;
+    i += 12 + len;
+  }
+  return false;
+}

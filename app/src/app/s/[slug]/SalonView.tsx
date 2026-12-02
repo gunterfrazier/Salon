@@ -1,5 +1,6 @@
 import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
+import { BrandMark } from "@/components/Brand";
 import { SalonLogo } from "@/components/SalonLogo";
 import Stars, { RatingSummary } from "@/components/Stars";
 import { accentStyle, coverPosition } from "@/lib/branding";
@@ -78,7 +79,7 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
             <svg viewBox="0 0 200 200" className="size-72"><circle cx="100" cy="100" r="98" fill="none" stroke="#b9dcf2" strokeWidth="1" /><circle cx="100" cy="100" r="70" fill="none" stroke="#f5efe6" strokeWidth="1" /><circle cx="100" cy="100" r="42" fill="none" stroke="#b9dcf2" strokeWidth="1" /></svg>
           </div>
         )}
-        <div className={`mx-auto flex max-w-2xl flex-col px-4 pb-5 pt-[max(1rem,env(safe-area-inset-top))] text-[#f5efe6] ${s.coverUrl ? "min-h-[min(60svh,32rem)] sm:min-h-[28rem]" : ""}`}>
+        <div className={`mx-auto flex max-w-2xl flex-col px-4 pb-4 pt-[max(0.75rem,env(safe-area-inset-top))] sm:pb-5 text-[#f5efe6] ${s.coverUrl ? "min-h-[min(46svh,24rem)] sm:min-h-[28rem]" : ""}`}>
           <div className="flex items-center justify-between gap-3">
             <Link href="/find" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-4 text-sm font-medium backdrop-blur focus-visible:outline-2 focus-visible:outline-offset-2">
               <span aria-hidden="true">‹</span> Find a salon
@@ -88,19 +89,26 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
           <div className={s.coverUrl ? "flex-1" : "h-8"} aria-hidden="true" />
           <section
             aria-label={s.name}
-            className="salon-identity rounded-3xl border-2 p-4 [text-shadow:0_1px_12px_rgb(0_0_0/0.55)] sm:p-5"
+            className="salon-identity mt-4 rounded-3xl border-2 px-4 py-3 [text-shadow:0_1px_12px_rgb(0_0_0/0.55)] sm:p-5"
           >
+            <div className="@container">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-3 sm:gap-x-4">
-              {(s.logoUrl || !s.coverUrl) && (
-                <div className="flex shrink-0 items-center self-stretch border-r border-white/25 pr-3 max-[359px]:border-r-0 sm:pr-4">
-                  <SalonLogo url={s.logoUrl} name={s.name} look={s.branding} tileClass="size-16 rounded-2xl border border-white/20 bg-black/30 font-display text-2xl sm:size-20 sm:text-3xl" freeClass="h-16 w-auto max-w-[28vw] sm:h-24 sm:max-w-56" />
-                </div>
-              )}
+              {/* The salon's own logo when it's a transparent PNG; otherwise the Chairvana mark. */}
+              <div className="flex shrink-0 items-center self-stretch border-r border-white/25 pr-3 @max-[16.5rem]:border-r-0 sm:pr-4">
+                {s.logoUrl && s.branding.logoTransparent ? (
+                  <SalonLogo url={s.logoUrl} name={s.name} look={{ logoStyle: "free", logoTint: s.branding.logoTint }} tileClass="" freeClass="h-16 w-auto max-w-[28vw] sm:h-24 sm:max-w-56" />
+                ) : (
+                  <span className="flex w-16 flex-col items-center gap-1.5 sm:w-20">
+                    <BrandMark className="h-11 w-auto text-water drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)] sm:h-14" />
+                    <span className="text-xs font-semibold tracking-wide sm:text-sm">Chairvana</span>
+                  </span>
+                )}
+              </div>
               <div className="min-w-[11rem] flex-1">
                 <h1 className="text-[1.7rem] leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-4xl">{s.name}</h1>
-                <span className="booking-stroke mt-2 block h-1 w-14 rounded-full" aria-hidden="true" />
-                {place && <p className="mt-1.5 text-base text-[#eee1ea]">{place}</p>}
-                <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0">
+                <span className="booking-stroke mt-1.5 block h-1 w-14 rounded-full" aria-hidden="true" />
+                {place && <p className="mt-1 text-base text-[#eee1ea]">{place}</p>}
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
                   {rated && (
                     <a href="#reviews" aria-label={`${rated.summary.average} stars from ${rated.summary.count} review${rated.summary.count === 1 ? "" : "s"}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg text-base focus-visible:outline-2 focus-visible:outline-offset-2">
                       <svg viewBox="0 0 24 24" className="size-5 text-amber-400" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg>
@@ -110,10 +118,10 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
                       </span>
                     </a>
                   )}
-                  {rated && <span className="h-5 w-px bg-white/30" aria-hidden="true" />}
                   <SaveSalonButton businessId={s.id} signedIn={!!pref} saved={pref?.business === s.id} />
                 </div>
               </div>
+            </div>
             </div>
             {line && (
               <p className="mt-3 border-t border-white/20 pt-3 text-sm">
@@ -134,17 +142,17 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
 
       <SectionPills pills={pills} />
 
-    <main className="mx-auto max-w-2xl space-y-10 px-4 py-6 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:pb-10">
+    <main className="mx-auto max-w-2xl space-y-10 px-4 pt-4 pb-6 sm:pt-6 sm:pb-10">
       <section id="services" className="scroll-mt-20">
         <SectionTitle>{focus ? `${focus.name.split(" ")[0]}'s services` : "Services"}</SectionTitle>
         {focus && <p className="mt-2 text-sm"><Link href={`/s/${s.slug}#services`} className="underline">Show all services</Link></p>}
         {line && !only && walk?.joinOnline && <p className="mt-3 text-sm sm:hidden"><Link href={`/s/${s.slug}/line`} className="underline">Walk in instead: {line.anyone.wait} wait</Link></p>}
         {cats.map((c) => (
-          <div key={c} className="mt-5">
+          <div key={c} className="mt-4">
             <h3 className="text-sm font-bold tracking-wide text-muted uppercase">{c}</h3>
             <ul className="mt-2 space-y-3">
               {services.filter((x) => x.category === c).map((x) => (
-                <li key={x.id} className="salon-service flex flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl border-2 py-4 pr-3 pl-4 sm:gap-x-4 sm:pr-4">
+                <li key={x.id} className="salon-service bg-surface flex flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl border-2 py-4 pr-3 pl-4 sm:gap-x-4 sm:pr-4">
                   <span className="min-w-0 flex-1 basis-[8rem]">
                     <span className="block text-lg leading-snug font-bold">{x.name}</span>
                     {x.description && <span className="mt-0.5 block text-sm text-muted">{x.description}</span>}
@@ -298,7 +306,7 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
       </section>
     </main>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-background/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
+      <div className="salon-book-bar fixed inset-x-0 bottom-0 z-30 border-t border-line bg-background/95 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur sm:hidden">
         <Link href={bookHref} className="booking-continue flex min-h-13 items-center justify-center rounded-2xl text-lg font-bold focus-visible:outline-2 focus-visible:outline-offset-2">
           {bookLabel}
         </Link>
@@ -314,7 +322,7 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
     <h2 className="text-3xl leading-tight font-extrabold tracking-tight">
       {children}
-      <span className="booking-stroke mt-2 block h-1 w-12 rounded-full" aria-hidden="true" />
+      <span className="booking-stroke mt-1.5 block h-1 w-12 rounded-full" aria-hidden="true" />
     </h2>
   );
 }

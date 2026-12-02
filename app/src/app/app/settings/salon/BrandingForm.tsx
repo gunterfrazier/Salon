@@ -41,7 +41,7 @@ export default function BrandingForm({ name, accent, logoUrl, coverUrl, photos, 
         }
         for (const [k, v] of Object.entries(extra)) f.set(k, v);
         const r = await uploadSalonImage(f);
-        setMsg(r.ok ? { ok: true, text: kind === "logo" ? (transparent ? "Logo saved. It has a transparent background, so it shows on its own over your cover." : "Logo saved. It shows in a tile; upload a PNG with a transparent background to show it on its own.") : "Saved." } : { ok: false, text: r.error });
+        setMsg(r.ok ? { ok: true, text: kind === "logo" ? (transparent ? "Logo saved. It has a transparent background, so it shows on its own over your cover and beside your name on your salon page." : "Logo saved. It shows in a tile. Your salon page shows the Chairvana logo beside your name until you upload a PNG with a transparent background.") : "Saved." } : { ok: false, text: r.error });
       } catch {
         setMsg({ ok: false, text: "Couldn't read that picture." });
       }
@@ -77,7 +77,7 @@ export default function BrandingForm({ name, accent, logoUrl, coverUrl, photos, 
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Picker label="Logo" hint="A PNG with a transparent background shows on its own over your cover. Square works best for a tile." has={!!logoUrl} pending={pending} onPick={(f) => upload("logo", f)} onRemove={() => start(async () => void (await removeBrandImage("logo")))} />
+        <Picker label="Logo" hint="Use a PNG with a transparent background: it shows on its own over your cover and beside your name on your salon page (otherwise the Chairvana logo shows there). Square works best for a tile." has={!!logoUrl} pending={pending} onPick={(f) => upload("logo", f)} onRemove={() => start(async () => void (await removeBrandImage("logo")))} />
         <Picker label="Cover photo" hint="Wide photo of your space or your work." has={!!coverUrl} pending={pending} onPick={(f) => upload("cover", f)} onRemove={() => start(async () => void (await removeBrandImage("cover")))} />
       </div>
 

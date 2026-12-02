@@ -324,6 +324,28 @@ body:has(.public-salon) .cv-badge {
 .salon-service-price {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
+/* Dark mode: a subtle plum fill so cards stand off the page. */
+.salon-service {
+  @variant dark {
+    background: color-mix(in srgb, var(--accent) 22%, var(--background));
+  }
+}
+/* Decorative strokes on the salon page: lime over the cover and in dark mode
+   (the salon's accent still drives the outline and booking buttons). */
+.public-salon .brand-dark .booking-stroke {
+  background: var(--water);
+}
+.public-salon main .booking-stroke {
+  @variant dark {
+    background: var(--water);
+  }
+}
+/* Phones: keep the last links clear of the fixed booking bar and the home indicator. */
+@media (width < 40rem) {
+  .public-salon:has(.salon-book-bar) > .salon-credit {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
 
 .booking-continue {
   background: #2c182d;
