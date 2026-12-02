@@ -49,7 +49,7 @@ export async function calendarStaff(ctx: Ctx) {
   return ((data ?? []) as StaffRow[]).filter((staff) => canSee(viewer, { id: staff.id, sharing: sharingFor(staff) }));
 }
 
-export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" | "week" | "month"; staff?: string | null; preferOwn?: boolean }): Promise<CalendarData> {
+export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" | "week" | "month"; staff?: string | null; preferOwn?: boolean; includeClient?: string }): Promise<CalendarData> {
   // Without "see everyone's appointments", a team member only sees their own book.
   const all = ctx.can("calendar.all");
   const { supabase, business } = ctx;
@@ -65,7 +65,7 @@ export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" |
     ? ctx.staff.id : opts.staff;
   const viewStaff = all && preferred && allStaffIds.includes(preferred) ? preferred : all ? null : ctx.staff.id;
 
-  const [appts, services, clients] = await Promise.all([
+  const [appts, services, clients, linkedClient] = await Promise.all([
     supabase
       .from("appointments")
       .select(
@@ -85,8 +85,10 @@ export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" |
       .eq("business_id", business.id)
       .eq("archived", false),
     supabase.from("clients").select("id,first_name,last_name,phone,email,preferences").eq("business_id", business.id).order("first_name").limit(5000),
+    opts.includeClient ? supabase.from("clients").select("id,first_name,last_name,phone,email,preferences")
+      .eq("business_id", business.id).eq("id", opts.includeClient).maybeSingle() : { data: null, error: null },
   ]);
-  for (const r of [appts, services, clients]) if (r.error) throw new Error(r.error.message);
+  for (const r of [appts, services, clients, linkedClient]) if (r.error) throw new Error(r.error.message);
 
   const rows = (appts.data ?? []) as unknown as ApptRow[];
   const apptIds = rows.map((a) => a.id);
@@ -139,7 +141,9 @@ export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" |
     .sort((x, y) => x.categorySort - y.categorySort || x.sort - y.sort);
 
   const visible = await visibleClientIds(ctx);
-  const clientList: CalClient[] = (clients.data ?? []).filter((c) => !visible || visible.has(c.id)).map((c) => ({
+  const clientRows = clients.data ?? [];
+  if (linkedClient.data && !clientRows.some((row) => row.id === linkedClient.data?.id)) clientRows.unshift(linkedClient.data);
+  const clientList: CalClient[] = clientRows.filter((c) => !visible || visible.has(c.id)).map((c) => ({
     id: c.id,
     firstName: c.first_name,
     lastName: c.last_name,

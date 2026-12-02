@@ -102,3 +102,5 @@ The location owner can enable staff-reviewed drafts through the OpenAI Responses
 Daily actions link to Calendar, Reports, Client insights and Inventory. Inbox can draft
 from approved salon facts while keeping the thread out of the API request.
 [Setup and rollout details](ai-pilot.md).
+
+Staff can also open a linked conversation in Calendar, confirm an available appointment after reviewing the quote and deposit, and return to Inbox. Retries reuse the original appointment.
