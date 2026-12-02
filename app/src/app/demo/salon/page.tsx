@@ -3,6 +3,7 @@ import { EMPTY_BRANDING } from "@/lib/branding";
 import type { SalonProfile } from "@/lib/data/salon-profile";
 import type { PublicService } from "@/lib/data/public-booking";
 import type { WalkinSettings } from "@/lib/walkins/engine";
+import SalonCredit from "@/app/s/[slug]/SalonCredit";
 import { SalonView, type SalonViewProps } from "@/app/s/[slug]/SalonView";
 import { sampleSalon } from "../sample";
 
@@ -48,6 +49,7 @@ export default async function DemoSalonPage({ searchParams }: { searchParams: Pr
   return (
     <div className="public-salon">
       <SalonView s={s} stylistId={stylist} pref={null} hasLine={v === "walkin"} walk={walk} line={line} reviews={reviews} />
+      <SalonCredit />
     </div>
   );
 }
