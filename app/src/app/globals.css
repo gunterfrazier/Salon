@@ -311,6 +311,20 @@ body:has(.public-salon) .cv-badge {
   background: var(--accent);
 }
 
+/* Public salon page: a thin accent outline on the name panel (over the cover)
+   and the service cards. */
+.salon-identity {
+  border-color: color-mix(in srgb, var(--accent) 55%, #f5efe6);
+}
+.brand-dark .booking-continue {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.salon-service,
+.salon-service-price {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
 .booking-continue {
   background: #2c182d;
   color: #f5f0e7;
