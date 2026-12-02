@@ -12,9 +12,9 @@ export function ChairvanaBadge({ inBar = false }: { inBar?: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className={`${inBar ? "cv-badge-bar border-t border-line/60" : "cv-badge border-t border-line bg-surface"} pointer-events-none flex select-none items-center justify-center gap-1 py-0.5 text-[10px] leading-4 tracking-wide text-muted print:hidden`}
+      className={`${inBar ? "cv-badge-bar border-t border-line/60" : "cv-badge border-t border-line bg-surface"} pointer-events-none flex select-none items-center justify-center gap-1 py-0.5 text-[10px] leading-4 tracking-wide text-foreground/80 print:hidden`}
     >
-      <BrandMark className="h-2.5 w-auto" />
+      <BrandMark className="h-3 w-auto dark:text-water" />
       <span>Chairvana.app</span>
     </div>
   );
