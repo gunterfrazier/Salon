@@ -12,12 +12,13 @@ import { isDateStr, todayIn } from "@/lib/time/zone";
 import Link from "next/link";
 import { needsDisplayName } from "@/lib/staff/names";
 import { visibleClientIds } from "@/lib/data/client-scope";
+import { featureInfo, isFeature } from "@/lib/features/catalog";
 import TodayView from "./TodayView";
 
 export const metadata = { title: "Today" };
 export const dynamic = "force-dynamic";
 
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ date?: string; denied?: string; staff?: string }> }) {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ date?: string; denied?: string; staff?: string; off?: string }> }) {
   const sp = await searchParams;
   const ctx = await getContext();
   const tz = ctx.business.timezone;
@@ -43,9 +44,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const next = nextActionable(agenda);
   const visible = await visibleClientIds(ctx);
   const clientId = next?.appt.clientId;
-  const canSeeFormula = !!clientId && ctx.can("formulas") && (!visible || visible.has(clientId));
+  const canSeeFormula = !!clientId && ctx.can("formulas") && ctx.has("formulas") && (!visible || visible.has(clientId));
   const stockByClient = new Map(
-    ctx.can("inventory.view")
+    ctx.can("inventory.view") && ctx.has("inventory")
       ? [...new Set(agenda.items.filter((item) => item.when !== "done" || item === next).map((item) => item.appt.clientId))]
           .filter((id) => !visible || visible.has(id))
           .map((id) => [id, lastFormulaStock(ctx.supabase, ctx.business.id, id).catch(() => null)] as const)
@@ -68,6 +69,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <Link href="/app/account?name=1#name" className="font-semibold underline">Add your name</Link> so clients and coworkers know who you are.
         </p>
       )}
+      {sp.off && isFeature(sp.off) && (
+        <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-xl border border-line bg-surface px-4 py-3 text-sm">
+          {featureInfo(sp.off).label} is turned off for this salon. Ask the owner if you need it.
+        </p>
+      )}
       {sp.denied && (
         <p role="alert" className="mx-auto mt-4 max-w-3xl rounded-xl border border-line bg-surface px-4 py-3 text-sm">
           That page isn&apos;t available for your role. Ask the salon owner if you need it.
@@ -81,7 +87,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         timezone={tz}
         closureLabel={closed ? closure!.label : null}
         supply={Object.fromEntries(supplyEntries)}
-        preparation={{ formula: formula?.error ? undefined : formula?.data, stock, hasFormulaAccess: canSeeFormula, hasStockAccess: ctx.can("inventory.view") }}
+        preparation={{ formula: formula?.error ? undefined : formula?.data, stock, hasFormulaAccess: canSeeFormula, hasStockAccess: ctx.can("inventory.view") && ctx.has("inventory") }}
         stylists={data.can.all ? data.stylists.map((s) => ({ id: s.id, name: s.name })) : []}
         viewStaff={data.viewStaff}
         staffNames={data.stylists.length > 1 && !data.viewStaff ? data.staffNames : null}

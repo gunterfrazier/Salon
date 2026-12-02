@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getContext } from "@/lib/context";
+import { featureOff, getContext } from "@/lib/context";
 import { addLocation, ensureGroup, loadGroup, ownedSalons } from "@/lib/locations/server";
 import { recordAudit } from "@/lib/audit/audit";
 import { cleanEntity, entitiesFor } from "@/lib/legal/entities";
@@ -11,6 +11,7 @@ type Result = { ok: true; message?: string } | { ok: false; error: string };
 
 async function owner() {
   const ctx = await getContext();
+  if (featureOff(ctx, "locations")) return null;
   if (ctx.staff.role !== "owner") return null;
   return ctx;
 }

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import PrintActions from "@/components/PrintActions";
 import PrintSizes from "@/components/PrintSizes";
 import QRCode from "@/components/QRCode";
-import { requirePermission } from "@/lib/context";
+import { requireFeature, requirePermission } from "@/lib/context";
 import { loadAppointmentCard } from "@/lib/print/load";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -18,6 +18,7 @@ const SIZES = [
 export default async function AppointmentCardPage({ searchParams }: { searchParams: Promise<{ appointment?: string; size?: string }> }) {
   const sp = await searchParams;
   const ctx = await requirePermission(["booking.manage", "checkout"]);
+  await requireFeature("printing");
   const a = sp.appointment ? await loadAppointmentCard(createAdminClient(), ctx.business, sp.appointment) : null;
   if (!a) notFound();
   const size = sp.size === "sheet" ? "sheet" : "card";

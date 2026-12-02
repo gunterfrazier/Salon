@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { denied, getContext } from "@/lib/context";
+import { denied, featureOff, getContext } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanWalkinSettings, type WalkinSettings } from "@/lib/walkins/engine";
 import { joinLine, startWalkin } from "@/lib/walkins/server";
@@ -17,6 +17,8 @@ function done() {
 
 export async function addWalkin(input: { name: string; phone: string; serviceIds: string[]; requested: string | null }): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "walkins");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "booking.manage");
   if (no) return no;
   const r = await joinLine(createAdminClient(), await lineBusiness(ctx), { name: input.name, phone: input.phone || null, serviceIds: Array.isArray(input.serviceIds) ? input.serviceIds : [], requested: input.requested || null, source: "desk" });
@@ -28,6 +30,8 @@ export async function addWalkin(input: { name: string; phone: string; serviceIds
 /** Start their service with this stylist (or whoever the line predicts). */
 export async function startWalk(id: string, staffId: string | null): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "walkins");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "booking.manage");
   if (no) return no;
   const r = await startWalkin(createAdminClient(), await lineBusiness(ctx), id, staffId || null);
@@ -39,6 +43,8 @@ export async function startWalk(id: string, staffId: string | null): Promise<Res
 /** They left, or the desk took them off the line. */
 export async function leaveLine(id: string, why: "left" | "cancelled"): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "walkins");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "booking.manage");
   if (no) return no;
   const { error } = await createAdminClient().from("walkins").update({ status: why === "left" ? "left" : "cancelled", finished_at: new Date().toISOString() }).eq("id", id).eq("business_id", ctx.business.id).eq("status", "waiting");
@@ -50,6 +56,8 @@ export async function leaveLine(id: string, why: "left" | "cancelled"): Promise<
 /** The salon's walk-in rules. */
 export async function saveWalkinSettings(raw: WalkinSettings): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "walkins");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.payments");
   if (no) return no;
   const { error } = await ctx.supabase.from("businesses").update({ walkin_settings: cleanWalkinSettings(raw) }).eq("id", ctx.business.id);

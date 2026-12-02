@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { recordAudit } from "@/lib/audit/audit";
-import { getContext } from "@/lib/context";
+import { featureOff, getContext } from "@/lib/context";
 import { cleanKioskPin, isKioskMode, KIOSK_COOKIE, KIOSK_COOKIE_MAX_AGE, weakPin } from "@/lib/kiosk/device";
 import { pairDevice } from "@/lib/kiosk/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -14,6 +14,7 @@ type Result = { ok: true } | { ok: false; error: string };
 
 async function manager() {
   const ctx = await getContext();
+  if (featureOff(ctx, "kiosk")) return null;
   return ctx.can("settings.salon") || ctx.can("time.manage") ? ctx : null;
 }
 

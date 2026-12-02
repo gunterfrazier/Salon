@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { denied, getContext, type Ctx } from "@/lib/context";
+import { type Ctx, denied, featureOff, getContext } from "@/lib/context";
 import { cleanClockSettings, cleanFix, whereIs, type ClockSettings, type Where } from "@/lib/clock/rules";
 import { openEntry } from "@/lib/clock/server";
 import { requestApproval } from "@/lib/approvals/server";
@@ -34,6 +34,8 @@ function check(ctx: Ctx, s: ClockSettings, point: { lat: number; lng: number } |
 
 export async function clockIn(rawFix: unknown, why?: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const { settings, point } = await salonFor(ctx);
   if (!settings.on) return { ok: false, error: "The time clock isn't on for this salon." };
   if (await openEntry(ctx.supabase, ctx.staff.id)) return { ok: false, error: "You're already clocked in." };
@@ -49,6 +51,8 @@ export async function clockIn(rawFix: unknown, why?: string): Promise<Result> {
 
 export async function clockOut(rawFix: unknown, why?: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const { settings, point } = await salonFor(ctx);
   const open = await openEntry(ctx.supabase, ctx.staff.id);
   if (!open) return { ok: false, error: "You're not clocked in." };
@@ -67,6 +71,8 @@ export async function clockOut(rawFix: unknown, why?: string): Promise<Result> {
 /** A manager clocks someone in or out (forgot, phone dead). Recorded as theirs, with a note. */
 export async function clockFor(staffId: string, dir: "in" | "out", why: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   const n = note(why);
@@ -94,6 +100,8 @@ export async function clockFor(staffId: string, dir: "in" | "out", why: string):
  */
 export async function editEntry(id: string, date: string, inTime: string, outTime: string | null, why: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   const n = note(why);
@@ -111,6 +119,8 @@ export async function editEntry(id: string, date: string, inTime: string, outTim
  */
 export async function requestFix(id: string, date: string, inTime: string, outTime: string | null, why: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const n = note(why);
   if (!n) return { ok: false, error: "Say what needs fixing, e.g. “Forgot to clock out at 6:15”." };
   const t = correctionTimes({ date, in: inTime, out: outTime }, ctx.business.timezone);
@@ -130,6 +140,8 @@ export async function requestFix(id: string, date: string, inTime: string, outTi
 
 export async function deleteEntry(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   const { error } = await ctx.supabase.from("time_entries").delete().eq("id", id).eq("business_id", ctx.business.id);
@@ -140,6 +152,8 @@ export async function deleteEntry(id: string): Promise<Result> {
 
 export async function saveClockSettings(raw: ClockSettings): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "time_clock");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "time.manage");
   if (no) return no;
   const { error } = await ctx.supabase.from("businesses").update({ clock_settings: cleanClockSettings(raw) }).eq("id", ctx.business.id);

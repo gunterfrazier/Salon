@@ -1,4 +1,4 @@
-import { requirePermission } from "@/lib/context";
+import { requireFeature, requirePermission } from "@/lib/context";
 import { mergeNotificationSettings } from "@/lib/notify/settings";
 import PrintSheet from "./PrintSheet";
 
@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PrintPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
   const ctx = await requirePermission("settings.salon");
+  await requireFeature("marketing");
   const { kind } = await searchParams;
   const { data: b } = await ctx.supabase.from("businesses").select("slug,social,phone,notification_settings").eq("id", ctx.business.id).single();
   const site = process.env.SITE_URL ?? "https://chairvana.app";

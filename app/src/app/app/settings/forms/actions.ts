@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { denied, getContext } from "@/lib/context";
+import { denied, featureOff, getContext } from "@/lib/context";
 import { cleanFields, STARTER_FORMS, type Ask } from "@/lib/forms/model";
 
 type Result = { ok: true; id?: string } | { ok: false; error: string };
@@ -14,6 +14,8 @@ function done() {
 /** Add one of the starter forms (turned on). */
 export async function addStarter(key: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "forms");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.messages");
   if (no) return no;
   const s = STARTER_FORMS.find((f) => f.key === key);
@@ -42,6 +44,8 @@ export interface TemplateSave {
 
 export async function saveTemplate(t: TemplateSave): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "forms");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.messages");
   if (no) return no;
   const name = typeof t.name === "string" ? t.name.trim().slice(0, 100) : "";
@@ -68,6 +72,8 @@ export async function saveTemplate(t: TemplateSave): Promise<Result> {
 /** Delete a form. Copies clients already filled in are kept. */
 export async function deleteTemplate(id: string): Promise<Result> {
   const ctx = await getContext();
+  const featureBlock = featureOff(ctx, "forms");
+  if (featureBlock) return featureBlock;
   const no = denied(ctx, "settings.messages");
   if (no) return no;
   await ctx.supabase.from("client_forms").update({ status: "void" }).eq("template_id", id).eq("business_id", ctx.business.id).eq("status", "pending");

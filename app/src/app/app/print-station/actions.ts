@@ -1,6 +1,6 @@
 "use server";
 
-import { getContext } from "@/lib/context";
+import { featureOff, getContext } from "@/lib/context";
 import { appointmentCardBytes, giftCardBytes, receiptBytes } from "@/lib/print/documents";
 import { cleanPayload, ONLINE_MS, pageFor, type JobKind } from "@/lib/print/jobs";
 import { loadAppointmentCard, loadGiftCard, loadReceipt } from "@/lib/print/load";
@@ -15,6 +15,7 @@ const toB64 = (b: Uint8Array) => {
 
 async function staff() {
   const ctx = await getContext();
+  if (featureOff(ctx, "printing")) return null;
   // Anyone who sells, checks out, books or manages stock may print.
   return ["sell", "checkout", "booking.manage", "inventory.manage"].some((p) => ctx.can(p as never)) ? ctx : null;
 }
