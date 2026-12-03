@@ -34,12 +34,13 @@ export default async function ShopPage({ params, searchParams }: Props) {
     s.bookingOpen && s.marketingEnabled && s.stylists.length
       ? featuredBookingOffer(db, s.id, todayIn(s.timezone), { showcase: true })
       : null,
-    getStorePaymentAccount(db, s.id),
+    s.slug === "intensity-salon" ? null : getStorePaymentAccount(db, s.id),
   ]);
-  const checkout = s.checkout ?? readCheckoutSettings(null);
+  const demo = s.slug === "intensity-salon";
+  const checkout = demo ? readCheckoutSettings({ pickupPayment: "choice", holdDays: 3, shippingEnabled: true, shippingBaseCents: 795, shippingExtraCents: 150 }) : s.checkout ?? readCheckoutSettings(null);
   const pickupAddress = cleanShippingAddress({ line1: s.street, city: s.city, state: s.state, postal_code: s.zip });
-  const pickupPayments = pickupPaymentChoices(checkout, !!paymentAccount && !!pickupAddress);
-  const shipping = checkout.shippingEnabled && !!paymentAccount;
+  const pickupPayments = pickupPaymentChoices(checkout, demo || (!!paymentAccount && !!pickupAddress));
+  const shipping = checkout.shippingEnabled && (demo || !!paymentAccount);
   const merchandising = s.merchandising ?? cleanMerchandising(null);
   const today = todayIn(s.timezone);
   const offer = merchandising.retailOffer;

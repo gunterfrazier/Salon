@@ -17,6 +17,7 @@ export default function ShopCheckout({ items, slug, source, settings, pickupPaym
   items: Item[]; slug: string; source: string | null; settings: CheckoutSettings; pickupPayments: PaymentChoice[]; shipping: boolean;
   onPay: (orderId: string, orderedItems: string[]) => void; onReserved: (order: Reservation, orderedItems: string[]) => void;
 }) {
+  const demo = slug === "intensity-salon";
   const router = useRouter();
   const [selected, setSelected] = useState<Delivery>("pickup");
   const [choice, setChoice] = useState<PaymentChoice>("at_pickup");
@@ -39,6 +40,7 @@ export default function ShopCheckout({ items, slug, source, settings, pickupPaym
   return <section id="shop-checkout" aria-labelledby="checkout-heading" className="scroll-mt-4 space-y-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
     <h2 id="checkout-heading" className="font-display text-2xl">Checkout</h2>
     {lines.length === 0 ? <p role="status">The items in your bag are unavailable for checkout.</p> : <>
+      {demo && <p className="rounded-xl border border-line p-3 text-sm text-muted">Demonstration only. No payment, reservation or shipment will occur. Do not enter real personal information.</p>}
       <fieldset className="flex flex-wrap gap-3">
         <legend className="font-semibold">Delivery</legend>
         {([["pickup", "Pick up at salon", pickupItems.length], ["shipping", "Ship to me", shippingItems.length]] as const)
@@ -66,6 +68,10 @@ export default function ShopCheckout({ items, slug, source, settings, pickupPaym
         event.preventDefault();
         if (!pay) return;
         setError("");
+        if (demo) {
+          onReserved({ code: "DEMO-" + crypto.randomUUID().slice(0, 8).toUpperCase(), totalCents: amount, expiresAt: new Date().toISOString() }, lines.map((p) => p.id));
+          return;
+        }
         start(async () => {
           const order = {
             items: lines.map((p) => ({ productId: p.id, qty: p.qty })), ...who, source, fulfillment, payment: pay,
@@ -97,10 +103,10 @@ export default function ShopCheckout({ items, slug, source, settings, pickupPaym
             <input type="radio" name="payment" checked={pay === value} onChange={() => setChoice(value)} /> {value === "online" ? "Pay online" : "Pay at pickup"}
           </label>)}
         </fieldset>}
-        <p className="text-sm text-muted">{pay === "at_pickup"
+        <p className="text-sm text-muted">{demo ? "Your selection is simulated; no card information is needed." : pay === "at_pickup"
           ? `Pay at the salon. The order is held for ${settings.holdDays} day${settings.holdDays === 1 ? "" : "s"}.`
           : "Pay online by card. You’ll review any applicable tax before payment."}</p>
-        <label className="block text-sm">Name<input required autoComplete="name" className={input} maxLength={80} value={who.name}
+        {!demo && <><label className="block text-sm">Name<input required autoComplete="name" className={input} maxLength={80} value={who.name}
           onChange={(e) => setWho({ ...who, name: e.target.value })} /></label>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="block text-sm">Mobile number<input type="tel" autoComplete="tel" className={input} value={who.phone}
@@ -127,9 +133,10 @@ export default function ShopCheckout({ items, slug, source, settings, pickupPaym
               value={address.postal_code} onChange={(e) => setAddress({ ...address, postal_code: e.target.value })} /></label>
           </div>
         </fieldset>}
+        </>}
         {error && <p role="alert" className="text-sm font-semibold">{error}</p>}
         <button disabled={pending || !pay} className="booking-continue w-full rounded-xl px-5 py-3 font-semibold disabled:opacity-60">
-          {pending ? "Checking your order…" : pay === "online" ? "Continue to card payment" : "Reserve and pay at pickup"}
+          {demo ? "Complete demo order" : pending ? "Checking your order…" : pay === "online" ? "Continue to card payment" : "Reserve and pay at pickup"}
         </button>
       </form>
     </>}

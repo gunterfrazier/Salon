@@ -9,6 +9,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export async function placeOrder(slug: string, input: OrderInput) {
   const salon = await loadSalonProfile(slug);
   if (!salon?.shopOpen) return { ok: false as const, error: "This shop isn't open right now." };
+  // The public Intensity demo must never reserve inventory or open a payment session.
+  if (salon.slug === "intensity-salon") return { ok: false as const, error: "This is a demonstration store. No real orders or payments are accepted." };
   const db = createAdminClient();
   const settings = salon.checkout ?? readCheckoutSettings(null);
   const stripeAccount = input.payment === "online" ? await getStorePaymentAccount(db, salon.id) : null;
