@@ -296,10 +296,10 @@ export default function CheckoutSheet({ a, data, onClose, onDone }: { a: CalAppo
             </p>
           ) : (
             <div className="flex gap-2">
-              <input value={giftCode} onChange={(e) => setGiftCode(e.target.value)} className={input} placeholder="Gift card code" aria-label="Gift card code" autoCapitalize="characters" />
+              <input value={giftCode} onChange={(e) => setGiftCode(e.target.value)} className={input} placeholder="Gift card: code, swipe or scan" aria-label="Gift card code or card number" autoCapitalize="characters" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.nextElementSibling as HTMLButtonElement | null)?.click(); } }} autoComplete="off" spellCheck={false} />
               <button
                 type="button"
-                disabled={looking || giftCode.trim().length < 6}
+                disabled={looking || giftCode.trim().length < 4}
                 className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50"
                 onClick={() =>
                   startLooking(async () => {

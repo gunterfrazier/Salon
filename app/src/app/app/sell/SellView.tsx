@@ -204,11 +204,11 @@ export default function SellView({ products, clients, methods, templates = [], e
               </p>
             ) : (
               <div className="flex gap-2">
-                <input className={`${input} min-w-0 flex-1`} placeholder="Gift card code (optional)" value={giftCode} onChange={(e) => setGiftCode(e.target.value)} aria-label="Gift card code" />
+                <input className={`${input} min-w-0 flex-1`} placeholder="Gift card: code, swipe or scan (optional)" value={giftCode} onChange={(e) => setGiftCode(e.target.value)} aria-label="Gift card code or card number" onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.nextElementSibling as HTMLButtonElement | null)?.click(); } }} autoComplete="off" spellCheck={false} />
                 <button
                   type="button"
                   className="rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50"
-                  disabled={giftCode.trim().length < 6}
+                  disabled={giftCode.trim().length < 4}
                   onClick={async () => {
                     setGiftMsg(null);
                     const r = await lookupGiftCard(giftCode);
