@@ -107,38 +107,33 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews, of
           >
             <div className="@container">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-3 sm:gap-x-4">
-              {/* The salon's own logo when it's a transparent PNG; otherwise the Chairvana mark. */}
-              <div className="flex shrink-0 items-center self-stretch border-r border-white/25 pr-3 @max-[16.5rem]:border-r-0 sm:pr-4">
+              {/* Left: the salon's own logo when it's a transparent PNG (otherwise the Chairvana mark), with the rating under it. */}
+              <div className="flex shrink-0 flex-col items-center justify-center gap-1.5 self-stretch border-r border-white/25 pr-3 @max-[16.5rem]:border-r-0 sm:pr-4">
                 {s.logoUrl && s.branding.logoTransparent ? (
-                  <SalonLogo url={s.logoUrl} name={s.name} look={{ logoStyle: "free", logoTint: s.branding.logoTint }} tileClass="" freeClass="h-16 w-auto max-w-[28vw] sm:h-24 sm:max-w-56" />
+                  <SalonLogo url={s.logoUrl} name={s.name} look={{ logoStyle: "free", logoTint: s.branding.logoTint }} tileClass="" freeClass="h-14 w-auto max-w-[26vw] sm:h-20 sm:max-w-52" />
                 ) : (
-                  <span className="flex w-16 flex-col items-center gap-1.5 sm:w-20">
-                    <BrandMark className="h-11 w-auto text-water drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)] sm:h-14" />
+                  <span className="flex w-16 flex-col items-center gap-1 sm:w-20">
+                    <BrandMark className="h-10 w-auto text-water drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)] sm:h-12" />
                     <span className="text-xs font-semibold tracking-wide sm:text-sm">Chairvana</span>
                   </span>
                 )}
+                {rated && (
+                  <a href="#reviews" aria-label={`${rated.summary.average} stars from ${rated.summary.count} review${rated.summary.count === 1 ? "" : "s"}. See reviews`} className="inline-flex min-h-9 items-center gap-1 rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-offset-2">
+                    <svg viewBox="0 0 24 24" className="size-4 text-amber-400" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg>
+                    <span className="font-bold">{rated.summary.average}</span>
+                    <span className="text-[#eee1ea] underline underline-offset-2">({rated.summary.count})</span>
+                  </a>
+                )}
               </div>
+              {/* Right: name, city, then Directions, Hours and Save in one row. */}
               <div className="min-w-[11rem] flex-1">
                 <h1 className="text-[1.7rem] leading-tight font-extrabold tracking-tight wrap-anywhere sm:text-4xl">{s.name}</h1>
                 <span className="booking-stroke mt-1.5 block h-1 w-14 rounded-full" aria-hidden="true" />
-                {(place || address) && (
-                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0">
-                    {place && <p className="text-base text-[#eee1ea]">{place}</p>}
-                    <VisitLinks show="directions" name={s.name} address={address || null} />
-                  </div>
-                )}
-                {rated && (
-                  <a href="#reviews" aria-label={`${rated.summary.average} stars from ${rated.summary.count} review${rated.summary.count === 1 ? "" : "s"}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg text-base focus-visible:outline-2 focus-visible:outline-offset-2">
-                    <svg viewBox="0 0 24 24" className="size-5 text-amber-400" fill="currentColor" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" /></svg>
-                    <span className="font-bold">{rated.summary.average}</span>
-                    <span className="text-[#eee1ea]">
-                      ({rated.summary.count}<span> review{rated.summary.count === 1 ? "" : "s"}</span>)
-                    </span>
-                  </a>
-                )}
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-0">
+                {place && <p className="mt-1 text-base text-[#eee1ea]">{place}</p>}
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-3.5 gap-y-0 text-[0.9rem]">
+                  <VisitLinks show="directions" name={s.name} address={address || null} />
                   <VisitLinks show="hours" name={s.name} hours={hoursRows} today={todayKey} tz={tz} />
-                  <SaveSalonButton businessId={s.id} signedIn={!!pref} saved={pref?.business === s.id} />
+                  <SaveSalonButton businessId={s.id} signedIn={!!pref} saved={pref?.business === s.id} short />
                 </div>
               </div>
             </div>

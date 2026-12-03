@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 type HoursRow = { key: string; day: string; text: string; closed: boolean };
 
 const Icon = ({ d }: { d: React.ReactNode }) => (
-  <svg viewBox="0 0 24 24" className="size-[1.15rem] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg viewBox="0 0 24 24" className="size-[1.1em] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {d}
   </svg>
 );
@@ -71,7 +71,7 @@ export default function VisitLinks({ show, name, hours = [], today = "", tz = ""
   const q = address ? encodeURIComponent(address) : "";
   const appleUrl = `https://maps.apple.com/?daddr=${q}&q=${encodeURIComponent(name)}`;
   const googleUrl = `https://www.google.com/maps/dir/?api=1&destination=${q}`;
-  const btn = "inline-flex min-h-11 items-center gap-1.5 rounded-lg text-base underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2";
+  const btn = "inline-flex min-h-11 items-center gap-1 rounded-lg underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2";
 
   return (
     <>
