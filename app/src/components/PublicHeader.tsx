@@ -4,7 +4,7 @@ import { BrandMark, Wordmark } from "./Brand";
 const navLink = "inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-water sm:px-3";
 
 export default function PublicHeader({ current, account }: {
-  current: "/" | "/find";
+  current: "/" | "/find" | "/join" | "/demo";
   account: { href: string; label: string };
 }) {
   return (
@@ -16,7 +16,8 @@ export default function PublicHeader({ current, account }: {
           <Wordmark className="text-xl" />
         </Link>
         <nav aria-label="Main" className="flex w-full flex-wrap items-center gap-x-1 sm:w-auto">
-          <Link href="/join" className={navLink}>Join early access</Link>
+          <Link href="/join" aria-current={current === "/join" ? "page" : undefined} className={navLink}>For salons</Link>
+          <Link href="/demo" aria-current={current === "/demo" ? "page" : undefined} className={navLink}>Demo</Link>
           <Link href="/find" aria-current={current === "/find" ? "page" : undefined}
             className={`${navLink} ${current === "/find" ? "bg-white/10 text-water" : ""}`}>Find a salon</Link>
           <Link href={account.href} className={navLink}>{account.label}</Link>

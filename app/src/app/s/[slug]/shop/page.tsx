@@ -26,7 +26,10 @@ export default async function ShopPage({ params, searchParams }: Props) {
   const products = await shopProducts(createAdminClient(), s.id, s.slug === "intensity-salon");
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-28 sm:px-6" style={accentStyle(s.branding)}>
-      <p className="text-sm"><Link href={`/s/${s.slug}`} className="underline">← {s.name}</Link></p>
+      <nav aria-label="Salon" className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <Link href={`/s/${s.slug}`} className="inline-flex min-h-11 items-center font-semibold underline">← {s.name}</Link>
+        {s.bookingOpen && <Link href={`/s/${s.slug}/book`} className="staff-control">Book an appointment</Link>}
+      </nav>
       <ShopView
         slug={s.slug}
         salon={s.name}

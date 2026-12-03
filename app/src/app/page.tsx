@@ -25,8 +25,8 @@ export default async function Home() {
             </h1>
             <p className="mt-4 max-w-md text-base leading-relaxed text-muted sm:text-lg">{BOOKING_COPY.description}</p>
             <div className="mt-6 flex flex-wrap gap-2">
-              <Link href="/demo" className="staff-primary px-4 text-base">Try a sample salon</Link>
-              <Link href="/join" className="staff-control px-4">Join early access</Link>
+              <Link href="/demo" className="staff-control px-4">Try the demo</Link>
+              <Link href="/join" className="staff-primary px-4 text-base">Join early access</Link>
               <Link href="/find" className="staff-control px-4">Find a salon</Link>
             </div>
           </div>
