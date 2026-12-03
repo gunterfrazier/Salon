@@ -84,6 +84,60 @@ describe.skipIf(!url)("pickup orders", () => {
       expect(await q(`select sum(amount_cents)::int n from payments where business_id=$1 and kind='retail'`, [b.id])).toEqual([{ n: 6428 }]);
     }));
 
+  it("enforces pickup holds, delivery choices, shipped totals, and prepaid fulfillment", () =>
+    withDb(async (q, fails) => {
+      const [b] = await q(`insert into businesses(name, policy_settings, stripe_store_account_id, store_settings)
+        values ('A','{}','acct_testStore','{"checkout":{"pickupPayment":"choice","holdDays":7,"shippingEnabled":true,"shippingBaseCents":600,"shippingExtraCents":125}}')
+        returning id`);
+      const [pickup, ship, both] = await q(`insert into products(business_id, kind, brand, name, price_cents, on_hand, storefront_listed, catalog_type, storefront_delivery)
+        values ($1,'retail','Test','A',2400,1,true,'retail','pickup'), ($1,'retail','Test','B',1200,1,true,'retail','shipping'),
+          ($1,'retail','Test','C',1000,2,true,'retail','both') returning id`, [b.id]);
+      const payment = { payment_choice: "online", stripe_account: "acct_testStore" };
+      const shipping = { ...payment, fulfillment: "shipping", shipping_address: {
+        line1: "100 Example Street", city: "Birmingham", state: "AL", country: "US", postal_code: "35203",
+      } };
+      await fails(`select place_pickup_order($1)`, [order(b.id, "AAAAAA", [{ product_id: ship.id, qty: 1 }])], /Delivery options changed/);
+      await fails(`select place_pickup_order($1)`, [order(b.id, "AAAAAA", [{ product_id: pickup.id, qty: 1 }], shipping)], /Delivery options changed/);
+      await fails(`select place_pickup_order($1)`, [order(b.id, "AAAAAA", [{ product_id: ship.id, qty: 1 }], { ...shipping, payment_choice: "at_pickup" })], /Payment options changed/);
+      await fails(`select place_pickup_order($1)`, [order(b.id, "AAAAAA", [{ product_id: ship.id, qty: 1 }], { ...shipping, shipping_address: { country: "CA" } })], /Delivery options changed/);
+
+      const [hold] = await q(`select place_pickup_order($1) id`, [order(b.id, "AAAAAA", [{ product_id: pickup.id, qty: 1 }])]);
+      expect(await q(`select round(extract(epoch from (expires_at-created_at))/86400)::int days from shop_orders where id=$1`, [hold.id]))
+        .toEqual([{ days: 7 }]);
+      await fails(`select stock_move(jsonb_build_object('product_id',$1::uuid,'reason','sold','change',-1))`, [pickup.id], /reserved for online orders/);
+      await q(`update shop_orders set expires_at=now()-interval '1 second' where id=$1`, [hold.id]);
+      await fails(`select complete_pickup($1,$2,'cash',null)`, [hold.id, b.id], /hold has expired/);
+
+      const items = [{ product_id: ship.id, qty: 1 }, { product_id: both.id, qty: 2 }];
+      const request = await q(`select gen_random_uuid() id`);
+      const check = { ...shipping, request_id: request[0].id, expected_total: 4050 };
+      await fails(`select place_pickup_order($1)`, [order(b.id, "BBBBBB", items, { ...check, expected_total: 3800 })], /price changed/);
+      const [o] = await q(`select place_pickup_order($1) id`, [order(b.id, "BBBBBB", items, check)]);
+      expect(await q(`select place_pickup_order($1) id`, [order(b.id, "CCCCCC", items, check)])).toEqual([o]);
+      expect(await q(`select total_cents, shipping_cents, payment_status from shop_orders where id=$1`, [o.id]))
+        .toEqual([{ total_cents: 4050, shipping_cents: 850, payment_status: "awaiting" }]);
+      await q(`update shop_orders set checkout_session_id='cs_test_shipping', expires_at=now()-interval '1 minute' where id=$1`, [o.id]);
+      expect(await q(`select reserved_qty($1)::int qty`, [ship.id])).toEqual([{ qty: 1 }]);
+      await fails(`select record_store_payment($1, 'acct_other', 'cs_test_shipping', 'pi_shipping', 4300, 250)`, [o.id], /Unknown/);
+      await fails(`select record_store_payment($1, 'acct_testStore', 'cs_test_shipping', 'pi_shipping', 4299, 250)`, [o.id], /does not match/);
+      for (let i = 0; i < 2; i++) await q(`select record_store_payment($1,'acct_testStore','cs_test_shipping','pi_shipping',4300,250)`, [o.id]);
+      expect(await q(`select kind::text, amount_cents from payments where business_id=$1 order by kind`, [b.id]))
+        .toEqual([{ kind: "retail", amount_cents: 3200 }, { kind: "sales_tax", amount_cents: 250 }, { kind: "shipping", amount_cents: 850 }]);
+      expect(await q(`select on_hand::int qty from products where id=$1`, [ship.id])).toEqual([{ qty: 0 }]);
+      expect(await q(`select reserved_qty($1)::int qty`, [ship.id])).toEqual([{ qty: 0 }]);
+      await fails(`select complete_pickup($1,$2,'cash',null)`, [o.id, b.id], /Order not found/);
+
+      await q(`update businesses set store_settings=jsonb_set(store_settings,'{checkout,pickupPayment}','"online"') where id=$1`, [b.id]);
+      await fails(`select place_pickup_order($1)`, [order(b.id, "CCCCCC", [{ product_id: pickup.id, qty: 1 }])], /Payment options changed/);
+      const [prepaid] = await q(`select place_pickup_order($1) id`, [order(b.id, "CCCCCC", [{ product_id: pickup.id, qty: 1 }], payment)]);
+      await fails(`select complete_pickup($1,$2,'cash',null)`, [prepaid.id, b.id], /Check the online payment/);
+      await q(`update shop_orders set checkout_session_id='cs_test_pickup' where id=$1`, [prepaid.id]);
+      await q(`select record_store_payment($1,'acct_testStore','cs_test_pickup','pi_pickup',2400,0)`, [prepaid.id]);
+      await q(`select complete_pickup($1,$2,null,null)`, [prepaid.id, b.id]);
+      expect(await q(`select status from shop_orders where id=$1`, [prepaid.id])).toEqual([{ status: "picked_up" }]);
+      expect(await q(`select count(*)::int n from payments where business_id=$1 and stripe_payment_intent_id='pi_pickup'`, [b.id])).toEqual([{ n: 1 }]);
+    }));
+
   it("publishes a look only with the client's OK", () =>
     withDb(async (q, fails) => {
       const [b] = await q(`insert into businesses(name, policy_settings) values ('A','{}') returning id`);

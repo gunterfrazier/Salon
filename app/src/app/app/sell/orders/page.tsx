@@ -28,7 +28,7 @@ export default async function OrdersPage() {
           <p className="text-sm"><Link href="/app/sell" className="underline">← Sell</Link></p>
           <h1 className="font-display text-3xl">Online orders</h1>
           <p className="text-sm text-muted">
-            Orders from your online shop{b?.slug ? <> (<Link href={`/s/${b.slug}/shop`} className="underline">see it</Link>)</> : null}. Items are held for the buyer; ring them up when they pick up. Choose what&apos;s for sale online under Inventory → Online.
+            Orders from your online shop{b?.slug ? <> (<Link href={`/s/${b.slug}/shop`} className="underline">see it</Link>)</> : null}. See which orders are prepaid, which need payment at pickup, and which need to ship.
           </p>
         </header>
         <OrdersView

@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { recordAudit } from "@/lib/audit/audit";
 import { denied, featureOff, getContext } from "@/lib/context";
+import { cleanShippingAddress, PRODUCT_DELIVERY, validCheckoutSettings } from "@/lib/store/checkout";
+import { getStorePaymentAccount, startStoreOnboarding, storeAccountReady, stripeStoreAvailableFor } from "@/lib/store/stripe";
+import { validOrderId } from "@/lib/store/server";
 import { cleanMerchandising } from "@/lib/store/merchandising";
 import { cleanLinks, type ExternalLink } from "@/lib/store/links";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -22,8 +25,10 @@ export async function saveLinks(raw: ExternalLink[]): Promise<Result> {
   }
   const db = createAdminClient();
   const { data: b } = await db.from("businesses").select("slug,store_settings").eq("id", ctx.business.id).single();
-  const { error } = await db.from("businesses").update({ store_settings: { ...((b?.store_settings ?? {}) as object), links } }).eq("id", ctx.business.id);
-  if (error) return { ok: false, error: error.message };
+  if (!b) return { ok: false, error: "Couldn’t load the shop settings." };
+  const { data: saved, error } = await db.from("businesses").update({ store_settings: { ...b.store_settings, links } })
+    .eq("id", ctx.business.id).eq("store_settings", JSON.stringify(b.store_settings)).select("id").maybeSingle();
+  if (error || !saved) return { ok: false, error: "Shop settings changed. Reload and try again." };
   revalidatePath("/app/settings/store");
   if (b?.slug) revalidatePath(`/s/${b.slug}`, "layout");
   return { ok: true, message: "Saved." };
@@ -63,4 +68,62 @@ export async function saveMerchandising(raw: unknown): Promise<Result> {
   revalidatePath("/app/settings/store");
   if (business.slug) revalidatePath(`/s/${business.slug}/shop`);
   return { ok: true, message: "Shop display saved." };
+}
+
+export async function saveCheckoutSettings(raw: unknown): Promise<Result> {
+  const ctx = await getContext();
+  const block = featureOff(ctx, "storefront") ?? denied(ctx, "settings.payments");
+  if (block) return block;
+  if (!validCheckoutSettings(raw)) return { ok: false, error: "Use 1–30 days for holds and enter valid shipping prices." };
+  const db = createAdminClient();
+  if (raw.shippingEnabled || raw.pickupPayment !== "at_pickup") {
+    const account = await getStorePaymentAccount(db, ctx.business.id);
+    if (!account || !await storeAccountReady(account).catch(() => false)) {
+      return { ok: false, error: "Finish connecting Stripe before taking online payments." };
+    }
+  }
+  const { data: business } = await db.from("businesses").select("slug,store_settings,street,city,state,zip")
+    .eq("id", ctx.business.id).single();
+  if (!business) return { ok: false, error: "Couldn’t load the shop settings." };
+  if (raw.pickupPayment !== "at_pickup" && !cleanShippingAddress({
+    line1: business.street, city: business.city, state: business.state, postal_code: business.zip,
+  })) return { ok: false, error: "Add a complete U.S. salon address before accepting prepaid pickups." };
+  const { data, error } = await db.from("businesses").update({ store_settings: { ...business.store_settings, checkout: raw } })
+    .eq("id", ctx.business.id).eq("store_settings", JSON.stringify(business.store_settings)).select("id").maybeSingle();
+  if (error || !data) return { ok: false, error: "Shop settings changed. Reload and try again." };
+  await recordAudit(db, { businessId: ctx.business.id, actorStaffId: ctx.staff.id,
+    actorUserId: ctx.user.id, action: "store.checkout_settings", subjectType: "business", subjectId: ctx.business.id,
+    after: raw });
+  revalidatePath("/app/settings/store");
+  if (business.slug) revalidatePath(`/s/${business.slug}/shop`);
+  return { ok: true, message: "Checkout settings saved." };
+}
+
+export async function saveProductDelivery(id: string, delivery: string): Promise<Result> {
+  const ctx = await getContext();
+  const block = featureOff(ctx, "storefront") ?? denied(ctx, "settings.payments");
+  if (block) return block;
+  if (!validOrderId(id) || !PRODUCT_DELIVERY.some(([key]) => key === delivery)) return { ok: false, error: "Choose a delivery option." };
+  const db = createAdminClient();
+  const { data, error } = await db.from("products").update({ storefront_delivery: delivery })
+    .eq("id", id).eq("business_id", ctx.business.id).eq("storefront_listed", true).eq("archived", false).select("id").maybeSingle();
+  if (error || !data) return { ok: false, error: "That product isn't listed in this shop." };
+  const { data: business } = await db.from("businesses").select("slug").eq("id", ctx.business.id).maybeSingle();
+  revalidatePath("/app/settings/store");
+  if (business?.slug) revalidatePath(`/s/${business.slug}/shop`);
+  return { ok: true, message: "Product delivery saved." };
+}
+
+export async function connectStorePayments(): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
+  const ctx = await getContext();
+  const block = featureOff(ctx, "storefront");
+  if (block) return block;
+  if (ctx.staff.role !== "owner" || !ctx.can("settings.payments")) return { ok: false, error: "Only an owner can connect Stripe." };
+  if (!stripeStoreAvailableFor(ctx.business.id)) return { ok: false, error: "Stripe store payments aren't configured yet." };
+  try {
+    const url = await startStoreOnboarding(createAdminClient(), ctx.business.id);
+    return { ok: true, url };
+  } catch {
+    return { ok: false, error: "Couldn't open Stripe setup. Try again in a moment." };
+  }
 }

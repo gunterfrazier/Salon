@@ -55,8 +55,10 @@ QuickBooks journal export). Each release below fills the gaps.
   (records the retail sale, stock and payment in one step), or cancel (items go back on the shelf).
 - Salon page: "Featured looks", "Shop" and "Profile" links.
 
-Waiting on Stripe: paying online, shipping, and buying gift cards online. Booking attribution from a
-look or profile to the visit (the shop records where a buyer came from already).
+Native checkout supports configurable unpaid pickup holds, per-product delivery, prepaid
+pickup and U.S. shipping with a base plus per-extra-unit charge. Prepaid orders require the
+salon's connected Stripe account. See [store checkout setup](STRIPE_SETUP.md#native-online-store-checkout).
+Online gift card purchase and booking attribution from a look or stylist profile remain open.
 
 ## Release 3 · Reporting and close
 Reports now has tabs: Overview, Scorecard, Clients, Build a report, Daily close. Every page uses the
