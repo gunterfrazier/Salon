@@ -2,6 +2,7 @@
  * The salon's online store (pickup first): pure rules for what's shown, how
  * stock reads to a shopper, and cleaning a cart and a buyer's details.
  */
+import type { ProductDelivery } from "./checkout";
 import { phoneKey } from "../clients/import";
 
 export const MAX_LINES = 20;
@@ -19,6 +20,7 @@ export interface ShopProduct {
   available: number;
   photo: string | null;
   size?: string | null;
+  delivery: ProductDelivery;
 }
 
 /** How stock reads to a shopper: exact counts only when they're low. */
@@ -63,6 +65,8 @@ export function cleanBuyer(raw: { name?: unknown; phone?: unknown; email?: unkno
 export function orderError(message: string): string {
   const left = /Only (\d+) left of (.+)$/.exec(message);
   if (left) return Number(left[1]) === 0 ? `${left[2]} just sold out. Take it out of your bag to continue.` : `Only ${left[1]} of ${left[2]} left. Lower the quantity to continue.`;
+  if (message.includes("Delivery options changed")) return "Delivery options changed. Review the items in your bag.";
+  if (message.includes("Payment options changed")) return "Payment options changed. Review your checkout options.";
   if (/no longer for sale/.test(message)) return "Something in your bag isn't for sale any more. Refresh the page.";
   return "We couldn't place the order. Please try again or call the salon.";
 }

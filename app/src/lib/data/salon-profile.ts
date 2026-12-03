@@ -3,6 +3,7 @@ import { branding, type Branding } from "../branding";
 import { mediaUrl } from "../media";
 import type { Hours } from "../context";
 import { createAdminClient } from "../supabase/admin";
+import { readCheckoutSettings, type CheckoutSettings } from "../store/checkout";
 import { cleanMerchandising, type Merchandising } from "../store/merchandising";
 import { cleanLinks } from "../store/links";
 import { STAFF_COLS, onlineBookable, toStylists, type StaffRow } from "../staff/stylists";
@@ -34,6 +35,7 @@ export interface SalonProfile {
   /** The online store is on and has something to sell. */
   shopOpen: boolean;
   merchandising?: Merchandising;
+  checkout?: CheckoutSettings;
   /** Clients can book online (the salon has online booking on). */
   bookingOpen: boolean;
   marketingEnabled?: boolean;
@@ -75,6 +77,7 @@ export async function loadSalonProfile(slug: string): Promise<SalonProfile | nul
     stylists, services,
     stories: (storyRows ?? []).map((r) => ({ slug: r.slug as string, title: r.title as string, subtitle: r.subtitle as string | null, staffId: r.staff_id as string | null, afterUrl: mediaUrl(r.after_path as string)! })),
     shopOpen: features.has("storefront") && (listed ?? 0) > 0,
+    checkout: readCheckoutSettings((b.store_settings as { checkout?: unknown } | null)?.checkout),
     merchandising: cleanMerchandising((b.store_settings as { merchandising?: unknown } | null)?.merchandising),
     bookingOpen: features.has("online_booking"),
     marketingEnabled: features.has("marketing"),

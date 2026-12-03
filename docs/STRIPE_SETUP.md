@@ -2,6 +2,26 @@
 
 Card payments for deposits at booking, a card on file for no-show and late-cancel fees, online gift card sales, and (later, with the Android app) Tap to Pay.
 
+## Native online store Checkout
+
+The store uses Stripe Connect Standard onboarding and Stripe-hosted card payment. Each salon
+connects its own account under **Settings → Online store**. The store workflow has a separate
+webhook endpoint from the appointment-payment plan below.
+
+- Configure `STRIPE_SECRET_KEY` and `STRIPE_STORE_WEBHOOK_SECRET` for the connected-account
+  webhook at `/api/stripe/store`. Subscribe to `checkout.session.completed`,
+  `checkout.session.expired` and `charge.refunded`.
+- For test mode, set `STRIPE_STORE_TEST_SALONS` to the comma-separated IDs of dedicated test
+  salons. Use an isolated test database when switching between test and live credentials.
+- Configure Stripe Tax on the connected account. Checkout uses the delivery address for
+  shipments and the salon address for prepaid pickup. Shipping uses U.S. addresses and
+  the salon's base fee plus its fee per additional unit.
+- After the pilot, enabling live checkout requires the live Stripe credentials and
+  `STRIPE_STORE_LIVE=1` at runtime. Test the connected account, payment confirmation,
+  refunds, tax ledger, pickup and shipment before enabling a salon's online payment option.
+- Staff handles packing, label purchase and refunds in the carrier or Stripe dashboard.
+  Chairvana records shipment tracking and flags refunded orders for fulfillment review.
+
 ## How it fits together
 
 - **Chairvana** has one Stripe *platform* account (you, once).

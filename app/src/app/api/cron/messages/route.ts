@@ -5,6 +5,7 @@ import { runMessages } from "@/lib/notify/run";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runLicenseReminders } from "@/lib/licenses/server";
 import { runWalkinNotices } from "@/lib/walkins/server";
+import { reconcileExpiredStorePayments } from "@/lib/store/stripe";
 import { runRentReminders } from "@/lib/pay/rent-server";
 
 /** Run by the 5-minute timer: send due reminders, release unpaid holds, send day previews, license renewal reminders. */
@@ -17,7 +18,10 @@ export async function POST(request: NextRequest) {
   try {
     const db = createAdminClient();
     const now = new Date();
-    const summary = await runMessages(db, configuredSender(), now, site);
+    const [summary] = await Promise.all([
+      runMessages(db, configuredSender(), now, site),
+      reconcileExpiredStorePayments(db, now).catch(() => console.error("[store] Could not check expired payments.")),
+    ]);
     console.log(`[messages] ${JSON.stringify(summary)}`);
     // License renewal reminders (each goes out once; a failure here never stops the run above).
     const licenses = await runLicenseReminders(db, now).catch((e) => {

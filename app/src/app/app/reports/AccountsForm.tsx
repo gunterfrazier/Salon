@@ -9,6 +9,8 @@ const FIELDS: { key: keyof JournalAccounts; label: string }[] = [
   { key: "services", label: "Service income" },
   { key: "fees", label: "Cancellation and no-show fees" },
   { key: "retail", label: "Retail sales" },
+  { key: "shipping", label: "Shipping income" },
+  { key: "salesTax", label: "Sales tax payable" },
   { key: "tips", label: "Tips owed to the team" },
   { key: "giftCards", label: "Gift cards and packages sold" },
 ];

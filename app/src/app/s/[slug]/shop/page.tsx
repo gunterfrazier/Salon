@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { accentStyle } from "@/lib/branding";
 import { loadSalonProfile } from "@/lib/data/salon-profile";
+import { cleanShippingAddress, pickupPaymentChoices, readCheckoutSettings, supports } from "@/lib/store/checkout";
+import { getStorePaymentAccount } from "@/lib/store/stripe";
 import { cleanMerchandising } from "@/lib/store/merchandising";
 import { featuredBookingOffer } from "@/lib/promo/server";
 import { todayIn } from "@/lib/time/zone";
@@ -14,7 +16,7 @@ import ShopView from "./ShopView";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string; ordered?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const s = await loadSalonProfile((await params).slug);
@@ -27,20 +29,26 @@ export default async function ShopPage({ params, searchParams }: Props) {
   const s = await loadSalonProfile(slug);
   if (!s || !s.shopOpen) notFound();
   const db = createAdminClient();
-  const [products, bookingOffer] = await Promise.all([
+  const [products, bookingOffer, paymentAccount] = await Promise.all([
     shopProducts(db, s.id, s.slug === "intensity-salon"),
     s.bookingOpen && s.marketingEnabled && s.stylists.length
       ? featuredBookingOffer(db, s.id, todayIn(s.timezone), { showcase: true })
       : null,
+    getStorePaymentAccount(db, s.id),
   ]);
+  const checkout = s.checkout ?? readCheckoutSettings(null);
+  const pickupAddress = cleanShippingAddress({ line1: s.street, city: s.city, state: s.state, postal_code: s.zip });
+  const pickupPayments = pickupPaymentChoices(checkout, !!paymentAccount && !!pickupAddress);
+  const shipping = checkout.shippingEnabled && !!paymentAccount;
   const merchandising = s.merchandising ?? cleanMerchandising(null);
   const today = todayIn(s.timezone);
   const offer = merchandising.retailOffer;
   const active = offer && offer.startsOn <= today && offer.endsOn >= today ? offer : null;
   const catalog = products.map((p) => {
     const stock = stockLabel(p.available);
-    const discount = active && p.group === active.group ? Math.round(p.priceCents * active.percent / 100) : 0;
-    return { ...p, stock, priceCents: p.priceCents - discount, regularCents: discount > 0 ? p.priceCents : null };
+    const discount = active && pickupPayments.length && supports(p.delivery, "pickup") && p.group === active.group ? Math.round(p.priceCents * active.percent / 100) : 0;
+    const availableDelivery = (pickupPayments.length > 0 && supports(p.delivery, "pickup")) || (shipping && supports(p.delivery, "shipping"));
+    return { ...p, stock: availableDelivery ? stock : { canBuy: false, label: "Delivery unavailable" }, priceCents: p.priceCents - discount, regularCents: discount > 0 ? p.priceCents : null };
   });
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-28 sm:px-6" style={accentStyle(s.branding)}>
@@ -52,6 +60,10 @@ export default async function ShopPage({ params, searchParams }: Props) {
         slug={s.slug}
         salon={s.name}
         timezone={s.timezone}
+        checkout={checkout}
+        pickupPayments={pickupPayments}
+        shipping={shipping}
+        ordered={typeof sp.ordered === "string" ? sp.ordered : null}
         merchandising={merchandising}
         offer={active && catalog.some((p) => p.stock.canBuy && p.regularCents !== null) ? active : null}
         source={typeof sp.from === "string" ? sp.from.replace(/[^a-z0-9:-]/gi, "").slice(0, 80) : null}

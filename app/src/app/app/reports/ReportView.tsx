@@ -20,7 +20,7 @@ const METHOD: Record<string, string> = {
   card: "Card", google_pay: "Google Pay", apple_pay: "Apple Pay", cash_app_pay: "Cash App Pay", paypal: "PayPal", venmo: "Venmo",
 };
 const KIND: Record<string, string> = {
-  service: "Services", tip: "Tips", deposit: "Deposits", cancel_fee: "Late-cancel fees", no_show_fee: "No-show fees", balance: "Balances paid", retail: "Retail", refund: "Refunds", gift_card: "Gift cards sold", package: "Packages sold",
+  service: "Services", tip: "Tips", deposit: "Deposits", cancel_fee: "Late-cancel fees", no_show_fee: "No-show fees", balance: "Balances paid", retail: "Retail", shipping: "Shipping", sales_tax: "Sales tax collected", refund: "Refunds", gift_card: "Gift cards sold", package: "Packages sold",
 };
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 

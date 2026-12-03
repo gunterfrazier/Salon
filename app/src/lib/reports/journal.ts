@@ -13,6 +13,8 @@ export interface JournalAccounts {
   services: string;
   fees: string;
   retail: string;
+  shipping: string;
+  salesTax: string;
   /** Tips collected for the team, owed to them until paid out. */
   tips: string;
   /** Gift cards and packages sold (owed in visits until redeemed). */
@@ -24,6 +26,8 @@ export const DEFAULT_ACCOUNTS: JournalAccounts = {
   services: "Service Income",
   fees: "Cancellation Fees",
   retail: "Retail Sales",
+  shipping: "Shipping Income",
+  salesTax: "Sales Tax Payable",
   tips: "Tips Payable",
   giftCards: "Gift Card Liability",
 };
@@ -40,6 +44,8 @@ export function cleanAccounts(raw: Record<string, unknown> | null | undefined): 
 const incomeAccount = (kind: string, a: JournalAccounts): string => {
   switch (kind) {
     case "retail": return a.retail;
+    case "shipping": return a.shipping;
+    case "sales_tax": return a.salesTax;
     case "tip": return a.tips;
     case "cancel_fee":
     case "no_show_fee": return a.fees;

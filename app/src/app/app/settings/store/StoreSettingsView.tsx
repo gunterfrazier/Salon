@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import type { Merchandising, RetailOffer } from "@/lib/store/merchandising";
 import { money } from "@/lib/format";
 import { disconnectShopify, saveLinks, saveMerchandising } from "./actions";
@@ -11,10 +11,11 @@ const input = "w-full rounded-lg border border-line bg-background px-3 py-2.5 te
 const btn = "rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-background disabled:opacity-60";
 const primary = "rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background disabled:opacity-60";
 
-export default function StoreSettingsView({ slug, catalog, merchandising, links, shopify, program, notice }: {
+export default function StoreSettingsView({ slug, catalog, merchandising, links, shopify, program, notice, checkout }: {
   slug: string | null;
   catalog: { id: string; name: string; group: string | null }[];
   merchandising: Merchandising;
+  checkout: ReactNode;
   links: { key: string; label: string; url: string; clicks: number }[];
   shopify: { available: boolean; isOwner: boolean; connection: { domain: string; status: string; detail: string | null } | null };
   program: { id: string; name: string; min: number; advertised: number | null; consumer: boolean }[] | null;
@@ -42,13 +43,15 @@ export default function StoreSettingsView({ slug, catalog, merchandising, links,
 
       <section aria-labelledby="own-h" className={card}>
         <h2 id="own-h" className="text-lg font-semibold">Your Chairvana shop</h2>
-        <p className="text-sm">{listed > 0 ? `${listed} product${listed === 1 ? "" : "s"} listed. Clients order online and pick up and pay at the salon.` : "Nothing listed yet. Choose products under Inventory → Online."}</p>
+        <p className="text-sm">{listed > 0 ? `${listed} product${listed === 1 ? "" : "s"} listed. Choose payment and delivery options below.` : "Nothing listed yet. Choose products under Inventory → Online."}</p>
         <div className="flex flex-wrap gap-2">
           <Link href="/app/inventory" className={btn}>Choose products</Link>
           <Link href="/app/sell/orders" className={btn}>Online orders</Link>
           {slug && listed > 0 && <a href={`/s/${slug}/shop`} target="_blank" rel="noreferrer" className={btn}>See your shop</a>}
         </div>
       </section>
+
+      {checkout}
 
       {listed > 0 && <section aria-labelledby="display-h" className={card}>
         <h2 id="display-h" className="text-lg font-semibold">Shop display</h2>

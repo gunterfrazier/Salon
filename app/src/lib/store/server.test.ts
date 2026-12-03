@@ -34,7 +34,7 @@ function catalog() {
     };
     return q;
   });
-  return { db: { from } as unknown as SupabaseClient, from, calls };
+  return { db: { from, rpc: async () => ({ data: [] }) } as unknown as SupabaseClient, from, calls };
 }
 
 describe("demo shop thumbnails", () => {
