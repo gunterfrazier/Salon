@@ -21,5 +21,5 @@ export default async function PublicScreen({ params }: { params: Promise<{ token
   if (!b || b.status !== "approved") notFound();
   const r = await resolveScreen(db, s.business_id, s.id);
   if (!r) notFound();
-  return <ScreenPlayer name={r.name} slides={r.slides} settings={{ ...playerSettings(r.settings), touch: false }} data={r.data} sync={{ screenId: r.screenId, rev: r.rev, control: r.control, serverNow: r.serverNow }} />;
+  return <ScreenPlayer name={r.name} slides={r.slides} settings={{ ...playerSettings(r.settings), touch: false }} data={r.data} sync={{ screenId: r.screenId, rev: r.rev, control: r.control, serverNow: r.serverNow }} off={r.off} />;
 }

@@ -17,5 +17,5 @@ export default async function PlayScreen({ params }: { params: Promise<{ id: str
   const r = await resolveScreen(ctx.supabase, ctx.business.id, id, { onlyStaffId: ctx.can("calendar.all") ? null : ctx.staff.id });
   if (!r) notFound();
   const lookup = r.audience === "staff" && ctx.can("formulas") ? { search: screenClientSearch, card: screenClientCard } : undefined;
-  return <ScreenPlayer name={r.name} slides={r.slides} settings={playerSettings(r.settings)} data={r.data} clientCard={lookup} sync={{ screenId: r.screenId, rev: r.rev, control: r.control, serverNow: r.serverNow }} />;
+  return <ScreenPlayer name={r.name} slides={r.slides} settings={playerSettings(r.settings)} data={r.data} clientCard={lookup} sync={{ screenId: r.screenId, rev: r.rev, control: r.control, serverNow: r.serverNow }} off={r.off} />;
 }

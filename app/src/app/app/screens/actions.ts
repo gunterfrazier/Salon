@@ -91,7 +91,9 @@ export async function saveScreen(id: string, e: ScreenEdit): Promise<Result> {
   const ctx = await getContext();
   const no = canManage(ctx);
   if (no) return no;
-  const audience = e.audience === "staff" ? "staff" : "public";
+  // A stylist's station always stays staff-only.
+  const { data: cur } = await ctx.supabase.from("screens").select("staff_id").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const audience = cur?.staff_id || e.audience === "staff" ? "staff" : "public";
   const name = e.name.trim().slice(0, 60);
   if (!name) return { ok: false, error: "Give the screen a name." };
   const { error } = await ctx.supabase
@@ -109,9 +111,27 @@ export async function deleteScreen(id: string): Promise<Result> {
   const ctx = await getContext();
   const no = canManage(ctx);
   if (no) return no;
+  const { data: own } = await ctx.supabase.from("screens").select("staff_id").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  if (own?.staff_id) return { ok: false, error: "This is a stylist's own station. Turn it off instead; it comes back on with one tap." };
   const { error } = await ctx.supabase.from("screens").delete().eq("id", id).eq("business_id", ctx.business.id);
   if (error) return { ok: false, error: "Couldn't remove it." };
   refresh();
+  return { ok: true };
+}
+
+/** Turn a screen on or off. Off keeps its playlist and TVs; the TVs show "turned off". */
+export async function setScreenEnabled(id: string, on: boolean): Promise<Result> {
+  const ctx = await getContext();
+  const no = canManage(ctx);
+  if (no) return no;
+  const { error } = await ctx.supabase
+    .from("screens")
+    .update({ enabled: !!on, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("business_id", ctx.business.id);
+  if (error) return { ok: false, error: "Couldn't change it." };
+  refresh();
+  revalidatePath(`/app/screens/${id}`);
   return { ok: true };
 }
 

@@ -9,9 +9,9 @@ import { useId, useRef, useState, useTransition } from "react";
 import { TEMPLATES } from "@/lib/screens/slides";
 import { SCREEN_PHOTO_ACCEPT } from "@/lib/screens/photo-upload";
 import { prepareScreenPhoto } from "@/lib/screens/prepare-photo";
-import { createScreen, deleteScreenImage, finishVideoUpload, startVideoUpload, uploadScreenImage } from "./actions";
+import { createScreen, deleteScreenImage, finishVideoUpload, setScreenEnabled, startVideoUpload, uploadScreenImage } from "./actions";
 
-type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; playback?: string; tvs?: { total: number; on: number } };
+type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; playback?: string; tvs?: { total: number; on: number }; enabled?: boolean; owner?: { name: string; color: string; current: boolean } | null };
 type Media = { id: string; url: string; title: string | null; source: "upload" | "studio" | "brand"; kind?: "image" | "video" };
 
 type PhotoJob = {
@@ -42,6 +42,8 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
   const uploadQueue = useRef<QueuedPhoto[]>([]);
   const processing = useRef(false);
   const [pending, start] = useTransition();
+  const stations = screens.filter((s) => s.owner);
+  const others = screens.filter((s) => !s.owner);
 
   const add = (key: string) =>
     start(async () => {
@@ -142,11 +144,58 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
       } />
       {msg && <p role="status" className="rounded-xl border border-line bg-surface p-3 text-sm">{msg}</p>}
 
+      {stations.length > 0 && (
+        <section className="space-y-2" aria-labelledby="stations-title">
+          <div>
+            <h2 id="stations-title" className="font-semibold">Stylist stations</h2>
+            <p className="text-sm text-muted">Each stylist has their own station that shows only their calendar. Turn one off when nobody uses it; its TV stays connected and shows that it&rsquo;s off.</p>
+          </div>
+          <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
+            {stations.map((s) => {
+              const on = s.enabled !== false;
+              return (
+                <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3 sm:p-4">
+                  <span className="size-3 shrink-0 rounded-full" style={{ background: s.owner!.color }} aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{s.owner!.name}</p>
+                    <p className="text-xs text-muted">
+                      {s.name}
+                      {s.tvs && s.tvs.total > 0 ? ` · ${s.tvs.on} of ${s.tvs.total} TV${s.tvs.total === 1 ? "" : "s"} on` : " · no TV paired"}
+                      {!s.owner!.current ? " · no longer taking appointments" : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={on}
+                    aria-label={`${s.owner!.name}'s station`}
+                    disabled={pending}
+                    onClick={() => start(async () => {
+                      const r = await setScreenEnabled(s.id, !on);
+                      setMsg(r.ok ? `${s.owner!.name}'s station is ${on ? "off" : "on"}.` : r.error);
+                      if (r.ok) router.refresh();
+                    })}
+                    className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 ${on ? "border-accent bg-accent" : "border-line bg-background"}`}
+                  >
+                    <span className={`absolute left-1 size-6 rounded-full bg-white shadow transition-transform ${on ? "translate-x-6" : ""}`} aria-hidden="true" />
+                  </button>
+                  <span className={`w-8 text-xs font-semibold ${on ? "" : "text-muted"}`} aria-hidden="true">{on ? "On" : "Off"}</span>
+                  <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+                    <Link href={`/app/screens/${s.id}/play`} className="staff-primary" target="_blank">Open playback</Link>
+                    <Link href={`/app/screens/${s.id}`} className={btn}>Edit</Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <section className="space-y-2">
-        <h2 className="font-semibold">Playback</h2>
-        {screens.length === 0 && <p className="text-sm text-muted">No screens yet. Use Add screen to choose a playlist template.</p>}
+        <h2 className="font-semibold">{stations.length ? "Other screens" : "Playback"}</h2>
+        {others.length === 0 && <p className="text-sm text-muted">No screens yet. Use Add screen to choose a playlist template.</p>}
         <ul className="grid gap-3 sm:grid-cols-2">
-          {screens.map((s) => (
+          {others.map((s) => (
             <li key={s.id} className={card}>
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -160,7 +209,7 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
                     </p>
                   )}
                   <p className={`mt-1 text-xs font-semibold ${s.slides ? "text-muted" : "text-amber-700 dark:text-amber-300"}`}>
-                    {s.playback ?? (s.slides ? "Playlist ready" : "Empty playlist")}
+                    {s.enabled === false ? "Turned off" : s.playback ?? (s.slides ? "Playlist ready" : "Empty playlist")}
                   </p>
                 </div>
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.audience === "public" ? "bg-accent/15" : "bg-amber-400/20"}`}>{s.audience === "public" ? "Anyone can see" : "Staff"}</span>
