@@ -85,7 +85,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
       {offer && <aside aria-label="Store special" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4">
         <div>
           <h2 className="text-lg font-semibold">{offer.percent}% off {offer.group}</h2>
-          <p className="text-sm text-muted">Reserve by {formatDay(offer.endsOn, { month: "long", day: "numeric" })}. Pay at pickup.</p>
+          <p className="text-sm text-muted">Order for pickup by {formatDay(offer.endsOn, { month: "long", day: "numeric" })}.</p>
         </div>
         <a href="#shop-products" onClick={() => setGroup(offer.group)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold">Shop the special</a>
       </aside>}
