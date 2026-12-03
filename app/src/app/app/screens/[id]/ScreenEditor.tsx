@@ -25,8 +25,20 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
   const [audience, setAudience] = useState(screen.audience);
   const [settings, setSettings] = useState(screen.settings);
   const [slides, setSlides] = useState<Slide[]>(screen.playlist);
-  const [selectedId, setSelectedId] = useState(screen.playlist[0]?.id);
-  const selected = slides.find((slide) => slide.id === selectedId) ?? slides[0];
+  // The slide being edited (none open at first, so the list comes first).
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = slides.find((slide) => slide.id === selectedId) ?? null;
+  // Close the slide editor and go back to that slide in the list.
+  const doneEditing = () => {
+    const id = selectedId;
+    setSelectedId(null);
+    if (!id) return;
+    requestAnimationFrame(() => {
+      const row = document.getElementById(`slide-row-${id}`);
+      row?.scrollIntoView({ block: "center", behavior: "smooth" });
+      row?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    });
+  };
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -88,10 +100,10 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
             const info = SLIDES[s.type];
             const staffOnly = info.audience === "staff";
             return (
-              <li key={s.id} className={`rounded-xl border p-3 ${audience === "public" && staffOnly ? "border-amber-400 opacity-60" : "border-line"}`}>
+              <li key={s.id} id={`slide-row-${s.id}`} className={`scroll-mt-24 rounded-xl border p-3 ${audience === "public" && staffOnly ? "border-amber-400 opacity-60" : "border-line"}`}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="w-5 text-sm text-muted">{i + 1}.</span>
-                  <button type="button" className="min-h-11 flex-1 text-left font-medium aria-pressed:underline" aria-pressed={s.id === selected?.id} onClick={() => setSelectedId(s.id)}>{s.title || info.label}{staffOnly && <span className="ml-1 text-xs text-muted">(staff)</span>}</button>
+                  <button type="button" className="min-h-11 flex-1 text-left font-medium aria-pressed:underline" aria-pressed={s.id === selected?.id} aria-controls="slide-inspector" onClick={() => setSelectedId((cur) => (cur === s.id ? null : s.id))}>{s.title || info.label}{staffOnly && <span className="ml-1 text-xs text-muted">(staff)</span>}</button>
                   <button type="button" className="min-h-11 min-w-11" disabled={i === 0} aria-label="Move up" onClick={() => move(i, -1)}>↑</button>
                   <button type="button" className="min-h-11 min-w-11" disabled={i === slides.length - 1} aria-label="Move down" onClick={() => move(i, 1)}>↓</button>
                   <button type="button" className="min-h-11 min-w-11" aria-label="Remove" onClick={() => setSlides(slides.filter((_, j) => j !== i))}>×</button>
@@ -101,14 +113,17 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
           })}
         </ol>
         {selected && (
-          <section aria-label="Slide inspector" className="space-y-3 rounded-xl border border-line p-3">
+          <section id="slide-inspector" aria-label="Slide editor" className="space-y-3 rounded-xl border border-line p-3" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); doneEditing(); } }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-semibold">Edit {SLIDES[selected.type].label}</h3>
-              <button type="button" className={btn} disabled={slides.length >= 40} onClick={() => {
-                const copy = { ...selected, id: newSlide(selected.type).id };
-                setSlides((current) => current.flatMap((slide) => slide.id === selected.id ? [slide, copy] : [slide]));
-                setSelectedId(copy.id);
-              }}>Duplicate slide</button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={btn} disabled={slides.length >= 40} onClick={() => {
+                  const copy = { ...selected, id: newSlide(selected.type).id };
+                  setSlides((current) => current.flatMap((slide) => slide.id === selected.id ? [slide, copy] : [slide]));
+                  setSelectedId(copy.id);
+                }}>Duplicate slide</button>
+                <button type="button" className="staff-primary" onClick={doneEditing}>Done</button>
+              </div>
             </div>
             <SlidePreview slide={selected} media={media} name={name} settings={settings} brandAccent={brandAccent} />
             <label className="flex items-center gap-2 text-sm">
@@ -129,6 +144,8 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
                 </label>
               </>
             )}
+            <button type="button" className={`${btn} w-full`} onClick={doneEditing}>Done editing</button>
+            <p className="text-xs text-muted">Changes stay here until you press Publish playlist.</p>
           </section>
         )}
         {adding ? (
