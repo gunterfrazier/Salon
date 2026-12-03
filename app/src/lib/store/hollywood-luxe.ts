@@ -1,6 +1,6 @@
-/** Enable only after all six approved WebP assets have been committed under public/demo/shop/hollywood-luxe. */
-export const LUXE_ARTWORK_READY = false;
-const root = "/demo/shop/hollywood-luxe";
+/** All six approved WebP assets are committed under public/demo/shop. */
+export const LUXE_ARTWORK_READY = true;
+const root = "/demo/shop";
 export const LUXE_ARTWORK = {
   desktop: root + "/store-hero-desktop.webp",
   mobile: root + "/store-hero-mobile.webp",
