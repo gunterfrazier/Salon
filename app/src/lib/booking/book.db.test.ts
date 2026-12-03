@@ -48,7 +48,7 @@ describe.skipIf(!url)("book_appointment()", () => {
         returning to_jsonb(promo_codes) - 'business_id' - 'created_at' as snapshot`, [b.id]);
       const withPromo = (start: string) => {
         const r = buildBooking({ services: [svc("mens_boys_cut")], start: new Date(start), rules, policy, client, now: new Date("2026-11-26T00:00:00Z"), promo: { code: "TEST10", perLine: [1000] } });
-        return q(`select book_appointment_with_promo($1,$2,1000) as id`, [
+        return q(`select book_campaign_appointment($1,$2,1000,'social') as id`, [
           JSON.stringify({ ...r.payload, business_id: b.id, client_id: cl.id, staff_id: st.id }),
           JSON.stringify(offer.snapshot),
         ]);
@@ -70,7 +70,8 @@ describe.skipIf(!url)("book_appointment()", () => {
       expect((await q(`select count(*)::int n from appointment_services`))[0].n).toBe(2);
 
       const [discounted] = await withPromo("2026-12-02T21:00:00Z");
-      expect((await q(`select discount_cents from promo_redemptions where appointment_id=$1`, [discounted.id]))[0].discount_cents).toBe(1000);
+      expect(await q(`select discount_cents, campaign_channel from promo_redemptions where appointment_id=$1`, [discounted.id]))
+        .toEqual([{ discount_cents: 1000, campaign_channel: "social" }]);
       await db.query("savepoint cap");
       await expect(withPromo("2026-12-02T22:00:00Z")).rejects.toMatchObject({ code: "P0740" });
       await db.query("rollback to savepoint cap");

@@ -6,6 +6,8 @@ import Stars, { RatingSummary } from "@/components/Stars";
 import { accentStyle, coverPosition } from "@/lib/branding";
 import type { SalonProfile } from "@/lib/data/salon-profile";
 import { duration, money } from "@/lib/format";
+import type { Promo } from "@/lib/promo/promo";
+import PublicOffer from "./PublicOffer";
 import type { loadPublicReviews } from "@/lib/reviews/server";
 import { formatMinutes, parseHHMM, tzAbbrev, WEEKDAY_KEYS } from "@/lib/time/zone";
 import type { WalkinSettings } from "@/lib/walkins/engine";
@@ -22,6 +24,7 @@ const DAY = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", th
 export type SalonViewProps = {
   s: SalonProfile;
   stylistId?: string;
+  offer?: Promo | null;
   /** Signed-in client's saved salon and stylist (null when not signed in as a client). */
   pref: { business: string | null; staff: string | null } | null;
   hasLine: boolean;
@@ -31,7 +34,7 @@ export type SalonViewProps = {
 };
 
 /** A salon's public page: cover, services, team, work, reviews, details and booking (also at /demo/salon with sample data). */
-export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: SalonViewProps) {
+export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews, offer }: SalonViewProps) {
   const focus = s.stylists.find((x) => x.id === stylistId) ?? null;
   // Stylists whose public profile the salon turned off still take bookings; they're just not featured.
   const team = s.stylists.filter((x) => x.profilePublic);
@@ -161,6 +164,7 @@ export function SalonView({ s, stylistId, pref, hasLine, walk, line, reviews }: 
       <SectionPills pills={pills} />
 
     <main className="mx-auto max-w-2xl space-y-10 px-4 pt-4 pb-6 sm:pt-6 sm:pb-10">
+      {offer && <PublicOffer slug={s.slug} offer={offer} />}
       <section id="services" className="scroll-mt-20">
         <SectionTitle>{focus ? `${focus.name.split(" ")[0]}'s services` : "Services"}</SectionTitle>
         {focus && <p className="mt-2 text-sm"><Link href={`/s/${s.slug}#services`} className="underline">Show all services</Link></p>}

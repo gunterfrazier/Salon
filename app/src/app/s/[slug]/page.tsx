@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { whoAmI } from "@/lib/auth/whoami";
 import { loadSalonProfile } from "@/lib/data/salon-profile";
+import { featuredBookingOffer } from "@/lib/promo/server";
+import { todayIn } from "@/lib/time/zone";
 import { loadPublicReviews } from "@/lib/reviews/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanWalkinSettings } from "@/lib/walkins/engine";
@@ -48,6 +50,11 @@ export default async function SalonPage({ params, searchParams }: Props) {
   const lb = await lineBusinessBySlug(createAdminClient(), s.slug);
   const walk = lb ? cleanWalkinSettings(lb.walkin_settings) : null;
   const line = lb && walk && walk.mode !== "off" ? await loadLine(createAdminClient(), lb).catch(() => null) : null;
-  const reviews = await loadPublicReviews(createAdminClient(), s.id).catch(() => null);
-  return <SalonView s={s} stylistId={sp.stylist} pref={pref} hasLine={!!lb} walk={walk} line={line} reviews={reviews} />;
+  const [reviews, offer] = await Promise.all([
+    loadPublicReviews(createAdminClient(), s.id).catch(() => null),
+    s.bookingOpen && s.marketingEnabled && walk?.mode !== "only" && s.stylists.length
+      ? featuredBookingOffer(createAdminClient(), s.id, todayIn(s.timezone), { showcase: true })
+      : null,
+  ]);
+  return <SalonView s={s} offer={offer} stylistId={sp.stylist} pref={pref} hasLine={!!lb} walk={walk} line={line} reviews={reviews} />;
 }

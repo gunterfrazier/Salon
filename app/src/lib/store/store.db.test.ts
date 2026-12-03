@@ -62,6 +62,28 @@ describe.skipIf(!url)("pickup orders", () => {
       await fails(`select complete_pickup($1, $2, 'cash', null)`, [o.id, b.id], /already closed/);
     }));
 
+  it("locks in the scheduled special price in the salon's time zone and rejects a stale total", () =>
+    withDb(async (q, fails) => {
+      const [b] = await q(`insert into businesses(name, policy_settings, timezone) values ('A','{}','Pacific/Honolulu') returning id`);
+      await q(`update businesses set store_settings = jsonb_build_object('merchandising',jsonb_build_object('retailOffer',jsonb_build_object(
+        'group','Conditioner','percent',10,'startsOn',(now() at time zone timezone)::date,'endsOn',(now() at time zone timezone)::date)))
+        where id=$1`, [b.id]);
+      const [p, other] = await q(`insert into products(business_id, kind, brand, name, price_cents, on_hand, storefront_listed, catalog_type, catalog_group)
+        values ($1,'retail','Kenra','Conditioner',2405,3,true,'retail','Conditioner'),
+          ($1,'retail','Kenra','Serum',2100,2,true,'retail','Styling') returning id`, [b.id]);
+      const lines = [{ product_id: p.id, qty: 2 }, { product_id: other.id, qty: 1 }];
+      await fails(`select place_pickup_order($1::jsonb)`, [order(b.id, "AAAAAA", lines, { expected_total: 6910 })], /price changed/);
+      expect(await q(`select reserved_qty($1)::int n`, [p.id])).toEqual([{ n: 0 }]);
+      const [o] = await q(`select place_pickup_order($1::jsonb) id`, [order(b.id, "AAAAAA", lines, { expected_total: 6428 })]);
+      expect(await q(`select total_cents from shop_orders where id=$1`, [o.id])).toEqual([{ total_cents: 6428 }]);
+
+      await q(`update businesses set store_settings = jsonb_set(store_settings,'{merchandising,retailOffer,endsOn}',
+        to_jsonb((now() at time zone timezone)::date - 1)) where id=$1`, [b.id]);
+      await fails(`select place_pickup_order($1::jsonb)`, [order(b.id, "BBBBBB", [{ product_id: p.id, qty: 1 }], { expected_total: 2164 })], /price changed/);
+      await q(`select complete_pickup($1, $2, 'cash', null)`, [o.id, b.id]);
+      expect(await q(`select sum(amount_cents)::int n from payments where business_id=$1 and kind='retail'`, [b.id])).toEqual([{ n: 6428 }]);
+    }));
+
   it("publishes a look only with the client's OK", () =>
     withDb(async (q, fails) => {
       const [b] = await q(`insert into businesses(name, policy_settings) values ('A','{}') returning id`);

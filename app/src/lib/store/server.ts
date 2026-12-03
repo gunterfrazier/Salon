@@ -47,7 +47,7 @@ export async function shopProducts(db: SupabaseClient, businessId: string, useDe
 }
 
 /** Place a pickup order. Prices and stock are checked again in the database. */
-export async function placePickupOrder(db: SupabaseClient, businessId: string, input: { items: unknown; name: unknown; phone: unknown; email: unknown; source?: unknown }): Promise<{ ok: true; id: string; code: string; totalCents: number; expiresAt: string } | { ok: false; error: string }> {
+export async function placePickupOrder(db: SupabaseClient, businessId: string, input: { items: unknown; name: unknown; phone: unknown; email: unknown; source?: unknown; expectedTotal?: number }): Promise<{ ok: true; id: string; code: string; totalCents: number; expiresAt: string } | { ok: false; error: string; priceChanged?: boolean }> {
   const products = await shopProducts(db, businessId);
   const cart = cleanCart(input.items, new Set(products.map((p) => p.id)));
   if (!cart.ok) return cart;
@@ -57,10 +57,13 @@ export async function placePickupOrder(db: SupabaseClient, businessId: string, i
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = pairCode();
     const { data, error } = await db.rpc("place_pickup_order", {
-      p: { business_id: businessId, code, customer_name: buyer.value.name, phone: buyer.value.phone, email: buyer.value.email, source, hold_days: DEFAULT_HOLD_DAYS, items: cart.items },
+      p: { business_id: businessId, code, customer_name: buyer.value.name, phone: buyer.value.phone, email: buyer.value.email, source, hold_days: DEFAULT_HOLD_DAYS, items: cart.items, expected_total: input.expectedTotal },
     });
     if (error) {
       if (error.code === "23505" && /code/.test(error.message)) continue;
+      if (error.message === "Pickup price changed") {
+        return { ok: false, error: "A price changed. Review your updated total before reserving.", priceChanged: true };
+      }
       return { ok: false, error: orderError(error.message) };
     }
     const { data: o } = await db.from("shop_orders").select("total_cents,expires_at").eq("id", data as string).single();

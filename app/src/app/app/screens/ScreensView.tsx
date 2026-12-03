@@ -11,7 +11,7 @@ import { SCREEN_PHOTO_ACCEPT } from "@/lib/screens/photo-upload";
 import { prepareScreenPhoto } from "@/lib/screens/prepare-photo";
 import { createScreen, deleteScreenImage, finishVideoUpload, setScreenEnabled, startVideoUpload, uploadScreenImage } from "./actions";
 
-type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; playback?: string; tvs?: { total: number; on: number }; enabled?: boolean; owner?: { name: string; color: string; current: boolean } | null };
+type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; playback?: string; tvs?: { total: number; on: number; lastSeen?: string | null }; orientation?: string; enabled?: boolean; owner?: { name: string; color: string; current: boolean } | null };
 type Media = { id: string; url: string; title: string | null; source: "upload" | "studio" | "brand"; kind?: "image" | "video" };
 
 type PhotoJob = {
@@ -136,8 +136,9 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
 
   return (
     <main className="mx-auto max-w-4xl space-y-5 px-4 py-4">
-      <StaffPageHeader title="Screens" description="Open playback or manage a playlist." actions={
+      <StaffPageHeader title="Screens" description="Check device connections, preview playback or manage a playlist." actions={
         <>
+          <button type="button" className={btn} onClick={() => router.refresh()}>Refresh status</button>
           <a href="#screen-media" className={btn}>Media library</a>
           <button type="button" className="staff-primary" onClick={() => { setNewName(""); setAddError(null); setAdding(true); }}>Add screen</button>
         </>
@@ -161,6 +162,7 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
                     <p className="text-xs text-muted">
                       {s.name}
                       {s.tvs && s.tvs.total > 0 ? ` · ${s.tvs.on} of ${s.tvs.total} TV${s.tvs.total === 1 ? "" : "s"} on` : " · no TV paired"}
+                      {s.tvs?.lastSeen ? ` · last checked in ${s.tvs.lastSeen}` : ""}
                       {!s.owner!.current ? " · no longer taking appointments" : ""}
                     </p>
                   </div>
@@ -181,7 +183,7 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
                   </button>
                   <span className={`w-8 text-xs font-semibold ${on ? "" : "text-muted"}`} aria-hidden="true">{on ? "On" : "Off"}</span>
                   <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-                    <Link href={`/app/screens/${s.id}/play`} className="staff-primary" target="_blank">Open playback</Link>
+                    <Link href={`/app/screens/${s.id}/play`} className="staff-primary" target="_blank">Preview playback</Link>
                     <Link href={`/app/screens/${s.id}`} className={btn}>Edit</Link>
                   </div>
                 </li>
@@ -201,13 +203,14 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
                 <div>
                   <p className="font-semibold">{s.name}</p>
                   <p className="text-xs text-muted">
-                    {s.audience === "public" ? "Public" : "Staff only"} · {s.slides} slide{s.slides === 1 ? "" : "s"}{s.touch ? " · touch" : ""}
+                    {s.audience === "public" ? "Public" : "Staff only"} · {s.slides} slide{s.slides === 1 ? "" : "s"}{s.touch ? " · touch" : ""}{s.orientation ? ` · ${s.orientation}` : ""}
                   </p>
                   {s.tvs && s.tvs.total > 0 && (
                     <p className={`text-xs ${s.tvs.on < s.tvs.total ? "font-semibold text-amber-700 dark:text-amber-300" : "text-muted"}`}>
                       {s.tvs.on} of {s.tvs.total} TV{s.tvs.total === 1 ? "" : "s"} on{s.tvs.on < s.tvs.total ? ": check the one that's off" : ""}
                     </p>
                   )}
+                  {s.tvs?.lastSeen && <p className="text-xs text-muted">Last checked in {s.tvs.lastSeen}</p>}
                   <p className={`mt-1 text-xs font-semibold ${s.slides ? "text-muted" : "text-amber-700 dark:text-amber-300"}`}>
                     {s.enabled === false ? "Turned off" : s.playback ?? (s.slides ? "Playlist ready" : "Empty playlist")}
                   </p>
@@ -215,7 +218,7 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
                 <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.audience === "public" ? "bg-accent/15" : "bg-amber-400/20"}`}>{s.audience === "public" ? "Anyone can see" : "Staff"}</span>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <Link href={`/app/screens/${s.id}/play`} className="staff-primary" target="_blank">Open playback</Link>
+                <Link href={`/app/screens/${s.id}/play`} className="staff-primary" target="_blank">Preview playback</Link>
                 <Link href={`/app/screens/${s.id}/remote`} className={btn}>Remote</Link>
                 <Link href={`/app/screens/${s.id}`} className={btn}>Edit</Link>
                 {s.link && <button className={btn} onClick={() => copy(s.link!)}>Copy TV link</button>}

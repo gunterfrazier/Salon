@@ -12,6 +12,7 @@ import { uploadScreenImage } from "../../screens/actions";
 
 type Props = {
   salon: string;
+  initialCode?: string;
   bookUrl: string;
   /** chairvana.app/your-salon, printed on the image. */
   shortUrl?: string;
@@ -71,12 +72,14 @@ function defaults(t: Template, p: Props, special: number, review: number): { hea
 export default function StudioView(p: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const probes = useRef<HTMLDivElement>(null);
-  const [template, setTemplate] = useState<Template>(p.openings.length ? "openings" : "book");
+  const initialSpecial = p.specials.findIndex((offer) => offer.code === p.initialCode);
+  const initialTemplate = initialSpecial >= 0 ? "special" : p.openings.length ? "openings" : "book";
+  const [template, setTemplate] = useState<Template>(initialTemplate);
   const [story, setStory] = useState(false);
   const [photoIdx, setPhotoIdx] = useState<number | null>(p.photos.length ? 0 : null);
-  const [special, setSpecial] = useState(0);
+  const [special, setSpecial] = useState(Math.max(0, initialSpecial));
   const [review, setReview] = useState(0);
-  const [text, setText] = useState(() => defaults(p.openings.length ? "openings" : "book", p, 0, 0));
+  const [text, setText] = useState(() => defaults(initialTemplate, p, Math.max(0, initialSpecial), 0));
   const [fonts, setFonts] = useState<Fonts | null>(null);
   const [imgs, setImgs] = useState<{ photo: HTMLImageElement | null; logo: HTMLImageElement | null; mark: HTMLImageElement | null }>({ photo: null, logo: null, mark: null });
   const [busy, setBusy] = useState(false);

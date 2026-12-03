@@ -399,12 +399,13 @@ function Formulas({ data, date }: { data: ClientProfileData; date: DateFn }) {
 function Visits({ data, date }: { data: ClientProfileData; date: DateFn }) {
   return (
     <section className={card}>
-      <h2 className="font-semibold">Appointments</h2>
+      <h2 className="font-semibold">Appointment history</h2>
       <ul className="mt-2 divide-y divide-line text-sm">
         {data.visits.map((v) => (
           <li key={v.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
             <span>
-              <span className="font-semibold">{date(v.start, { weekday: true })}</span>
+              <Link className="font-semibold underline underline-offset-2"
+                href={`/app/calendar?date=${wallParts(new Date(v.start), data.timezone).date}&view=day&appointment=${v.id}`}>{date(v.start, { weekday: true })}</Link>
               <span className="block text-muted">{v.services.join(" + ")}</span>
               {v.cancelReason && <span className="block text-muted">{v.cancelReason}</span>}
             </span>

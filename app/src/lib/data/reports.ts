@@ -47,34 +47,24 @@ export interface ReportRows {
 }
 
 /** Raw rows for a date range (salon days, inclusive). Used by the report and the CSV export. */
-export async function loadReportRows(db: SupabaseClient, b: Business, from: string, to: string): Promise<ReportRows> {
+export async function loadReportRows(db: SupabaseClient, b: Business, from: string, to: string, staffId?: string): Promise<ReportRows> {
   const tz = b.timezone;
   const start = zonedToUtc(from, 0, tz).toISOString();
   const end = zonedToUtc(addDays(to, 1), 0, tz).toISOString();
 
   const [apptRows, payRows] = await Promise.all([
-    all<ApptRow>(() =>
-      db
-        .from("appointments")
-        .select(
-          "id,client_id,start_at,end_at,status,booked_via,created_at,cancelled_by,cancel_reason,clients(first_name,last_name),appointment_services(sort,price_quoted_cents,services(name,service_categories(name)),staff_busy_blocks(during))",
-        )
-        .eq("business_id", b.id)
-        .gte("start_at", start)
-        .lt("start_at", end)
-        .order("start_at")
-        .order("id"),
-    ),
-    all<{ kind: string; method: string; amount_cents: number; created_at: string; status: string; appointment_id: string | null; external_reference: string | null; clients: { first_name: string; last_name: string | null } | null }>(() =>
-      db
-        .from("payments")
-        .select("kind,method,amount_cents,created_at,status,appointment_id,external_reference,clients(first_name,last_name)")
-        .eq("business_id", b.id)
-        .gte("created_at", start)
-        .lt("created_at", end)
-        .order("created_at")
-        .order("id"),
-    ),
+    all<ApptRow>(() => {
+      const q = db.from("appointments")
+        .select("id,client_id,start_at,end_at,status,booked_via,created_at,cancelled_by,cancel_reason,clients(first_name,last_name),appointment_services(sort,price_quoted_cents,services(name,service_categories(name)),staff_busy_blocks(during))")
+        .eq("business_id", b.id).gte("start_at", start).lt("start_at", end).order("start_at").order("id");
+      return staffId ? q.eq("staff_id", staffId) : q;
+    }),
+    all<{ kind: string; method: string; amount_cents: number; created_at: string; status: string; appointment_id: string | null; external_reference: string | null; clients: { first_name: string; last_name: string | null } | null }>(() => {
+      const q = db.from("payments")
+        .select(`kind,method,amount_cents,created_at,status,appointment_id,external_reference,clients(first_name,last_name)${staffId ? ",appointments!inner(staff_id)" : ""}`)
+        .eq("business_id", b.id).gte("created_at", start).lt("created_at", end).order("created_at").order("id");
+      return staffId ? q.eq("appointments.staff_id", staffId) : q;
+    }),
   ]);
 
   const name = (c: { first_name: string; last_name: string | null } | null) => [c?.first_name, c?.last_name].filter(Boolean).join(" ") || "Client";
@@ -113,9 +103,9 @@ export async function loadReportRows(db: SupabaseClient, b: Business, from: stri
   };
 }
 
-export async function loadReport(db: SupabaseClient, b: Business, from: string, to: string): Promise<Report> {
+export async function loadReport(db: SupabaseClient, b: Business, from: string, to: string, staffId?: string): Promise<Report> {
   const tz = b.timezone;
-  const rows = await loadReportRows(db, b, from, to);
+  const rows = await loadReportRows(db, b, from, to, staffId);
   const served = [...new Set(rows.appts.filter((a) => a.status === "completed").map((a) => a.clientId))];
   const start = zonedToUtc(from, 0, tz);
 

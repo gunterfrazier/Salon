@@ -1,3 +1,5 @@
+import { campaignChannel } from "@/lib/promo/campaign";
+import { normalizeCode } from "@/lib/promo/promo";
 import { mediaUrl } from "@/lib/media";
 import { redirect } from "next/navigation";
 import { cleanWalkinSettings } from "@/lib/walkins/engine";
@@ -17,7 +19,7 @@ import { rolloutFor } from "@/lib/rollout";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ services?: string; staff?: string; date?: string; time?: string; ref?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ services?: string; staff?: string; date?: string; time?: string; ref?: string; offer?: string; channel?: string }> };
 
 export async function generateMetadata({ params }: Props) {
   const b = await loadPublicBusiness({ slug: (await params).slug });
@@ -54,14 +56,17 @@ export default async function SalonBookPage({ params, searchParams }: Props) {
     }
   }
   const db = createAdminClient();
-  const [brandResult, offer, shop] = await Promise.all([
+  const channel = campaignChannel(sp.channel);
+  const code = channel ? normalizeCode(sp.offer) : "";
+  const [brandResult, featured, shop] = await Promise.all([
     db.from("businesses").select("branding").eq("id", b.id).single(),
-    b.marketingEnabled ? featuredBookingOffer(db, b.id, todayIn(b.timezone)) : null,
+    b.marketingEnabled ? featuredBookingOffer(db, b.id, todayIn(b.timezone), { code: code || undefined }) : null,
     b.storefrontEnabled ? db.from("products").select("id", { count: "exact", head: true })
       .eq("business_id", b.id).eq("archived", false).eq("storefront_listed", true).not("price_cents", "is", null)
       .or("catalog_type.is.null,catalog_type.neq.professional") : null,
   ]);
   const look = brandResult.data;
+  const offer = featured ?? (code && b.marketingEnabled ? await featuredBookingOffer(db, b.id, todayIn(b.timezone)) : null);
   const salonBrand = branding(look?.branding);
   return (
     <div style={accentStyle(salonBrand)} data-booking-accent={salonBrand.accent ? "" : undefined}>
@@ -71,6 +76,7 @@ export default async function SalonBookPage({ params, searchParams }: Props) {
       layout={(await rolloutFor("guest_booking_layout", b.id)) ? "photo" : "classic"}
       referral={referral}
       offer={offer}
+      campaign={channel && featured && code === featured.code ? { channel, code } : undefined}
       shopHref={shop?.count ? `/s/${b.slug}/shop?from=booking-confirmation` : undefined}
       salon={b.slug}
       business={{ name: b.name, timezone: b.timezone, hours: b.hours, policy: b.policy, rules: b.rules }}

@@ -8,6 +8,7 @@ import { SOCIAL_KEYS, SOCIAL_LABEL, type Social } from "@/lib/social";
 import { saveLoyalty, savePromo, saveSocial, setPromoActive } from "./actions";
 import { DEFAULT_LOYALTY, rewardLabel, type LoyaltySettings, type RewardValue } from "@/lib/promo/loyalty";
 import { promoLabel, type Promo } from "@/lib/promo/promo";
+import CampaignPanel, { type CampaignMetric } from "./CampaignPanel";
 import { money } from "@/lib/format";
 
 type PromoRow = Promo & { uses: number; saved: number };
@@ -15,7 +16,7 @@ type PromoRow = Promo & { uses: number; saved: number };
 const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-background";
 const input = "w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base";
 
-export default function MarketingView({ salon, pageUrl, shortUrl, bookUrl, googleReview, social, promos = [], services = [], loyalty = DEFAULT_LOYALTY }: { salon: string; pageUrl: string; shortUrl?: string; bookUrl: string; googleReview: string | null; social: Record<string, string>; promos?: PromoRow[]; services?: { id: string; name: string }[]; loyalty?: LoyaltySettings }) {
+export default function MarketingView({ salon, pageUrl, shortUrl, bookUrl, googleReview, social, promos = [], services = [], loyalty = DEFAULT_LOYALTY, campaignMetrics = {}, showScreens = false }: { salon: string; pageUrl: string; shortUrl?: string; bookUrl: string; googleReview: string | null; social: Record<string, string>; promos?: PromoRow[]; services?: { id: string; name: string }[]; loyalty?: LoyaltySettings; campaignMetrics?: Record<string, CampaignMetric[]>; showScreens?: boolean }) {
   const codes = [
     { key: "book", title: "Book online", hint: "Mirror clings, cards, receipts, flyers", url: bookUrl },
     { key: "page", title: "Your salon page", hint: "Instagram and TikTok bio, business cards", url: pageUrl },
@@ -83,7 +84,7 @@ export default function MarketingView({ salon, pageUrl, shortUrl, bookUrl, googl
         <p className="text-xs text-muted">Print on white card stock, or on clear vinyl/static-cling sheets for mirrors. Use &ldquo;Actual size&rdquo; in the print settings.</p>
       </section>
 
-      <Promos promos={promos} services={services} bookUrl={bookUrl} />
+      <Promos promos={promos} services={services} bookUrl={bookUrl} salonUrl={pageUrl} metrics={campaignMetrics} showScreens={showScreens} />
 
       <LoyaltyForm initial={loyalty} />
 
@@ -152,13 +153,13 @@ function SocialForm({ social }: { social: Social }) {
   );
 }
 
-function Promos({ promos, services, bookUrl }: { promos: PromoRow[]; services: { id: string; name: string }[]; bookUrl: string }) {
+function Promos({ promos, services, bookUrl, salonUrl, metrics, showScreens }: { promos: PromoRow[]; services: { id: string; name: string }[]; bookUrl: string; salonUrl: string; metrics: Record<string, CampaignMetric[]>; showScreens: boolean }) {
   const [editing, setEditing] = useState<PromoRow | "new" | null>(null);
   const [pending, start] = useTransition();
   return (
     <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-semibold">Promo codes</h2>
+        <h2 className="font-semibold">Campaigns and promo codes</h2>
         {!editing && <button className={btn} onClick={() => setEditing("new")}>+ New code</button>}
       </div>
       <p className="text-sm text-muted">Clients can enter a code when booking online, or you can apply it at checkout. Feature a code to advertise it during booking.</p>
@@ -170,13 +171,14 @@ function Promos({ promos, services, bookUrl }: { promos: PromoRow[]; services: {
             <span className="min-w-0 flex-1">
               <span className="font-mono font-semibold">{p.code}</span> <span className="text-sm">{promoLabel(p)}{p.serviceIds ? " select services" : ""}</span>
               <span className="block text-xs text-muted">
-                {[p.newClientsOnly ? "new clients" : null, p.publicBooking ? "featured in booking" : null, p.endsOn ? `until ${p.endsOn}` : null, p.maxUses ? `${p.uses} of ${p.maxUses} used` : `${p.uses} used`, p.saved ? `${money(p.saved)} saved` : null].filter(Boolean).join(" · ")}
+                {[p.newClientsOnly ? "new clients" : null, p.publicBooking ? "featured in booking" : null, p.publicShowcase ? "on salon page and in shop" : null, p.endsOn ? `until ${p.endsOn}` : null, p.maxUses ? `${p.uses} of ${p.maxUses} used` : `${p.uses} used`, p.saved ? `${money(p.saved)} saved` : null].filter(Boolean).join(" · ")}
                 {!p.active ? " · off" : ""}
               </span>
             </span>
             <button className={btn} onClick={() => navigator.clipboard?.writeText(`Use code ${p.code} for ${promoLabel(p)} when you book: ${bookUrl}`)}>Copy post</button>
             <button className={btn} onClick={() => setEditing(p)}>Edit</button>
             <button className={btn} disabled={pending} onClick={() => start(async () => void (await setPromoActive(p.id, !p.active)))}>{p.active ? "Turn off" : "Turn on"}</button>
+            {p.publicBooking && p.active && <CampaignPanel offer={p} salonUrl={salonUrl} metrics={metrics[p.id] ?? []} showScreens={showScreens} />}
           </li>
         ))}
       </ul>
@@ -193,6 +195,7 @@ function PromoForm({ p, services, onClose }: { p: PromoRow | null; services: { i
     serviceIds: p?.serviceIds ?? ([] as string[]),
     newClientsOnly: p?.newClientsOnly ?? false,
     publicBooking: p?.publicBooking ?? false,
+    publicShowcase: p?.publicShowcase ?? false,
     minSpend: p ? (p.minSpendCents / 100).toFixed(0) : "0",
     startsOn: p?.startsOn ?? "",
     endsOn: p?.endsOn ?? "",
@@ -224,6 +227,7 @@ function PromoForm({ p, services, onClose }: { p: PromoRow | null; services: { i
         <label className={l}>Minimum total ($)<input className={`${input} mt-1`} inputMode="decimal" value={f.minSpend} onChange={(e) => setF({ ...f, minSpend: e.target.value })} /></label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" className="size-5" checked={f.newClientsOnly} onChange={(e) => setF({ ...f, newClientsOnly: e.target.checked })} /> New clients only</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={f.publicBooking} onChange={(e) => setF({ ...f, publicBooking: e.target.checked })} /> Feature on the booking page</label>
+        {f.publicBooking && <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={f.publicShowcase} onChange={(e) => setF({ ...f, publicShowcase: e.target.checked })} /> Also feature on the salon page and in the shop</label>}
       </div>
       <details>
         <summary className="cursor-pointer text-sm font-medium">Only for some services {f.serviceIds.length ? `(${f.serviceIds.length})` : "(all services)"}</summary>

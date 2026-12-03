@@ -10,6 +10,7 @@ import { cleanFavorites, type Favorites, type Opening, type SearchCriteria } fro
 import type { Hours } from "@/lib/booking/availability";
 import { buildBooking, toBookable } from "@/lib/booking/build";
 import type { PublicService } from "@/lib/data/public-booking";
+import { campaignKey, type CampaignChannel } from "@/lib/promo/campaign";
 import { promoDiscounts, promoLabel, type Promo } from "@/lib/promo/promo";
 import { duration, money } from "@/lib/format";
 import type { PolicySettings } from "@/lib/policy/types";
@@ -55,7 +56,7 @@ function priceRange(s: PublicService, stylists: { serviceIds: string[] | null; o
 }
 
 export default function BookingWizard({
-  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null, offer = null, shopHref, coverUrl = null, demoActions, layout = "classic", coverFocus = { x: 50, y: 40 } }: {
+  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null, offer = null, shopHref, campaign, coverUrl = null, demoActions, layout = "classic", coverFocus = { x: 50, y: 40 } }: {
   /** "photo": on phones, the salon's cover fills the screen behind a rounded booking panel. */
   layout?: "classic" | "photo";
   /** The part of the cover to keep in view on phones (percent from left and top). */
@@ -63,6 +64,7 @@ export default function BookingWizard({
   demoActions?: BookingActions;
   offer?: Promo | null;
   shopHref?: string;
+  campaign?: { channel: CampaignChannel; code: string };
   coverUrl?: string | null;
   /** The salon's web address (slug). */
   salon: string;
@@ -354,7 +356,7 @@ export default function BookingWizard({
     setError(null);
     startSaving(async () => {
       const fav: Favorites | null = remember ? cleanFavorites({ serviceIds: ordered.map((s) => s.id), weekdays: criteria.weekdays, block: criteria.block }) : null;
-      const r = await actions.submitOnlineBooking({ salon, serviceIds: ordered.map((s) => s.id), staffId, date: date!, time: time!, ...f, agreed, textOk, quiet, promoCode: promo?.code, ref: referral?.code, favorites: fav ?? undefined });
+      const r = await actions.submitOnlineBooking({ salon, serviceIds: ordered.map((s) => s.id), staffId, date: date!, time: time!, ...f, agreed, textOk, quiet, promoCode: promo?.code, campaignChannel: campaign?.code === promo?.code ? campaign?.channel : undefined, ref: referral?.code, favorites: fav ?? undefined });
       if (r.ok) {
         if (!demoActions) writeFavorites(fav);
         setDone(r);
@@ -477,7 +479,7 @@ export default function BookingWizard({
           <section className="mt-4 rounded-2xl border border-line bg-surface p-5">
             <h2 className="font-display text-xl">Take salon care home</h2>
             <p className="mt-1 text-sm text-muted">Browse salon products and reserve your picks for pickup.</p>
-            <Link href={shopHref} className="staff-control mt-3">Shop the salon</Link>
+            <Link href={campaign && promo?.code === campaign.code ? shopHref.replace(/\?.*$/, "") + `?from=${campaignKey(campaign.code, campaign.channel)}` : shopHref} className="staff-control mt-3">Shop the salon</Link>
           </section>
         )}
       </main>

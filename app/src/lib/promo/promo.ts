@@ -17,6 +17,7 @@ export interface Promo {
   perClient: number;
   active: boolean;
   publicBooking?: boolean;
+  publicShowcase?: boolean;
 }
 
 export const normalizeCode = (s: unknown) => (typeof s === "string" ? s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20) : "");
@@ -103,6 +104,7 @@ export function cleanPromo(raw: Partial<Record<string, unknown>>): { ok: true; r
       per_client: perClient,
       active: raw.active !== false,
       public_booking: raw.publicBooking === true,
+      public_showcase: raw.publicBooking === true && raw.publicShowcase === true,
     },
   };
 }

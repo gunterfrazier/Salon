@@ -36,6 +36,7 @@ export interface SalonProfile {
   merchandising?: Merchandising;
   /** Clients can book online (the salon has online booking on). */
   bookingOpen: boolean;
+  marketingEnabled?: boolean;
   /** The walk-in line can be joined online. */
   lineOpen: boolean;
   /** The salon's other shops (its own merch sites), opened through a click-counting link. */
@@ -76,6 +77,7 @@ export async function loadSalonProfile(slug: string): Promise<SalonProfile | nul
     shopOpen: features.has("storefront") && (listed ?? 0) > 0,
     merchandising: cleanMerchandising((b.store_settings as { merchandising?: unknown } | null)?.merchandising),
     bookingOpen: features.has("online_booking"),
+    marketingEnabled: features.has("marketing"),
     lineOpen: features.has("walkins"),
     shopLinks: cleanLinks((b.store_settings as { links?: unknown } | null)?.links).map(({ key, label }) => ({ key, label })),
   };
