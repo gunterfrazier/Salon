@@ -11,7 +11,7 @@ describe.skipIf(!url)("stylists at several salons", () => {
     const q = async (sql: string, v: unknown[] = []) => (await db.query(sql, v)).rows;
     try {
       await db.query("begin");
-      const [u] = await q(`insert into auth.users(email) values ('k@x.com') returning id`);
+      const [u] = await q(`insert into auth.users(id, email) values (gen_random_uuid(), 'k@x.com') returning id`);
       const [a] = await q(`insert into businesses(name, policy_settings) values ('A','{}') returning id`);
       const [b] = await q(`insert into businesses(name, policy_settings) values ('B','{}') returning id`);
       const [sa] = await q(`insert into staff(business_id, display_name, auth_user_id) values ($1,'K',$2) returning id`, [a.id, u.id]);
@@ -39,7 +39,7 @@ describe.skipIf(!url)("stylists at several salons", () => {
       expect(await q(`select * from other_salon_busy($1, '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z')`, [sa.id])).toEqual([]);
 
       // Someone with no place on salon B's team gets nothing.
-      const [stranger] = await q(`insert into auth.users(email) values ('z@x.com') returning id`);
+      const [stranger] = await q(`insert into auth.users(id, email) values (gen_random_uuid(), 'z@x.com') returning id`);
       await db.query(`select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true)`, [JSON.stringify({ role: "authenticated" }), stranger.id]);
       expect(await q(`select * from other_salon_busy($1, '2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z')`, [sb.id])).toEqual([]);
     } finally {

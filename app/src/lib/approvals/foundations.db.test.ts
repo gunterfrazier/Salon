@@ -73,7 +73,7 @@ describe.skipIf(!url)("foundations", () => {
 
   it("shows signed-in staff only their own location's approvals", () =>
     withDb(async (q) => {
-      const [u] = await q(`insert into auth.users(email) values ('desk@a.test') returning id`);
+      const [u] = await q(`insert into auth.users(id, email) values (gen_random_uuid(), 'desk@a.test') returning id`);
       const [a] = await q(`insert into businesses(name, policy_settings) values ('A','{}') returning id`);
       const [b] = await q(`insert into businesses(name, policy_settings) values ('B','{}') returning id`);
       await q(`insert into staff(business_id, display_name, role, auth_user_id) values ($1,'Desk','front_desk',$2)`, [a.id, u.id]);

@@ -20,6 +20,17 @@ npm test        # policy engine tests
 npm run dev     # http://localhost:3000
 ```
 
+Database tests (`*.db.test.ts`) run only when `TEST_DATABASE_URL` is set. Build a
+fresh local test database from every migration first, so it matches production:
+
+```bash
+cd app
+scripts/test-db.sh postgres://postgres@localhost:5432
+TEST_DATABASE_URL=postgres://postgres@localhost:5432/chairvana_test npm test
+```
+
+Rerun `scripts/test-db.sh` after pulling new migrations.
+
 ## Deploy (Cloudflare Workers)
 
 Cloudflare Worker `salon` builds from `main` with root directory `app`:
