@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import type { Merchandising } from "@/lib/store/merchandising";
 import { money } from "@/lib/format";
-import { disconnectShopify, saveLinks } from "./actions";
+import { disconnectShopify, saveLinks, saveMerchandising } from "./actions";
 
 const card = "space-y-3 rounded-2xl border border-line bg-surface p-4";
 const input = "w-full rounded-lg border border-line bg-background px-3 py-2.5 text-base";
 const btn = "rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-background disabled:opacity-60";
 const primary = "rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background disabled:opacity-60";
 
-export default function StoreSettingsView({ slug, listed, links, shopify, program, notice }: {
+export default function StoreSettingsView({ slug, catalog, merchandising, links, shopify, program, notice }: {
   slug: string | null;
-  listed: number;
+  catalog: { id: string; name: string; group: string | null }[];
+  merchandising: Merchandising;
   links: { key: string; label: string; url: string; clicks: number }[];
   shopify: { available: boolean; isOwner: boolean; connection: { domain: string; status: string; detail: string | null } | null };
   program: { id: string; name: string; min: number; advertised: number | null; consumer: boolean }[] | null;
@@ -21,6 +23,9 @@ export default function StoreSettingsView({ slug, listed, links, shopify, progra
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(notice);
   const [rows, setRows] = useState(links.length ? links.map(({ key, label, url }) => ({ key, label, url })) : [{ key: "", label: "", url: "" }]);
+  const listed = catalog.length;
+  const groups = [...new Set(catalog.flatMap((p) => p.group ? [p.group] : []))];
+  const [display, setDisplay] = useState(merchandising);
   const [shop, setShop] = useState("");
 
   return (
@@ -40,6 +45,37 @@ export default function StoreSettingsView({ slug, listed, links, shopify, progra
           {slug && listed > 0 && <a href={`/s/${slug}/shop`} target="_blank" rel="noreferrer" className={btn}>See your shop</a>}
         </div>
       </section>
+
+      {listed > 0 && <section aria-labelledby="display-h" className={card}>
+        <h2 id="display-h" className="text-lg font-semibold">Shop display</h2>
+        <form className="space-y-3" onSubmit={(event) => {
+          event.preventDefault();
+          start(async () => {
+            const result = await saveMerchandising(display);
+            setMsg(result.ok ? result.message ?? "Saved." : result.error);
+          });
+        }}>
+          <label className="block space-y-1 text-sm">Headline
+            <input className={input} value={display.headline} placeholder="Take salon care home" maxLength={75} onChange={(e) => setDisplay({ ...display, headline: e.target.value })} />
+          </label>
+          <label className="block space-y-1 text-sm">Intro
+            <textarea className={input} value={display.intro} maxLength={180} rows={2} onChange={(e) => setDisplay({ ...display, intro: e.target.value })} />
+          </label>
+          <label className="block space-y-1 text-sm">Featured category
+            <select className={input} value={display.featuredGroup} onChange={(e) => setDisplay({ ...display, featuredGroup: e.target.value })}>
+              <option value="">All categories</option>
+              {groups.map((group) => <option key={group}>{group}</option>)}
+            </select>
+          </label>
+          <details className="space-y-3 rounded-xl border border-line p-3">
+            <summary className="cursor-pointer text-sm font-semibold">Product descriptions</summary>
+            {catalog.map(({ id, name }) => <label key={id} className="block space-y-1 text-sm">{name}
+              <input className={input} maxLength={240} value={display.descriptions[id] ?? ""} onChange={(e) => setDisplay({ ...display, descriptions: { ...display.descriptions, [id]: e.target.value } })} />
+            </label>)}
+          </details>
+          <button disabled={pending} className={primary}>Save shop display</button>
+        </form>
+      </section>}
 
       <section aria-labelledby="links-h" className={card}>
         <h2 id="links-h" className="text-lg font-semibold">Links to your other shops</h2>

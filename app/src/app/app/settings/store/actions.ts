@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { recordAudit } from "@/lib/audit/audit";
 import { denied, featureOff, getContext } from "@/lib/context";
+import { cleanMerchandising } from "@/lib/store/merchandising";
 import { cleanLinks, type ExternalLink } from "@/lib/store/links";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -39,4 +40,24 @@ export async function disconnectShopify(): Promise<Result> {
   if (data?.length) await recordAudit(db, { businessId: ctx.business.id, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id, action: "store.shopify_disconnected", subjectType: "shopify", subjectId: data[0].shop_domain as string });
   revalidatePath("/app/settings/store");
   return { ok: true, message: "Disconnected. Also remove the Chairvana app in your Shopify admin." };
+}
+
+/** Update public shop copy without replacing an inventory or commerce connection. */
+export async function saveMerchandising(raw: unknown): Promise<Result> {
+  const ctx = await getContext();
+  const block = featureOff(ctx, "storefront") ?? denied(ctx, "settings.payments");
+  if (block) return block;
+  const db = createAdminClient();
+  const { data: business, error } = await db.from("businesses")
+    .select("slug,store_settings").eq("id", ctx.business.id).single();
+  if (error || !business) return { ok: false, error: "Couldn’t load the shop settings." };
+  const content = cleanMerchandising(raw);
+  const settings = business.store_settings as Record<string, unknown> | null;
+  let query = db.from("businesses").update({ store_settings: { ...settings, merchandising: content } }).eq("id", ctx.business.id);
+  query = settings === null ? query.is("store_settings", null) : query.eq("store_settings", JSON.stringify(settings));
+  const { data: updated, error: writeError } = await query.select("id").maybeSingle();
+  if (writeError || !updated) return { ok: false, error: "Shop settings changed. Reload and try again." };
+  revalidatePath("/app/settings/store");
+  if (business.slug) revalidatePath(`/s/${business.slug}/shop`);
+  return { ok: true, message: "Shop display saved." };
 }

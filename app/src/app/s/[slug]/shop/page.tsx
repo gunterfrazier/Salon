@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { accentStyle } from "@/lib/branding";
 import { loadSalonProfile } from "@/lib/data/salon-profile";
-import { DEFAULT_HOLD_DAYS, stockLabel } from "@/lib/store/rules";
+import { cleanMerchandising } from "@/lib/store/merchandising";
+import { stockLabel } from "@/lib/store/rules";
 import { shopProducts } from "@/lib/store/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import ShopView from "./ShopView";
@@ -24,15 +25,13 @@ export default async function ShopPage({ params, searchParams }: Props) {
   if (!s || !s.shopOpen) notFound();
   const products = await shopProducts(createAdminClient(), s.id, s.slug === "intensity-salon");
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 pb-28" style={accentStyle(s.branding)}>
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-28 sm:px-6" style={accentStyle(s.branding)}>
       <p className="text-sm"><Link href={`/s/${s.slug}`} className="underline">← {s.name}</Link></p>
-      <header className="space-y-1">
-        <h1 className="font-display text-4xl">Shop</h1>
-        <p className="text-muted">Order online, then pick up and pay at the salon. We hold your order for {DEFAULT_HOLD_DAYS} days.</p>
-      </header>
       <ShopView
         slug={s.slug}
         salon={s.name}
+        timezone={s.timezone}
+        merchandising={s.merchandising ?? cleanMerchandising(null)}
         source={sp.from ? sp.from.replace(/[^a-z0-9:-]/gi, "").slice(0, 80) : null}
         products={products.map((p) => ({ ...p, stock: stockLabel(p.available) }))}
       />

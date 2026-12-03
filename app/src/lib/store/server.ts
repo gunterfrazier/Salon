@@ -12,7 +12,7 @@ const demoImageSkus = new Set([
 
 /** Products shown in the salon's online store: listed, for consumers, priced, not archived. */
 export async function shopProducts(db: SupabaseClient, businessId: string, useDemoImages = false): Promise<ShopProduct[]> {
-  const { data } = await db.from("products").select("id,name,brand,variant_label,catalog_group,catalog_type,price_cents,on_hand,sku")
+  const { data } = await db.from("products").select("id,name,brand,variant_label,catalog_group,catalog_type,price_cents,on_hand,sku,size,unit")
     .eq("business_id", businessId).eq("storefront_listed", true).eq("archived", false).not("price_cents", "is", null)
     .order("catalog_group", { nullsFirst: false }).order("name").limit(300);
   const rows = (data ?? []).filter((p) => p.catalog_type !== "professional");
@@ -39,6 +39,7 @@ export async function shopProducts(db: SupabaseClient, businessId: string, useDe
   return rows.map((p) => ({
     id: p.id as string, name: p.name as string, brand: p.brand as string, variant: (p.variant_label as string | null) ?? null,
     group: (p.catalog_group as string | null) ?? null, priceCents: p.price_cents as number,
+    size: Number(p.size) > 0 && p.unit && p.unit !== "each" ? `${p.size} ${p.unit}` : null,
     available: Number(p.on_hand) - (reserved.get(p.id as string) ?? 0),
     photo: mediaUrl(photo.get(p.id)) ??
       (demoProducts.has(p.id) ? `/demo/shop/${p.sku.toLowerCase()}.webp` : null),

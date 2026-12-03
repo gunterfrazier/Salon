@@ -3,6 +3,7 @@ import { branding, type Branding } from "../branding";
 import { mediaUrl } from "../media";
 import type { Hours } from "../context";
 import { createAdminClient } from "../supabase/admin";
+import { cleanMerchandising, type Merchandising } from "../store/merchandising";
 import { cleanLinks } from "../store/links";
 import { STAFF_COLS, onlineBookable, toStylists, type StaffRow } from "../staff/stylists";
 import { loadPublicServices, type PublicService } from "./public-booking";
@@ -32,6 +33,7 @@ export interface SalonProfile {
   stories: { slug: string; title: string; subtitle: string | null; staffId: string | null; afterUrl: string }[];
   /** The online store is on and has something to sell. */
   shopOpen: boolean;
+  merchandising?: Merchandising;
   /** Clients can book online (the salon has online booking on). */
   bookingOpen: boolean;
   /** The walk-in line can be joined online. */
@@ -72,6 +74,7 @@ export async function loadSalonProfile(slug: string): Promise<SalonProfile | nul
     stylists, services,
     stories: (storyRows ?? []).map((r) => ({ slug: r.slug as string, title: r.title as string, subtitle: r.subtitle as string | null, staffId: r.staff_id as string | null, afterUrl: mediaUrl(r.after_path as string)! })),
     shopOpen: features.has("storefront") && (listed ?? 0) > 0,
+    merchandising: cleanMerchandising((b.store_settings as { merchandising?: unknown } | null)?.merchandising),
     bookingOpen: features.has("online_booking"),
     lineOpen: features.has("walkins"),
     shopLinks: cleanLinks((b.store_settings as { links?: unknown } | null)?.links).map(({ key, label }) => ({ key, label })),

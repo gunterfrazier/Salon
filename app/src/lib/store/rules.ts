@@ -18,6 +18,7 @@ export interface ShopProduct {
   priceCents: number;
   available: number;
   photo: string | null;
+  size?: string | null;
 }
 
 /** How stock reads to a shopper: exact counts only when they're low. */
