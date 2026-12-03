@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { denied, getContext } from "@/lib/context";
+import { cardRange, lastFour, parseCardInput } from "@/lib/giftcards/card-input";
 
 const METHODS = new Set(["cash", "venmo_direct", "cash_app_direct", "zelle", "paypal_me", "apple_cash", "other"]);
 
@@ -58,10 +59,18 @@ export interface GiftCardSale {
   clientId: string | null;
   method: string;
   reference?: string;
+  /** A physical card (swiped, scanned or typed): activated with the amount. */
+  cardNumber?: string | null;
 }
 
-/** Sell a gift card; returns its code. */
+/** Sell a gift card; returns its code (or a physical card's last four). */
 export async function sellGiftCard(req: GiftCardSale): Promise<{ ok: true; id: string; code: string } | { ok: false; error: string }> {
+  let cardNumber: string | null = null;
+  if (req.cardNumber) {
+    const read = parseCardInput(req.cardNumber);
+    if (!read.ok) return { ok: false, error: read.error };
+    cardNumber = read.number;
+  }
   if (!METHODS.has(req.method)) return { ok: false, error: "Pick how they paid." };
   if (!Number.isInteger(req.amountCents) || req.amountCents < 100 || req.amountCents > 100000) return { ok: false, error: "Enter an amount from $1 to $1,000." };
   if (req.clientId && !/^[0-9a-f-]{36}$/.test(req.clientId)) return { ok: false, error: "Pick the client again." };
@@ -69,13 +78,13 @@ export async function sellGiftCard(req: GiftCardSale): Promise<{ ok: true; id: s
   const no = denied(ctx, "sell");
   if (no) return no;
   const { data, error } = await ctx.supabase.rpc("sell_gift_card", {
-    p: { business_id: ctx.business.id, client_id: req.clientId, amount_cents: req.amountCents, recipient_name: (req.recipientName ?? "").trim().slice(0, 100), message: (req.message ?? "").trim().slice(0, 300), method: req.method, reference: (req.reference ?? "").trim().slice(0, 120) },
+    p: { business_id: ctx.business.id, client_id: req.clientId, amount_cents: req.amountCents, recipient_name: (req.recipientName ?? "").trim().slice(0, 100), message: (req.message ?? "").trim().slice(0, 300), method: req.method, reference: (req.reference ?? "").trim().slice(0, 120), card_number: cardNumber },
   });
   if (error) return { ok: false, error: error.message };
   revalidatePath("/app/sell/gift-cards");
   revalidatePath("/app/reports");
-  const r = data as { id: string; code: string };
-  return { ok: true, id: r.id, code: r.code };
+  const r = data as { id: string; code: string; card_number: string | null };
+  return { ok: true, id: r.id, code: r.card_number ? lastFour(r.card_number) : r.code };
 }
 
 /** Sell a package of visits to a client. */
@@ -129,4 +138,43 @@ export async function voidGiftCard(id: string): Promise<{ ok: true } | { ok: fal
   await ctx.supabase.from("gift_card_moves").insert({ business_id: ctx.business.id, card_id: id, change_cents: -g.balance_cents, kind: "void", note: "Cancelled" });
   revalidatePath("/app/sell/gift-cards");
   return { ok: true };
+}
+
+/** What a physical card is before selling it: in stock, new, or already in use. */
+export async function checkGiftCardForSale(raw: string): Promise<{ ok: true; number: string; last4: string; stock: boolean } | { ok: false; error: string }> {
+  const read = parseCardInput(raw);
+  if (!read.ok) return read;
+  const ctx = await getContext();
+  const no = denied(ctx, "sell");
+  if (no) return no;
+  const { data: g } = await ctx.supabase.from("gift_cards").select("status,balance_cents").eq("business_id", ctx.business.id).eq("card_number", read.number).maybeSingle();
+  if (g?.status === "active") return { ok: false, error: `This card is already active with $${(g.balance_cents / 100).toFixed(2)} on it. Use it at checkout, or pick another card.` };
+  if (g?.status === "void") return { ok: false, error: "This card was cancelled. Use another card." };
+  return { ok: true, number: read.number, last4: lastFour(read.number), stock: !!g };
+}
+
+/** Add the salon's printed gift cards as stock (not activated, nothing on them yet). */
+export async function addGiftCardStock(req: { scanned?: string[]; range?: { prefix: string; from: string; to: string } }): Promise<{ ok: true; added: number; skipped: number } | { ok: false; error: string }> {
+  const ctx = await getContext();
+  const no = denied(ctx, "settings.payments");
+  if (no) return no;
+  let numbers: string[] = [];
+  if (req.range) {
+    const r = cardRange(req.range.prefix ?? "", (req.range.from ?? "").trim(), (req.range.to ?? "").trim());
+    if (!r.ok) return r;
+    numbers = r.numbers;
+  } else {
+    for (const raw of (req.scanned ?? []).slice(0, 500)) {
+      const read = parseCardInput(raw);
+      if (!read.ok) return { ok: false, error: read.error };
+      numbers.push(read.number);
+    }
+  }
+  numbers = [...new Set(numbers)];
+  if (!numbers.length) return { ok: false, error: "Scan, swipe or type a card first." };
+  const { data, error } = await ctx.supabase.rpc("register_gift_cards", { biz: ctx.business.id, numbers });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/app/sell/gift-cards");
+  const added = data as number;
+  return { ok: true, added, skipped: numbers.length - added };
 }

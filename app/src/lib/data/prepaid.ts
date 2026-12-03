@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { parseCardInput } from "../giftcards/card-input";
 
 /** "abcd-2345 " → "ABCD2345" */
 export const normalizeCode = (s: unknown) => (typeof s === "string" ? s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12) : "");
@@ -7,6 +8,8 @@ export const normalizeCode = (s: unknown) => (typeof s === "string" ? s.toUpperC
 export interface GiftCardInfo {
   id: string;
   code: string;
+  /** A physical card's number (from its stripe, barcode or print). */
+  cardNumber: string | null;
   balanceCents: number;
   initialCents: number;
   recipientName: string | null;
@@ -15,13 +18,26 @@ export interface GiftCardInfo {
   why: string | null;
 }
 
-export async function findGiftCard(db: SupabaseClient, businessId: string, code: string, today: string): Promise<GiftCardInfo | null> {
-  const c = normalizeCode(code);
-  if (c.length < 6) return null;
-  const { data } = await db.from("gift_cards").select("id,code,balance_cents,initial_cents,recipient_name,expires_on,status").eq("business_id", businessId).eq("code", c).maybeSingle();
+/**
+ * A gift card by its code, or a physical card by a swipe, scan or typed
+ * number. Cards still in stock (not activated) aren't usable yet.
+ */
+export async function findGiftCard(db: SupabaseClient, businessId: string, input: string, today: string): Promise<GiftCardInfo | null> {
+  const cols = "id,code,card_number,balance_cents,initial_cents,recipient_name,expires_on,status";
+  const read = parseCardInput(input);
+  let data: Record<string, unknown> | null = null;
+  if (read.ok) ({ data } = await db.from("gift_cards").select(cols).eq("business_id", businessId).eq("card_number", read.number).maybeSingle());
+  const c = normalizeCode(input);
+  if (!data && c.length >= 6) ({ data } = await db.from("gift_cards").select(cols).eq("business_id", businessId).eq("code", c).maybeSingle());
   if (!data) return null;
-  const why = data.status !== "active" ? "This gift card was cancelled." : data.expires_on && data.expires_on < today ? "This gift card has expired." : data.balance_cents <= 0 ? "This gift card has no balance left." : null;
-  return { id: data.id, code: data.code, balanceCents: data.balance_cents, initialCents: data.initial_cents, recipientName: data.recipient_name, expiresOn: data.expires_on, usable: !why, why };
+  const g = data as { id: string; code: string; card_number: string | null; balance_cents: number; initial_cents: number; recipient_name: string | null; expires_on: string | null; status: string };
+  const why =
+    g.status === "inactive" ? "This card hasn't been activated. Sell it first to put money on it."
+    : g.status !== "active" ? "This gift card was cancelled."
+    : g.expires_on && g.expires_on < today ? "This gift card has expired."
+    : g.balance_cents <= 0 ? "This gift card has no balance left."
+    : null;
+  return { id: g.id, code: g.code, cardNumber: g.card_number, balanceCents: g.balance_cents, initialCents: g.initial_cents, recipientName: g.recipient_name, expiresOn: g.expires_on, usable: !why, why };
 }
 
 export interface ClientPackageInfo {

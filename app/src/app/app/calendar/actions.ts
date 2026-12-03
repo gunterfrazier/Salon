@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { lastFour, parseCardInput } from "@/lib/giftcards/card-input";
 import { buildBooking, toBookable, type ServiceRow } from "@/lib/booking/build";
 import { checkoutTotals, settleCancel, splitGift } from "@/lib/checkout/settle";
 import { findGiftCard, usablePackages, type ClientPackageInfo } from "@/lib/data/prepaid";
@@ -770,9 +771,12 @@ export async function lookupGiftCard(code: string): Promise<{ ok: true; card: { 
   const ctx = await getContext();
   if (!ctx.can("checkout") && !ctx.can("sell")) return { ok: false, error: "Your role doesn't allow this." };
   const card = await findGiftCard(ctx.supabase, ctx.business.id, code, todayIn(ctx.business.timezone));
-  if (!card) return { ok: false, error: "No gift card with that code." };
+  if (!card) {
+    const read = parseCardInput(code);
+    return { ok: false, error: !read.ok && /credit|swipe/.test(read.error) ? read.error : "No gift card with that code or card number." };
+  }
   if (!card.usable) return { ok: false, error: card.why! };
-  return { ok: true, card: { id: card.id, code: card.code, balanceCents: card.balanceCents } };
+  return { ok: true, card: { id: card.id, code: card.cardNumber ? lastFour(card.cardNumber) : card.code, balanceCents: card.balanceCents } };
 }
 
 /** The client's packages that can pay for services today. */
