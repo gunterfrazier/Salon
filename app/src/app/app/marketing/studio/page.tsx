@@ -15,7 +15,8 @@ import StudioView from "./StudioView";
 export const metadata = { title: "Graphics studio" };
 export const dynamic = "force-dynamic";
 
-export default async function StudioPage() {
+export default async function StudioPage({ searchParams }: { searchParams: Promise<{ offer?: string }> }) {
+  const { offer } = await searchParams;
   const ctx = await requirePermission("settings.salon");
   const db = ctx.supabase;
   const biz = ctx.business.id;
@@ -69,13 +70,15 @@ export default async function StudioPage() {
   return (
     <StaffShell current="/app/marketing">
       <StudioView
+        key={offer ?? "studio"}
+        initialCode={offer}
         salon={ctx.business.name}
         bookUrl={`${site}/s/${b?.slug}/book`}
         shortUrl={`${site}/${b?.slug}`}
         accent={look.accent ?? "#b9dcf2"}
         logoUrl={mediaUrl(look.logoPath)}
         photos={[...(look.coverPath ? [{ url: mediaUrl(look.coverPath)!, caption: "Cover photo" }] : []), ...(photos ?? []).map((p) => ({ url: mediaUrl(p.path)!, caption: p.caption }))]}
-        specials={(promos ?? []).map((r) => toPromo(r as Parameters<typeof toPromo>[0])).filter((p) => !p.endsOn || p.endsOn >= today).map((p) => ({ code: p.code, text: p.description ?? promoLabel(p), until: p.endsOn ? formatDay(p.endsOn, { month: "long", day: "numeric" }) : null }))}
+        specials={(promos ?? []).map((r) => toPromo(r as Parameters<typeof toPromo>[0])).filter((p) => (!p.startsOn || p.startsOn <= today) && (!p.endsOn || p.endsOn >= today)).map((p) => ({ code: p.code, text: p.description ?? promoLabel(p), until: p.endsOn ? formatDay(p.endsOn, { month: "long", day: "numeric" }) : null }))}
         reviews={(reviews ?? []).map((r) => ({ text: reviewSnippet(r.body as string, 180), name: r.display_name ?? "A client" }))}
         openings={openings}
         wrapped={wrapped}

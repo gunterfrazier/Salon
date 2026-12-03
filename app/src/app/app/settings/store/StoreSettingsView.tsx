@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import type { Merchandising } from "@/lib/store/merchandising";
+import type { Merchandising, RetailOffer } from "@/lib/store/merchandising";
 import { money } from "@/lib/format";
 import { disconnectShopify, saveLinks, saveMerchandising } from "./actions";
 
@@ -26,6 +26,10 @@ export default function StoreSettingsView({ slug, catalog, merchandising, links,
   const listed = catalog.length;
   const groups = [...new Set(catalog.flatMap((p) => p.group ? [p.group] : []))];
   const [display, setDisplay] = useState(merchandising);
+  const offer = display.retailOffer;
+  const updateOffer = (changes: Partial<RetailOffer>) => {
+    if (offer) setDisplay({ ...display, retailOffer: { ...offer, ...changes } });
+  };
   const [shop, setShop] = useState("");
 
   return (
@@ -67,6 +71,35 @@ export default function StoreSettingsView({ slug, catalog, merchandising, links,
               {groups.map((group) => <option key={group}>{group}</option>)}
             </select>
           </label>
+          {groups.length > 0 && <fieldset className="space-y-2 rounded-xl border border-line p-3">
+            <legend className="px-1 text-sm font-semibold">Scheduled pickup special</legend>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-5" checked={!!offer} onChange={(e) => setDisplay({ ...display,
+                retailOffer: e.target.checked ? { group: groups[0], percent: 10, startsOn: "", endsOn: "" } : null,
+              })} />
+              Promote one product category
+            </label>
+            {offer && <>
+              <p className="text-sm text-muted">The offer applies when the customer reserves online during these dates in the salon’s time zone.</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="block space-y-1 text-sm">Discounted category
+                  <select required className={input} value={offer.group} onChange={(e) => updateOffer({ group: e.target.value })}>
+                    {offer.group && !groups.includes(offer.group) && <option>{offer.group}</option>}
+                    {groups.map((name) => <option key={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1 text-sm">Percent off
+                  <input required type="number" min="1" max="90" className={input} value={offer.percent || ""} onChange={(e) => updateOffer({ percent: Number(e.target.value) })} />
+                </label>
+                <label className="block space-y-1 text-sm">Starts on
+                  <input required type="date" className={input} value={offer.startsOn} onChange={(e) => updateOffer({ startsOn: e.target.value })} />
+                </label>
+                <label className="block space-y-1 text-sm">Ends on
+                  <input required type="date" min={offer.startsOn || undefined} className={input} value={offer.endsOn} onChange={(e) => updateOffer({ endsOn: e.target.value })} />
+                </label>
+              </div>
+            </>}
+          </fieldset>}
           <details className="space-y-3 rounded-xl border border-line p-3">
             <summary className="cursor-pointer text-sm font-semibold">Product descriptions</summary>
             {catalog.map(({ id, name }) => <label key={id} className="block space-y-1 text-sm">{name}

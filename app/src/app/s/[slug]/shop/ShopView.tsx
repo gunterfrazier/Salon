@@ -2,17 +2,20 @@
 
 import { useState, useTransition } from "react";
 import { DEFAULT_HOLD_DAYS, MAX_QTY, type ShopProduct } from "@/lib/store/rules";
-import type { Merchandising } from "@/lib/store/merchandising";
+import type { Merchandising, RetailOffer } from "@/lib/store/merchandising";
 import { money } from "@/lib/format";
+import { formatDay } from "@/lib/time/zone";
+import { useRouter } from "next/navigation";
 import { placeOrder } from "./actions";
 
-type Product = ShopProduct & { stock: { label: string; canBuy: boolean } };
+type Product = ShopProduct & { regularCents: number | null; stock: { label: string; canBuy: boolean } };
 
 const input = "w-full rounded-lg border border-line bg-background px-3 py-2.5 text-base";
 
-export default function ShopView({ slug, salon, timezone, source, products, merchandising }: {
-  slug: string; salon: string; timezone: string; source: string | null; products: Product[]; merchandising: Merchandising;
+export default function ShopView({ slug, salon, timezone, source, products, merchandising, offer }: {
+  slug: string; salon: string; timezone: string; source: string | null; products: Product[]; merchandising: Merchandising; offer: RetailOffer | null;
 }) {
+  const router = useRouter();
   const [bag, setBag] = useState<Record<string, number>>({});
   const [who, setWho] = useState({ name: "", phone: "", email: "" });
   const [err, setErr] = useState<string | null>(null);
@@ -66,6 +69,14 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
         )}
       </header>
 
+      {offer && <aside aria-label="Store special" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4">
+        <div>
+          <h2 className="text-lg font-semibold">{offer.percent}% off {offer.group}</h2>
+          <p className="text-sm text-muted">Reserve by {formatDay(offer.endsOn, { month: "long", day: "numeric" })}. Pay at pickup.</p>
+        </div>
+        <a href="#shop-products" onClick={() => setGroup(offer.group)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold">Shop the special</a>
+      </aside>}
+
       {!group && featured.length > 0 && <section aria-labelledby="featured-heading" className="space-y-3">
         <h2 id="featured-heading" className="font-display text-2xl">{featuredGroup || "Featured products"}</h2>
         <ul className="grid gap-3 sm:grid-cols-3">
@@ -97,7 +108,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
                   <p className="text-xs font-semibold text-muted">{[p.brand, p.group].filter(Boolean).join(" · ")}</p>
                   <h3 className="font-semibold">{p.name}{p.variant ? ` · ${p.variant}` : ""}</h3>
                   {(merchandising.descriptions[p.id] || p.size) && <p className="text-sm text-muted">{[merchandising.descriptions[p.id], p.size].filter(Boolean).join(" · ")}</p>}
-                  <p className="mt-auto pt-1 text-sm"><span className="font-semibold tabular-nums">{money(p.priceCents)}</span> · <span className="text-muted">{p.stock.label}</span></p>
+                  <p className="mt-auto pt-1 text-sm">{p.regularCents !== null && <del className="mr-2 text-muted"><span className="sr-only">Regular price </span>{money(p.regularCents)}</del>}<span className="font-semibold tabular-nums">{money(p.priceCents)}</span> · <span className="text-muted">{p.stock.label}</span></p>
                   {p.stock.canBuy && (bag[p.id] ? (
                     <div className="flex items-center gap-2">
                       <button type="button" onClick={() => set(p.id, bag[p.id] - 1, p.available)} aria-label={`One fewer ${p.name}`} className="size-11 rounded-lg border border-line">−</button>
@@ -128,8 +139,11 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
           <p className="flex justify-between font-semibold"><span>Total, paid at pickup</span><span className="font-mono">{money(total)}</span></p>
           <p className="text-sm text-muted">Pick up and pay at {salon} within {DEFAULT_HOLD_DAYS} days.</p>
           <form onSubmit={(e) => { e.preventDefault(); setErr(null); start(async () => {
-            const r = await placeOrder(slug, { items: lines.map((p) => ({ productId: p.id, qty: bag[p.id] })), ...who, source });
-            if (r.ok) setDone({ code: r.code, totalCents: r.totalCents, expiresAt: r.expiresAt }); else setErr(r.error);
+            const r = await placeOrder(slug, { items: lines.map((p) => ({ productId: p.id, qty: bag[p.id] })), ...who, source, expectedTotal: total });
+            if (r.ok) setDone({ code: r.code, totalCents: r.totalCents, expiresAt: r.expiresAt }); else {
+              setErr(r.error);
+              if (r.priceChanged) router.refresh();
+            }
           }); }} className="space-y-2">
             <input required value={who.name} onChange={(e) => setWho({ ...who, name: e.target.value })} placeholder="Name for pickup" aria-label="Name for pickup" autoComplete="name" maxLength={80} className={input} />
             <input value={who.phone} onChange={(e) => setWho({ ...who, phone: e.target.value })} placeholder="Mobile number" aria-label="Mobile number" autoComplete="tel" type="tel" className={input} />

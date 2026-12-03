@@ -18,6 +18,7 @@ import type { BookableService } from "@/lib/booking/build";
 import type { PublicBusiness, PublicService } from "@/lib/data/public-booking";
 import { salonOpenings } from "@/lib/discovery/openings";
 import { notifyAppointment, notifyStaff } from "@/lib/notify/events";
+import { campaignChannel } from "@/lib/promo/campaign";
 import { checkPromo } from "@/lib/promo/server";
 import { welcomeReferral } from "@/lib/promo/rewards";
 import { promoLabel } from "@/lib/promo/promo";
@@ -99,6 +100,7 @@ export interface OnlineBookingRequest {
   quiet?: boolean;
   /** Promo code typed by the client. */
   promoCode?: string;
+  campaignChannel?: string;
   /** Friend's referral code from the booking link. */
   ref?: string;
   /** Honeypot: real people leave this empty. */
@@ -243,8 +245,11 @@ export async function submitOnlineBooking(req: OnlineBookingRequest): Promise<On
     notes: clean(req.notes, 1000),
     policy_consent_id: consent.id,
   };
+  const channel = promo?.snapshot.public_booking ? campaignChannel(req.campaignChannel) : undefined;
   const { data: newId, error } = promo
-    ? await admin.rpc("book_appointment_with_promo", { p: payload, expected: promo.snapshot, discount: promo.total })
+    ? channel
+      ? await admin.rpc("book_campaign_appointment", { p: payload, expected: promo.snapshot, discount: promo.total, channel })
+      : await admin.rpc("book_appointment_with_promo", { p: payload, expected: promo.snapshot, discount: promo.total })
     : await admin.rpc("book_appointment", { p: payload });
   if (error) {
     if (error.code === "P0740") return { ok: false, error: error.message };

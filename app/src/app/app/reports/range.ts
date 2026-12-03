@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { rangeFor, daysBetween, type RangeKey } from "@/lib/reports/build";
 import { isDateStr } from "@/lib/time/zone";
 
@@ -10,4 +11,12 @@ export function parseRange(sp: { range?: string; from?: string; to?: string }, t
   const r = rangeFor(key, today, custom);
   if (daysBetween(r.from, r.to).length > 1100) return { key: "year", ...rangeFor("year", today) };
   return { key, ...r };
+}
+
+/** The selector and exports resolve staff against the current salon. */
+export async function reportStaff(db: SupabaseClient, businessId: string) {
+  const { data, error } = await db.from("staff").select("id,display_name")
+    .eq("business_id", businessId).order("display_name").order("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => ({ id: row.id as string, name: row.display_name as string }));
 }

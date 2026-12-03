@@ -2,9 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeCode, promoDiscounts, promoProblem, type Promo } from "./promo";
 
-type Row = { id: string; code: string; description: string | null; kind: "percent" | "amount"; value: number; service_ids: string[] | null; new_clients_only: boolean; min_spend_cents: number; starts_on: string | null; ends_on: string | null; max_uses: number | null; per_client: number; active: boolean; public_booking: boolean };
+type Row = { id: string; code: string; description: string | null; kind: "percent" | "amount"; value: number; service_ids: string[] | null; new_clients_only: boolean; min_spend_cents: number; starts_on: string | null; ends_on: string | null; max_uses: number | null; per_client: number; active: boolean; public_booking: boolean; public_showcase: boolean };
 
-export const PROMO_COLS = "id,code,description,kind,value,service_ids,new_clients_only,min_spend_cents,starts_on,ends_on,max_uses,per_client,active,public_booking";
+export const PROMO_COLS = "id,code,description,kind,value,service_ids,new_clients_only,min_spend_cents,starts_on,ends_on,max_uses,per_client,active,public_booking,public_showcase";
 
 export const toPromo = (r: Row): Promo => ({
   id: r.id,
@@ -21,6 +21,7 @@ export const toPromo = (r: Row): Promo => ({
   perClient: r.per_client,
   active: r.active,
   publicBooking: r.public_booking,
+  publicShowcase: r.public_showcase,
 });
 
 /** Has this client finished a visit at the salon (here or before Chairvana)? */
@@ -66,11 +67,14 @@ export async function checkPromo(
 }
 
 /** Choose one current offer explicitly published for online booking. */
-export async function featuredBookingOffer(db: SupabaseClient, businessId: string, today: string) {
-  const { data } = await db.from("promo_codes").select(PROMO_COLS)
+export async function featuredBookingOffer(db: SupabaseClient, businessId: string, today: string, options: { code?: string; showcase?: boolean } = {}) {
+  const query = db.from("promo_codes").select(PROMO_COLS)
     .eq("business_id", businessId).eq("active", true).eq("public_booking", true)
     .gte("ends_on", today).or(`starts_on.is.null,starts_on.lte.${today}`)
     .order("created_at", { ascending: false }).order("id").limit(10);
+  if (options.code) query.eq("code", options.code);
+  if (options.showcase) query.eq("public_showcase", true);
+  const { data } = await query;
   for (const row of (data ?? []) as Row[]) {
     if (row.max_uses !== null) {
       const { count, error } = await db.from("promo_redemptions")

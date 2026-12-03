@@ -3,7 +3,7 @@ import { requirePermission } from "@/lib/context";
 import { loadReportRows } from "@/lib/data/reports";
 import { HOLD_RELEASED, toCsv } from "@/lib/reports/build";
 import { todayIn, tzAbbrev, wallParts } from "@/lib/time/zone";
-import { parseRange } from "../range";
+import { parseRange, reportStaff } from "../range";
 import { cleanAccounts, journalTable, salesJournal } from "@/lib/reports/journal";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,9 @@ export async function GET(req: NextRequest) {
   const sp = Object.fromEntries(req.nextUrl.searchParams);
   const r = parseRange({ range: "custom", from: sp.from, to: sp.to }, todayIn(tz));
   const type = ["appointments", "payments", "services", "quickbooks"].includes(sp.type) ? sp.type : "appointments";
-  const rows = await loadReportRows(ctx.supabase, ctx.business, r.from, r.to);
+  const staff = sp.staff && type !== "quickbooks" ? (await reportStaff(ctx.supabase, ctx.business.id)).find((member) => member.id === sp.staff) : undefined;
+  if (sp.staff && !staff && type !== "quickbooks") return new Response("Stylist not found at this salon.", { status: 400 });
+  const rows = await loadReportRows(ctx.supabase, ctx.business, r.from, r.to, staff?.id);
   const when = (d: Date) => {
     const w = wallParts(d, tz);
     return [w.date, `${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")} ${tzAbbrev(d, tz)}`];

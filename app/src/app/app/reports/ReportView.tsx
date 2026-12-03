@@ -27,7 +27,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const percent = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 
 function buckets(r: Report): { unit: string; list: Bucket[] } {
-  if (r.days <= 31) {
+  if (r.days <= 14 || (r.days <= 31 && r.daily.filter((day) => day.collected || day.visits).length > 6)) {
     return { unit: "day", list: r.daily.map((d) => ({ label: String(Number(d.date.slice(8))), long: formatDay(d.date, { weekday: "short", month: "short", day: "numeric" }), collected: d.collected, visits: d.visits })) };
   }
   const monthly = r.days > 120;
@@ -103,31 +103,44 @@ function Meter({ value, max }: { value: number; max: number }) {
   );
 }
 
-export default function ReportView({ r, prev, range, zone, basePath = "/app/reports" }: { r: Report; prev: Report; range: RangeKey; zone: string; basePath?: string }) {
+export default function ReportView({ r, prev, range, zone, basePath = "/app/reports", location, team, staffId }: { r: Report; prev: Report; range: RangeKey; zone: string; basePath?: string; location?: string; team?: { id: string; name: string }[]; staffId?: string }) {
   const { unit, list } = buckets(r);
   const a = r.appointments;
   const maxDay = Math.max(...r.byWeekday.map((d) => d.visits));
   const maxHour = Math.max(0, ...r.byHour.map((h) => h.visits));
-  const csv = (type: string) => `${basePath}/export?type=${type}&from=${r.from}&to=${r.to}`;
+  const staffFilter = staffId ? `&staff=${encodeURIComponent(staffId)}` : "";
+  const csv = (type: string, from = r.from, to = r.to) => `${basePath}/export?type=${type}&from=${from}&to=${to}${type === "quickbooks" ? "" : staffFilter}`;
+  const activity = list.some((bucket) => bucket.collected !== 0 || bucket.visits > 0);
   const sameDay = r.from === r.to;
   const title = sameDay ? formatDay(r.from, { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : `${formatDay(r.from, { month: "short", day: "numeric", year: "numeric" })} – ${formatDay(r.to, { month: "short", day: "numeric", year: "numeric" })}`;
 
   return (
     <main className="mx-auto max-w-5xl space-y-4 px-4 py-4">
-      <StaffPageHeader title="Reports" description={<>{title} · {zone} · compared with the {r.days} day{r.days === 1 ? "" : "s"} before</>} />
+      <StaffPageHeader title="Reports" description={<>{location && <>{location} · </>}{title} · {zone} · compared with the {r.days} day{r.days === 1 ? "" : "s"} before</>} />
 
       <nav aria-label="Date range" className="staff-filter space-y-2">
         <div className="flex flex-wrap gap-2">
           {RANGES.map((x) => (
-            <Link key={x.key} href={`${basePath}?range=${x.key}`} aria-current={range === x.key ? "page" : undefined} className="staff-control aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background">
+            <Link key={x.key} href={`${basePath}?range=${x.key}${staffFilter}`} aria-current={range === x.key ? "page" : undefined} className="staff-control aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background">
               {x.label}
             </Link>
           ))}
         </div>
+        {team && team.length > 0 && <form action={basePath} className="flex flex-wrap items-center gap-2">
+          <input type="hidden" name="range" value={range} />
+          {range === "custom" && <><input type="hidden" name="from" value={r.from} /><input type="hidden" name="to" value={r.to} /></>}
+          <label className="text-sm font-semibold">Stylist <select name="staff" defaultValue={staffId ?? ""} className="staff-control">
+            <option value="">Everyone</option>
+            {team.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+          </select></label>
+          <button className="staff-control">Apply stylist</button>
+        </form>}
+        {staffId && <p className="text-xs text-muted">Payments are limited to this stylist’s appointments. Salon-wide balances and QuickBooks exports use the full location.</p>}
         <details open={range === "custom"}>
           <summary className="w-fit cursor-pointer rounded-lg px-2 py-2 text-sm font-semibold focus-visible:outline-2">Custom dates</summary>
           <form action={basePath} className="mt-1 flex flex-wrap items-center gap-2 text-sm">
             <input type="hidden" name="range" value="custom" />
+            {staffId && <input type="hidden" name="staff" value={staffId} />}
             <input type="date" name="from" defaultValue={r.from} aria-label="From" className="rounded-lg border border-line bg-background px-2 py-1" />
             <span>to</span>
             <input type="date" name="to" defaultValue={r.to} aria-label="To" className="rounded-lg border border-line bg-background px-2 py-1" />
@@ -145,7 +158,13 @@ export default function ReportView({ r, prev, range, zone, basePath = "/app/repo
         <Tile label="New clients" value={String(r.clients.new)} now={r.clients.new} before={prev.clients.new} />
       </section>
 
-      <RevenueChart buckets={list} unit={unit} />
+      {activity ? <RevenueChart buckets={list} unit={unit} /> :
+        <Card title="No payments or completed visits for these filters"><p className="text-sm text-muted">Choose another range or select Everyone to review this location.</p></Card>}
+      {basePath === "/app/reports" && <div className="flex flex-wrap gap-2" aria-label="Review source records">
+        <Link className="staff-control" href={`/app/reports/transactions?type=payments&from=${r.from}&to=${r.to}${staffFilter}`}>Payment records</Link>
+        <Link className="staff-control" href={`/app/reports/transactions?type=services&from=${r.from}&to=${r.to}${staffFilter}`}>Completed services</Link>
+        <Link className="staff-control" href={`/app/reports/close?day=${r.to}`}>Daily close</Link>
+      </div>}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Appointments">
@@ -190,7 +209,7 @@ export default function ReportView({ r, prev, range, zone, basePath = "/app/repo
             <p className="mt-2 text-xs text-muted">{r.categories.map((c) => `${c.category} ${money(c.cents)}`).join(" · ")}</p>
           )}
         </Card>
-        <Card title="Busiest times" hint={`Visits, by day and start hour (${zone}). Chair time booked: ${percent(r.utilization)} of open hours.`}>
+        <Card title="Busiest times" hint={`Visits, by day and start hour (${zone}).${staffId ? "" : ` Chair time booked: ${percent(r.utilization)} of open hours.`}`}>
           <table className="w-full text-sm">
             <tbody>
               {r.byWeekday.filter((d) => d.visits > 0).map((d) => (

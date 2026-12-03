@@ -116,6 +116,11 @@ export default function InventoryView({ products, can = { manage: true, count: t
         ))}
       </nav>
       {tab === "stock" && <>
+        <div className="grid gap-2 sm:grid-cols-3" aria-label="Inventory summary">
+          <p className="rounded-xl border border-line bg-surface p-3 text-sm"><strong className="block tabular-nums">{products.length}</strong> Products</p>
+          <p className="rounded-xl border border-line bg-surface p-3 text-sm"><strong className="block tabular-nums">{products.filter((p) => p.storefrontListed).length}</strong> Listed online</p>
+          <button type="button" className="rounded-xl border border-line bg-surface p-3 text-left text-sm font-semibold underline underline-offset-2" onClick={() => setTab("reorder")}>Review reorder list</button>
+        </div>
         <nav aria-label="Catalog type" className="flex flex-wrap gap-2">
           <button type="button" aria-pressed={type === "all"} onClick={() => setType("all")} className={`${btn} aria-pressed:border-accent aria-pressed:font-semibold`}>All stock</button>
           {(Object.entries(CATALOG_TYPES) as [CatalogType, string][]).map(([value, label]) => (

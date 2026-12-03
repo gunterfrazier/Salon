@@ -452,7 +452,12 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
                 <p className="font-display text-3xl leading-tight">{s.text}</p>
                 <p className="mt-3 text-lg text-muted">Use code</p>
                 <p className="font-mono text-3xl tracking-widest">{s.code}</p>
-                {s.until && <p className="mt-2 text-muted">Through {s.until}</p>}
+                {s.until && <p className="mt-2 text-muted">Through {s.until}{s.firstVisit ? " · First visits only" : ""}</p>}
+                {!s.until && s.firstVisit && <p className="mt-2 text-muted">First visits only</p>}
+                {s.url && <div className="mt-3 flex items-center gap-3">
+                  <div className="rounded-lg bg-white p-2"><QRCode text={s.url} className="size-20" label={`Scan to book with ${s.code}`} /></div>
+                  <p className="text-sm">Scan to book with this offer</p>
+                </div>}
               </div>
             ))}
           </div>

@@ -10,8 +10,10 @@ import { loadProducts } from "../data/inventory";
 import { lineTitle, reorderList, stockLevel } from "../inventory/stock";
 import { mediaUrl } from "../media";
 import { openTimes } from "../booking/overrides";
+import { featuresOf } from "../features/server";
+import { campaignLink } from "../promo/campaign";
 import { promoLabel } from "../promo/promo";
-import { PROMO_COLS, toPromo } from "../promo/server";
+import { featuredBookingOffer, PROMO_COLS, toPromo } from "../promo/server";
 import { closureForDate, mergeHolidays, type DayOff } from "../schedule/holidays";
 import { sharingFor } from "../staff/sharing";
 import { hoursFor, STAFF_COLS, toStylists, type StaffRow, type Stylist } from "../staff/stylists";
@@ -46,7 +48,7 @@ export interface ScreenData {
   salon: { name: string; logoUrl: string | null; logoLook?: { logoStyle: "badge" | "free"; logoTint: "original" | "white" }; accent: string | null; bookUrl: string; shortUrl: string; tz: string; today: DateStr };
   stylists: { id: string; name: string; title: string | null }[];
   hours?: { status: OpenStatus; week: DayHours[] };
-  specials?: { code: string; text: string; until: string | null }[];
+  specials?: { code: string; text: string; until: string | null; url?: string; firstVisit?: boolean }[];
   reviews?: { text: string; name: string }[];
   photos?: { url: string; caption: string | null; staffId: string | null }[];
   products?: { name: string; brand: string; priceCents: number }[];
@@ -124,10 +126,21 @@ export async function loadScreenData(db: SupabaseClient, businessId: string, sli
   if (need.has("specials")) {
     tasks.push((async () => {
       const { data } = await db.from("promo_codes").select(PROMO_COLS).eq("business_id", businessId).eq("active", true);
-      out.specials = (data ?? [])
-        .map((r) => toPromo(r as Parameters<typeof toPromo>[0]))
-        .filter((p) => (!p.startsOn || p.startsOn <= today) && (!p.endsOn || p.endsOn >= today))
-        .map((p) => ({ code: p.code, text: p.description ?? promoLabel(p), until: p.endsOn ? formatDay(p.endsOn, { month: "long", day: "numeric" }) : null }));
+      const current = (data ?? []).map((r) => toPromo(r as Parameters<typeof toPromo>[0]))
+        .filter((p) => (!p.startsOn || p.startsOn <= today) && (!p.endsOn || p.endsOn >= today));
+      const features = current.some((p) => p.publicBooking) ? await featuresOf(businessId, db) : null;
+      out.specials = (await Promise.all(current.map(async (p) => {
+        const online = p.publicBooking && features?.has("marketing") && features.has("online_booking");
+        const available = online ? await featuredBookingOffer(db, businessId, today, { code: p.code }) : null;
+        if (online && !available) return null;
+        return {
+          code: p.code,
+          text: p.description ?? promoLabel(p),
+          until: p.endsOn ? formatDay(p.endsOn, { month: "long", day: "numeric" }) : null,
+          firstVisit: p.newClientsOnly,
+          url: available ? campaignLink(`${site}/s/${b.slug}`, p.code, "screen") : undefined,
+        };
+      }))).filter((p) => p !== null);
     })());
   }
   if (need.has("reviews")) {

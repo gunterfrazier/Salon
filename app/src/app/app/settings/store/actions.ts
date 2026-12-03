@@ -52,6 +52,9 @@ export async function saveMerchandising(raw: unknown): Promise<Result> {
     .select("slug,store_settings").eq("id", ctx.business.id).single();
   if (error || !business) return { ok: false, error: "Couldn’t load the shop settings." };
   const content = cleanMerchandising(raw);
+  if (raw && typeof raw === "object" && "retailOffer" in raw && raw.retailOffer && !content.retailOffer) {
+    return { ok: false, error: "Choose a category, a discount from 1% to 90%, and a valid start and end date." };
+  }
   const settings = business.store_settings as Record<string, unknown> | null;
   let query = db.from("businesses").update({ store_settings: { ...settings, merchandising: content } }).eq("id", ctx.business.id);
   query = settings === null ? query.is("store_settings", null) : query.eq("store_settings", JSON.stringify(settings));
