@@ -1,11 +1,12 @@
 import Link from "next/link";
+import When from "@/components/When";
 import { redirect } from "next/navigation";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { loadStockForecast } from "@/lib/data/stock-forecast";
 import { salesProductLabel } from "@/lib/inventory/stock";
-import { formatDateTime, formatDay, wallParts } from "@/lib/time/zone";
+import { formatDay, wallParts } from "@/lib/time/zone";
 
 export const metadata = { title: "Service stock forecast" };
 export const dynamic = "force-dynamic";
@@ -31,7 +32,7 @@ export default async function StockForecastPage() {
               <h2 id="forecast-coverage" className="text-lg font-bold">{dateLabel(forecast.from)} to {dateLabel(forecast.through)}</h2>
               <p className="text-sm">{forecast.covered} of {forecast.upcoming} upcoming chemical visits have comparable stock records.</p>
               <p className="text-sm text-muted">Estimates use the latest completed visit in the last 180 days with the same client, stylist and chemical services. This forecast covers the calendars you can see. Stock excludes active pickup holds. Incoming shipments are outside this estimate.</p>
-              <p className="text-xs text-muted">Checked {formatDateTime(new Date(forecast.start), tz)} in salon time.</p>
+              <p className="text-xs text-muted">Checked <When at={forecast.start} tz={tz} as="datetime" />.</p>
             </section>
             {forecast.products.length ? (
               <section className={card} aria-labelledby="forecast-stock">
@@ -62,7 +63,7 @@ export default async function StockForecastPage() {
                 <p className="text-sm text-muted">{forecast.incomplete.length} with missing or incomplete stock history. Check supplies before these visits.</p>
                 <ul className="flex flex-wrap gap-2">
                   {forecast.incomplete.slice(0, 12).map((visit) => (
-                    <li key={visit.id}><Link className="staff-control" href={`/app/calendar?view=day&date=${wallParts(new Date(visit.start), tz).date}&appointment=${visit.id}`}>{formatDateTime(new Date(visit.start), tz)}</Link></li>
+                    <li key={visit.id}><Link className="staff-control" href={`/app/calendar?view=day&date=${wallParts(new Date(visit.start), tz).date}&appointment=${visit.id}`}><When at={visit.start} tz={tz} as="datetime" /></Link></li>
                   ))}
                 </ul>
                 {forecast.incomplete.length > 12 && <Link href="/app/calendar" className="staff-control">More visits in Calendar</Link>}

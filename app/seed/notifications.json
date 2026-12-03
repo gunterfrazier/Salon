@@ -27,7 +27,7 @@
   "depositHold": { "releaseAfterHours": 24, "remindAfterHours": 12 },
   "templates": {
     "reminder": "Hi {first_name}! Reminder: {services} at {salon} on {date} at {time}. Need to change it? {manage_link}",
-    "confirmation": "Confirmed at {salon}: {services} on {date} at {time}. Manage your appointment: {manage_link}",
+    "confirmation": "Confirmed at {salon}: {services} on {date} at {time}. Add it to your calendar: {calendar_link} Manage your appointment: {manage_link}",
     "change": "Hi {first_name}, your appointment at {salon} is now {date} at {time} ({services}).",
     "cancel": "Hi {first_name}, your {date} {time} appointment at {salon} has been cancelled. Book again: {book_link}",
     "depositRequest": "Pending deposit at {salon} for {date} at {time}. Pay {deposit} to confirm: {pay_link}. Unpaid holds may be released before the appointment.",

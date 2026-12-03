@@ -9,6 +9,7 @@ import type { ClientProfileData } from "@/lib/clients/profile-types";
 import { reviveClientState } from "@/lib/data/clients-shared";
 import { fullName, money } from "@/lib/format";
 import { formatDateTime, wallParts, zoneLabel } from "@/lib/time/zone";
+import { useViewerZone } from "@/lib/time/viewer";
 import { clientChips } from "@/lib/ui/standing";
 import { shrinkImage } from "@/lib/ui/resize";
 import { containersUsed, usageLabel } from "@/lib/inventory/stock";
@@ -46,6 +47,8 @@ const Err = ({ msg }: { msg: string | null }) => (msg ? <p className="staff-erro
 
 export default function ClientProfile({ data, formsSlot, canWaitlist = false }: { data: ClientProfileData; formsSlot?: React.ReactNode; canWaitlist?: boolean }) {
   const { client, timezone: tz } = data;
+  /** Display zone (this device's); calendar links stay on the salon's day. */
+  const view = useViewerZone(tz);
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -54,7 +57,7 @@ export default function ClientProfile({ data, formsSlot, canWaitlist = false }: 
   const state = reviveClientState(data.state);
   const { chips, standing } = clientChips(state, data.policy, now ?? new Date(0));
   if (data.client.quiet) chips.push({ status: "quiet", text: "Prefers quiet visits" });
-  const date: DateFn = (iso, opts) => formatDateTime(new Date(iso), tz, opts);
+  const date: DateFn = (iso, opts) => formatDateTime(new Date(iso), view, opts);
   const openBalances = data.balances.filter((b) => !b.settled);
   const upcoming = now ? data.visits.filter((visit) => ["booked", "confirmed", "pending"].includes(visit.status) && Date.parse(visit.start) >= now.getTime())
     .sort((a, b) => a.start.localeCompare(b.start))[0] : null;
@@ -76,7 +79,7 @@ export default function ClientProfile({ data, formsSlot, canWaitlist = false }: 
           {state.onTimeVisits.length + state.priorVisitCount} visits{state.priorVisitCount ? ` (${state.priorVisitCount} before Chairvana)` : ""} · client since {date(client.createdAt)}
         </p>
         {chips.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{chips.map((c, i) => <StatusChip key={i} status={c.status} text={c.text} />)}</div>}
-        <p className="mt-1 text-xs text-muted">Times in {zoneLabel(tz)}</p>
+        <p className="mt-1 text-xs text-muted">Times in {zoneLabel(view)}</p>
       </div>
 
       <section aria-label="Visit preparation" className="grid gap-3 sm:grid-cols-2">

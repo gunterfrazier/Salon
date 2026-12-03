@@ -11,7 +11,7 @@ import { SCREEN_PHOTO_ACCEPT } from "@/lib/screens/photo-upload";
 import { prepareScreenPhoto } from "@/lib/screens/prepare-photo";
 import { createScreen, deleteScreenImage, finishVideoUpload, setScreenEnabled, startVideoUpload, uploadScreenImage } from "./actions";
 
-type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; playback?: string; tvs?: { total: number; on: number; lastSeen?: string | null }; orientation?: string; enabled?: boolean; owner?: { name: string; color: string; current: boolean } | null };
+type ScreenRow = { id: string; name: string; audience: "public" | "staff"; link: string | null; slides: number; touch: boolean; playback?: string; tvs?: { total: number; on: number; lastSeen?: React.ReactNode }; orientation?: string; enabled?: boolean; owner?: { name: string; color: string; current: boolean } | null };
 type Media = { id: string; url: string; title: string | null; source: "upload" | "studio" | "brand"; kind?: "image" | "video" };
 
 type PhotoJob = {
@@ -162,7 +162,7 @@ export default function ScreensView({ screens, media, photoUploadAction = upload
                     <p className="text-xs text-muted">
                       {s.name}
                       {s.tvs && s.tvs.total > 0 ? ` · ${s.tvs.on} of ${s.tvs.total} TV${s.tvs.total === 1 ? "" : "s"} on` : " · no TV paired"}
-                      {s.tvs?.lastSeen ? ` · last checked in ${s.tvs.lastSeen}` : ""}
+                      {s.tvs?.lastSeen ? <> · last checked in {s.tvs.lastSeen}</> : ""}
                       {!s.owner!.current ? " · no longer taking appointments" : ""}
                     </p>
                   </div>

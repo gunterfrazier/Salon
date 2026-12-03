@@ -1,5 +1,7 @@
 "use client";
 
+import { useViewerZone } from "@/lib/time/viewer";
+import { formatDateTime } from "@/lib/time/zone";
 import { useState, useTransition } from "react";
 import { APPROVAL_KINDS, type ApprovalKind } from "@/lib/approvals/rules";
 import type { ApprovalRow } from "@/lib/approvals/server";
@@ -20,7 +22,8 @@ export default function ApprovalsView({ open, decided, names, me, isOwner, timez
   const [pending, start] = useTransition();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
-  const when = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const view = useViewerZone(timezone);
+  const when = (iso: string) => formatDateTime(new Date(iso), view, { year: false });
   const who = (id: string | null) => (id ? names[id] ?? "Former team member" : "Someone");
   const act = (id: string, d: "approve" | "deny" | "cancel") => start(async () => {
     const r = await decide(id, d, notes[id] ?? "");

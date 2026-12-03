@@ -1,4 +1,4 @@
-import { formatDateTime } from "@/lib/time/zone";
+import When from "@/components/When";
 
 export interface LogRow {
   id: string;
@@ -54,7 +54,7 @@ export default function MessageLog({ rows, timezone }: { rows: LogRow[]; timezon
                     </span>
                     <span className={r.status === "failed" ? "font-semibold" : "text-muted"}>
                       {STATUS[r.status] ?? r.status}
-                      {r.error ? `: ${r.error}` : ""} · {formatDateTime(new Date(r.sentAt ?? r.createdAt), timezone)}
+                      {r.error ? `: ${r.error}` : ""} · <When at={r.sentAt ?? r.createdAt} tz={timezone} as="datetime" />
                     </span>
                   </summary>
                   <p className="mt-1 whitespace-pre-wrap rounded-lg bg-background p-2">{r.body}</p>

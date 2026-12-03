@@ -1,5 +1,6 @@
 "use client";
 
+import When from "@/components/When";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { money } from "@/lib/format";
@@ -11,7 +12,9 @@ const METHOD: Record<string, string> = { cash: "Cash", card: "Card", zelle: "Zel
 const input = "w-full rounded-lg border border-line bg-background px-3 py-2.5 text-base";
 const signed = (c: number) => (c === 0 ? "$0.00" : `${c > 0 ? "+" : "−"}${money(Math.abs(c))}`);
 
-export default function CloseView({ day, today, prev, next, summary, closed, recent }: {
+export default function CloseView({ day, today, prev, next, summary, closed, recent, tz }: {
+  /** Salon zone: `day` is a salon day; the close time shows in this device's zone. */
+  tz: string;
   day: string; today: string; prev: string; next: string | null; summary: CloseSummary;
   closed: { opening: number; cashNet: number; counted: number; variance: number; note: string | null; by: string; at: string } | null;
   recent: { day: string; variance: number }[];
@@ -57,7 +60,7 @@ export default function CloseView({ day, today, prev, next, summary, closed, rec
             <div><dt className="text-muted">Cash taken in</dt><dd className="font-mono">{money(closed.cashNet)}</dd></div>
             <div><dt className="text-muted">Counted</dt><dd className="font-mono">{money(closed.counted)}</dd></div>
             <div><dt className="text-muted">Difference</dt><dd className="font-mono font-semibold">{signed(closed.variance)}</dd></div>
-            <p className="col-span-full text-muted">Closed by {closed.by}, {closed.at}.{closed.note ? ` “${closed.note}”` : ""}</p>
+            <p className="col-span-full text-muted">Closed by {closed.by}, <When at={closed.at} tz={tz} as="datetime" year={false} />.{closed.note ? ` “${closed.note}”` : ""}</p>
           </dl>
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); start(async () => { const r = await closeDay({ day, ...f }); setMsg(r.ok ? r.message : r.error); }); }} className="space-y-3">

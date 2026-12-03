@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { nextOccurrence, type DayOff, type HolidayDate, type HolidayRule } from "@/lib/schedule/holidays";
 import { addDays, formatDay, formatTimeRange, wallParts, zoneLabel } from "@/lib/time/zone";
+import { useViewerZone } from "@/lib/time/viewer";
 import { addCustomHoliday, addTimeOff, deleteCustomHoliday, deleteTimeOff, setHolidayClosed } from "./actions";
 
 const input = "rounded-lg border border-line bg-background px-3 py-2.5 text-base";
@@ -167,6 +168,8 @@ function DaysOff({ daysOff, timezone, today, people }: { daysOff: (DayOff & { wh
   const [startTime, setStartTime] = useState("12:00");
   const [endTime, setEndTime] = useState("13:00");
   const [reason, setReason] = useState("");
+  // All-day closures are salon days; blocked hours show in this device's zone (entry stays salon time).
+  const view = useViewerZone(timezone);
 
   const describeOff = (o: DayOff) => {
     const s = new Date(o.start);
@@ -177,7 +180,7 @@ function DaysOff({ daysOff, timezone, today, people }: { daysOff: (DayOff & { wh
       const f = (d: string) => formatDay(d, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
       return first === last ? `${f(first)} (all day)` : `${f(first)} – ${f(last)}`;
     }
-    return `${formatDay(wallParts(s, timezone).date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}, ${formatTimeRange(s, e, timezone)}`;
+    return `${formatDay(wallParts(s, view).date, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}, ${formatTimeRange(s, e, view)}`;
   };
 
   return (

@@ -16,7 +16,9 @@ import { duration, money } from "@/lib/format";
 import type { PolicySettings } from "@/lib/policy/types";
 import type { BundleRule } from "@/lib/pricing/discounts";
 import { suggestOrder } from "@/lib/schedule/plan";
-import { formatDay, formatMinutes, formatSlot, parseHHMM, toHHMM, tzAbbrev, WEEKDAY_KEYS, zonedToUtc, zoneLabel } from "@/lib/time/zone";
+import { formatClock, formatDay, formatTime, parseHHMM, toHHMM, tzAbbrev, wallParts, WEEKDAY_KEYS, zonedToUtc, zoneLabel } from "@/lib/time/zone";
+import { deviceZone, useViewerZone } from "@/lib/time/viewer";
+import AddToCalendar from "@/components/AddToCalendar";
 import { NEW_CLIENT_STATE } from "@/lib/ui/standing";
 import { asDoneBy, type OwnPrices } from "@/lib/staff/stylists";
 import MonthCalendar from "./MonthCalendar";
@@ -118,6 +120,17 @@ export default function BookingWizard({
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Extract<OnlineBookingResult, { ok: true }> | null>(null);
+  // Days and hours are the salon's; times are shown in the zone of the client's own device.
+  const view = useViewerZone(business.timezone);
+  const away = view !== business.timezone;
+  const at = (d: string, minutes: number) => zonedToUtc(d, minutes, business.timezone);
+  /** "4:30 PM EST", with the day too when it falls on another day where the client is. */
+  const slotLabel = (d: string, minutes: number, withZone = true) => {
+    const t = at(d, minutes);
+    const day = wallParts(t, view).date;
+    const clock = withZone ? formatTime(t, view) : formatClock(t, view);
+    return day === d ? clock : `${formatDay(day, { weekday: "short" })} ${clock}`;
+  };
   // Pilot numbers: count each booking step once per visit (live pages only, not the demo or preview).
   const funnelStep = done ? "booked" : step;
   useEffect(() => {
@@ -262,7 +275,7 @@ export default function BookingWizard({
             <div className="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-4">
               {os.map((o) => (
                 <button key={o.minutes} onClick={() => pickOpening(o)} className="rounded-xl border border-line bg-surface py-2.5 text-sm font-semibold hover:border-accent">
-                  {formatSlot(o.date, o.minutes, business.timezone)}
+                  {slotLabel(o.date, o.minutes)}
                 </button>
               ))}
             </div>
@@ -356,7 +369,7 @@ export default function BookingWizard({
     setError(null);
     startSaving(async () => {
       const fav: Favorites | null = remember ? cleanFavorites({ serviceIds: ordered.map((s) => s.id), weekdays: criteria.weekdays, block: criteria.block }) : null;
-      const r = await actions.submitOnlineBooking({ salon, serviceIds: ordered.map((s) => s.id), staffId, date: date!, time: time!, ...f, agreed, textOk, quiet, promoCode: promo?.code, campaignChannel: campaign?.code === promo?.code ? campaign?.channel : undefined, ref: referral?.code, favorites: fav ?? undefined });
+      const r = await actions.submitOnlineBooking({ salon, serviceIds: ordered.map((s) => s.id), staffId, date: date!, time: time!, ...f, agreed, textOk, quiet, promoCode: promo?.code, campaignChannel: campaign?.code === promo?.code ? campaign?.channel : undefined, ref: referral?.code, favorites: fav ?? undefined, zone: deviceZone() ?? undefined });
       if (r.ok) {
         if (!demoActions) writeFavorites(fav);
         setDone(r);
@@ -439,6 +452,7 @@ export default function BookingWizard({
           <h2 id="booking-result" ref={resultHeading} tabIndex={-1} className="text-xl font-bold focus-visible:outline-2 focus-visible:outline-offset-2">{done.status === "booked" ? "You’re all set. See you in the chair." : "Pending deposit"}</h2>
           <p className="mt-2">{done.when}</p>
           <p className="text-muted">{done.services.join(" + ")}</p>
+          {done.calendar && <AddToCalendar event={done.calendar} className="mt-3" />}
           <dl className="mt-3 space-y-1 text-sm">
             <div className="flex justify-between gap-3"><dt>Estimated total</dt><dd>{money(done.total)}{done.priceMayVary ? "+" : ""}</dd></div>
             {(done.status === "pending" || (demoActions && done.deposit > 0)) && <div className="flex justify-between gap-3"><dt>{done.status === "pending" ? "Deposit due" : "Demo deposit paid"}</dt><dd>{money(done.deposit)}</dd></div>}
@@ -613,7 +627,11 @@ export default function BookingWizard({
             </details>
             <div>
               <h2 ref={timeHeading} tabIndex={-1} className="text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 sm:text-base">Select a time</h2>
-              <p className="mb-2 text-xs text-muted">{zoneLabel(business.timezone, date ? zonedToUtc(date, 12 * 60, business.timezone) : new Date())}, the salon’s local time</p>
+              <p className="mb-2 text-xs text-muted">
+                {away
+                  ? <>Times are in your time zone, {zoneLabel(view, date ? at(date, 12 * 60) : new Date())}. The salon is on {zoneLabel(business.timezone, date ? at(date, 12 * 60) : new Date())}.</>
+                  : <>{zoneLabel(business.timezone, date ? at(date, 12 * 60) : new Date())}, the salon’s local time</>}
+              </p>
               <div role="status" className="text-sm text-muted">
                 {loading && <p>Finding open times…</p>}
                 {!loading && times?.length === 0 && <p>No open times that day. Try another day or join the waitlist under time preferences.</p>}
@@ -624,7 +642,7 @@ export default function BookingWizard({
                     <button key={slot} type="button" aria-pressed={time === slot}
                       onClick={() => { setTime(slot); setPromo(null); setError(null); }}
                       className="booking-slot min-h-11 rounded-xl border border-muted px-3 py-2 text-sm font-semibold hover:border-foreground focus-visible:outline-2 focus-visible:outline-offset-2">
-                      {formatMinutes(parseHHMM(slot))}
+                      {date ? slotLabel(date, parseHHMM(slot), false) : slot}
                     </button>
                   ))}
                 </div>
@@ -711,7 +729,8 @@ export default function BookingWizard({
           {!waiting && date && time && (
           <section className="rounded-2xl border border-line bg-surface p-4 text-sm" aria-labelledby="appointment-review">
             <h3 id="appointment-review" className="mb-1 font-bold">Appointment summary</h3>
-            <p className="font-semibold">{formatDay(date, { weekday: "long", month: "long", day: "numeric" })} at {formatSlot(date, parseHHMM(time), business.timezone)}</p>
+            <p className="font-semibold">{formatDay(wallParts(at(date, parseHHMM(time)), view).date, { weekday: "long", month: "long", day: "numeric" })} at {formatTime(at(date, parseHHMM(time)), view)}</p>
+            {away && <p className="text-muted">That&rsquo;s {formatTime(at(date, parseHHMM(time)), business.timezone)} at the salon.</p>}
             <p className="text-muted">{ordered.map((s) => s.name).join(" + ")}</p>
             <p className="mt-2 text-muted">A deposit may be required and counts toward your total. Cancel at least {business.policy.lateCancelWindowHours} hours ahead to stay outside the salon’s late-cancellation window.</p>
           </section>

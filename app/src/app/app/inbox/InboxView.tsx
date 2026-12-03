@@ -9,7 +9,7 @@ const DELIVERY: Record<string, string> = { queued: "Sending…", sending: "Sendi
 
 export function ThreadPane({ thread, messages, people, me }: {
   thread: { id: string; title: string; contactShown: string; channel: string; status: "open" | "closed"; assignedTo: string | null; clientId: string | null };
-  messages: { id: string; direction: "in" | "out"; body: string; when: string; author: string | null; delivery: { status: string; error: string | null } | null }[];
+  messages: { id: string; direction: "in" | "out"; body: string; when: React.ReactNode; author: string | null; delivery: { status: string; error: string | null } | null }[];
   people: { id: string; name: string }[];
   me: string;
 }) {
@@ -76,7 +76,7 @@ export function ThreadPane({ thread, messages, people, me }: {
   );
 }
 
-export function TeamChat({ me, names, messages }: { me: string; names: Record<string, string>; messages: { id: string; author: string | null; body: string; when: string }[] }) {
+export function TeamChat({ me, names, messages }: { me: string; names: Record<string, string>; messages: { id: string; author: string | null; body: string; when: React.ReactNode }[] }) {
   const [pending, start] = useTransition();
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<string | null>(null);

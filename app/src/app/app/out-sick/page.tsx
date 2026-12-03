@@ -1,9 +1,10 @@
 import { StaffShell } from "@/components/StaffShell";
+import When from "@/components/When";
 import { getContext } from "@/lib/context";
 import { offerLink } from "@/lib/sick/server";
 import { SICK_OPTIONS } from "@/lib/sick/rules";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { addDays, formatDay, formatTime, todayIn, wallParts } from "@/lib/time/zone";
+import { addDays, formatDay, todayIn } from "@/lib/time/zone";
 import OutSickView, { type SickDayCard } from "./OutSickView";
 
 export const metadata = { title: "Out sick" };
@@ -27,7 +28,7 @@ export default async function OutSickPage() {
       .order("starts_on", { ascending: false })
       .limit(20),
   ]);
-  const at = (iso: string) => `${formatDay(wallParts(new Date(iso), tz).date, { weekday: "short", month: "short", day: "numeric" })} ${formatTime(new Date(iso), tz)}`;
+  const at = (iso: string) => <When at={iso} tz={tz} as="day" />;
   type Offer = { id: string; token: string; status: string; original_start: string; new_start: string | null; choice: string | null; discount_cents: number; sent_at: string | null; expires_at: string; clients: { first_name: string; last_name: string | null; phone: string | null } | null; new: { display_name: string } | null };
   type Day = { id: string; staff_id: string; starts_on: string; ends_on: string; reason: string | null; time_off_id: string | null; staff: { display_name: string } | null; sick_offers: Offer[] };
   const nowMs = new Date().getTime();
@@ -52,7 +53,7 @@ export default async function OutSickPage() {
             status,
             outcome:
               status === "rescheduled" && o.new_start
-                ? `Moved to ${at(o.new_start)}${o.new ? ` with ${o.new.display_name.split(" ")[0]}` : ""}${o.discount_cents ? ` · $${(o.discount_cents / 100).toFixed(o.discount_cents % 100 ? 2 : 0)} off (${SICK_OPTIONS.find((x) => x.key === o.choice)?.label.toLowerCase() ?? "discount"})` : ""}`
+                ? <>Moved to {at(o.new_start)}{`${o.new ? ` with ${o.new.display_name.split(" ")[0]}` : ""}${o.discount_cents ? ` · $${(o.discount_cents / 100).toFixed(o.discount_cents % 100 ? 2 : 0)} off (${SICK_OPTIONS.find((x) => x.key === o.choice)?.label.toLowerCase() ?? "discount"})` : ""}`}</>
                 : status === "cancelled"
                   ? "Cancelled (no fee). Refund their deposit if they paid one."
                   : status === "handled"

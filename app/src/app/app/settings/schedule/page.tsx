@@ -4,6 +4,7 @@ import { loadDaysOff } from "@/lib/data/schedule";
 import { mergeHolidays } from "@/lib/schedule/holidays";
 import { todayIn } from "@/lib/time/zone";
 import ScheduleSettings from "./ScheduleSettings";
+import ZoneForm from "./ZoneForm";
 import { WeeklyHoursForm } from "../../setup/SetupParts";
 import { STAFF_COLS, toStylists, type StaffRow } from "@/lib/staff/stylists";
 
@@ -22,7 +23,7 @@ export default async function SchedulePage() {
   const people = toStylists((staff ?? []) as StaffRow[]);
   return (
     <StaffShell current="/app/settings/schedule">
-      <div className="mx-auto max-w-3xl px-4 pt-6"><WeeklyHoursForm initial={ctx.business.business_hours} /></div>
+      <div className="mx-auto max-w-3xl space-y-4 px-4 pt-6"><ZoneForm value={ctx.business.timezone} /><WeeklyHoursForm initial={ctx.business.business_hours} /></div>
       <ScheduleSettings
         businessName={ctx.business.name}
         timezone={ctx.business.timezone}

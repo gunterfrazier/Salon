@@ -4,7 +4,10 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import type { PortalAppt, PortalData } from "@/lib/data/portal";
 import { money } from "@/lib/format";
-import { formatDay, formatMinutes, formatTime, formatTimeRange, parseHHMM, tzAbbrev, wallParts, zoneLabel, zonedToUtc } from "@/lib/time/zone";
+import { formatClock, formatDay, formatTime, formatTimeRange, parseHHMM, tzAbbrev, wallParts, zoneLabel, zonedToUtc } from "@/lib/time/zone";
+import { deviceZone, useViewerZone } from "@/lib/time/viewer";
+import AddToCalendar from "@/components/AddToCalendar";
+import { saveMyZone } from "./actions";
 import { leaveWaitlist, myOpenings, portalCancel, portalMove, portalMoveOptions, portalUpdateContact, savePreferences, type Level } from "./actions";
 import { OpeningsCard } from "@/app/find/FindView";
 import type { SalonResult } from "@/lib/discovery/openings";
@@ -28,6 +31,12 @@ export default function MeView({ me, salons, waiting = [], packages = [], perks 
   const home = me.preferredSalon ? `/s/${me.preferredSalon.slug}/book${me.preferredStylistId ? `?staff=${me.preferredStylistId}` : ""}` : "/find";
   const zones = [...new Set(salons.map((d) => d.salon.timezone))];
   const many = salons.length > 1;
+  const view = useViewerZone(zones[0] ?? "America/Chicago");
+  // Remember this device's zone so texts and emails use it too.
+  useEffect(() => {
+    const z = deviceZone();
+    if (z) saveMyZone(z).catch(() => {});
+  }, []);
 
   return (
     <>
@@ -46,7 +55,7 @@ export default function MeView({ me, salons, waiting = [], packages = [], perks 
       </header>
       <ClientTabs current="/app/me" bookHref={home} />
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
-        {zones.length > 0 && <p className="text-xs text-muted">Times are {zones.map((z) => zoneLabel(z)).join(" / ")}.</p>}
+        {zones.length > 0 && <p className="text-xs text-muted">Times are in your time zone, {zoneLabel(view)}.{zones.some((z) => z !== view) ? ` ${zones.length > 1 ? "Salons are on" : "The salon is on"} ${zones.map((z) => zoneLabel(z)).join(" / ")}.` : ""}</p>}
 
         {owed.map((d) => (
           <section key={d.salon.id} className={card}>
@@ -292,7 +301,8 @@ function Upcoming({ a, tz, policy, salonPhone, salon }: { a: PortalAppt; tz: str
   const [mode, setMode] = useState<"view" | "cancel" | "move">("view");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const day = wallParts(new Date(a.start), tz).date;
+  const view = useViewerZone(tz);
+  const day = wallParts(new Date(a.start), view).date;
   const due = Math.max(0, a.depositRequired - a.depositPaid);
 
   return (
@@ -302,11 +312,11 @@ function Upcoming({ a, tz, policy, salonPhone, salon }: { a: PortalAppt; tz: str
           <StatusBadge status={a.status} due={due} />
           <p className="mt-1.5 font-semibold">{a.services.map((s) => s.name).join(" + ")}</p>
           <p className="text-sm text-muted">
-            {formatTimeRange(new Date(a.start), new Date(a.end), tz)} · est. {money(a.total)}
+            {formatTimeRange(new Date(a.start), new Date(a.end), view)} · est. {money(a.total)}
           </p>
           {salon && <p className="text-sm text-muted"><Link href={`/s/${salon.slug}`} className="underline">{salon.name}</Link></p>}
         </div>
-        <DateBlock day={day} time={new Date(a.start)} tz={tz} />
+        <DateBlock day={day} time={new Date(a.start)} tz={view} />
       </div>
       {a.status === "pending" && due > 0 && (
         <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">
@@ -321,6 +331,7 @@ function Upcoming({ a, tz, policy, salonPhone, salon }: { a: PortalAppt; tz: str
         <div className="mt-3 flex flex-wrap gap-2">
           {a.canChange && <button className={btn} onClick={() => setMode("move")}>Change time</button>}
           <button className={btn} onClick={() => setMode("cancel")}>Cancel</button>
+          <AddToCalendar event={a.calendar} className="basis-full" />
           {!a.canChange && (
             <p className="basis-full text-xs text-muted">
               It&apos;s within {policy.lateCancelWindowHours} hours, so changes need the salon{salonPhone ? <>: <a className="underline" href={`tel:${salonPhone.replace(/[^\d+]/g, "")}`}>{salonPhone}</a></> : "."}
@@ -368,6 +379,7 @@ function Upcoming({ a, tz, policy, salonPhone, salon }: { a: PortalAppt; tz: str
 }
 
 function MovePicker({ a, tz, onDone, onCancel }: { a: PortalAppt; tz: string; onDone: (text: string) => void; onCancel: () => void }) {
+  const view = useViewerZone(tz);
   const [dates, setDates] = useState<string[] | null>(null);
   const [date, setDate] = useState<string | null>(null);
   const [times, setTimes] = useState<string[] | null>(null);
@@ -404,7 +416,7 @@ function MovePicker({ a, tz, onDone, onCancel }: { a: PortalAppt; tz: string; on
       </div>
       {date && (
         <>
-          <p className="font-semibold">Open times ({tzAbbrev(zonedToUtc(date, 720, tz), tz)})</p>
+          <p className="font-semibold">Open times ({tzAbbrev(zonedToUtc(date, 720, tz), view)})</p>
           {times === null ? (
             <p className="text-muted">Loading…</p>
           ) : times.length === 0 ? (
@@ -419,11 +431,12 @@ function MovePicker({ a, tz, onDone, onCancel }: { a: PortalAppt; tz: string; on
                   className="rounded-lg border border-line px-2 py-2"
                   onClick={() => start(async () => {
                     const r = await portalMove(a.id, date, t);
-                    if (r.ok) onDone(`Moved to ${formatDay(date, { weekday: "short", month: "short", day: "numeric" })} at ${formatMinutes(parseHHMM(t))}.`);
+                    const moved = zonedToUtc(date, parseHHMM(t), tz);
+                    if (r.ok) onDone(`Moved to ${formatDay(wallParts(moved, view).date, { weekday: "short", month: "short", day: "numeric" })} at ${formatTime(moved, view)}.`);
                     else setError(r.error);
                   })}
                 >
-                  {formatMinutes(parseHHMM(t))}
+                  {formatClock(zonedToUtc(date, parseHHMM(t), tz), view)}
                 </button>
               ))}
             </div>

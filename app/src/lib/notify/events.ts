@@ -27,7 +27,7 @@ export async function notifyAppointment(businessId: string, appointmentId: strin
     const { salon, settings: s } = b;
     const { data: a, error } = await db
       .from("appointments")
-      .select("id,staff_id,client_id,start_at,status,deposit_required_cents,clients(first_name,last_name,phone,email,sms_opt_in),appointment_services(sort,services(name))")
+      .select("id,staff_id,client_id,start_at,status,deposit_required_cents,calendar_token,clients(first_name,last_name,phone,email,sms_opt_in,timezone),appointment_services(sort,services(name))")
       .eq("business_id", businessId)
       .eq("id", appointmentId)
       .single();
@@ -35,7 +35,7 @@ export async function notifyAppointment(businessId: string, appointmentId: strin
     const { data: pays } = await db.from("payments").select("amount_cents").eq("appointment_id", appointmentId).eq("kind", "deposit").eq("status", "succeeded");
     const paid = (pays ?? []).reduce((n, p) => n + p.amount_cents, 0);
 
-    type Row = { first_name: string; last_name: string | null; phone: string | null; email: string | null; sms_opt_in: boolean };
+    type Row = { first_name: string; last_name: string | null; phone: string | null; email: string | null; sms_opt_in: boolean; timezone: string | null };
     const c = a.clients as unknown as Row | null;
     const lines = (a.appointment_services as unknown as { sort: number; services: { name: string } | null }[]) ?? [];
     const appt = {
@@ -43,8 +43,9 @@ export async function notifyAppointment(businessId: string, appointmentId: strin
       start: new Date(a.start_at),
       services: [...lines].sort((x, y) => x.sort - y.sort).map((l) => l.services?.name ?? "Service"),
       depositDue: Math.max(0, a.deposit_required_cents - paid),
+      calendarToken: (a.calendar_token as string | null) ?? null,
     };
-    const to = { clientId: a.client_id, firstName: c?.first_name ?? "", phone: c?.phone ?? null, email: c?.email ?? null, smsOptIn: !!c?.sms_opt_in };
+    const to = { clientId: a.client_id, firstName: c?.first_name ?? "", phone: c?.phone ?? null, email: c?.email ?? null, smsOptIn: !!c?.sms_opt_in, timezone: c?.timezone ?? null };
     const name = [c?.first_name, c?.last_name].filter(Boolean).join(" ") || "A client";
     const when = `${formatDay(wallParts(appt.start, salon.timezone).date, { weekday: "short", month: "short", day: "numeric" })} ${formatTime(appt.start, salon.timezone)}`;
     const now = new Date();
@@ -167,19 +168,19 @@ export async function notifySickOffer(businessId: string, appointmentId: string,
     if (!b) return { sent: false, why: "Salon not found" };
     const { data: a } = await db
       .from("appointments")
-      .select("id,client_id,start_at,clients(first_name,phone,email,sms_opt_in),appointment_services(sort,services(name))")
+      .select("id,client_id,start_at,calendar_token,clients(first_name,phone,email,sms_opt_in,timezone),appointment_services(sort,services(name))")
       .eq("business_id", businessId)
       .eq("id", appointmentId)
       .single();
     if (!a) return { sent: false, why: "Appointment not found" };
-    const c = a.clients as unknown as { first_name: string; phone: string | null; email: string | null; sms_opt_in: boolean } | null;
+    const c = a.clients as unknown as { first_name: string; phone: string | null; email: string | null; sms_opt_in: boolean; timezone: string | null } | null;
     const lines = (a.appointment_services as unknown as { sort: number; services: { name: string } | null }[]) ?? [];
     const now = new Date();
     const rows = clientRows({
       salon: b.salon,
       settings: b.settings,
-      to: { clientId: a.client_id, firstName: c?.first_name ?? "", phone: c?.phone ?? null, email: c?.email ?? null, smsOptIn: !!c?.sms_opt_in },
-      appt: { id: a.id, start: new Date(a.start_at), services: [...lines].sort((x, y) => x.sort - y.sort).map((l) => l.services?.name ?? "Service"), depositDue: 0 },
+      to: { clientId: a.client_id, firstName: c?.first_name ?? "", phone: c?.phone ?? null, email: c?.email ?? null, smsOptIn: !!c?.sms_opt_in, timezone: c?.timezone ?? null },
+      appt: { id: a.id, start: new Date(a.start_at), services: [...lines].sort((x, y) => x.sort - y.sort).map((l) => l.services?.name ?? "Service"), depositDue: 0, calendarToken: (a.calendar_token as string | null) ?? null },
       template: "sickReschedule",
       channels: b.settings.client.change.channels?.length ? b.settings.client.change.channels : ["sms", "email"],
       key: `sick:${appointmentId}:${link.slice(-12)}${attempt ? `:${attempt}` : ""}`,

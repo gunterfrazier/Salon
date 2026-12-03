@@ -29,7 +29,8 @@ interface ApptRow {
   status: string;
   created_at: string;
   deposit_required_cents: number;
-  clients: { first_name: string; last_name: string | null; phone: string | null; email: string | null; sms_opt_in: boolean } | null;
+  calendar_token?: string | null;
+  clients: { first_name: string; last_name: string | null; phone: string | null; email: string | null; sms_opt_in: boolean; timezone?: string | null } | null;
   appointment_services: { sort: number; services: { name: string } | null }[];
 }
 
@@ -38,7 +39,7 @@ interface Loaded {
   paid: Record<string, number>;
 }
 
-const SELECT = "id,staff_id,client_id,start_at,status,created_at,deposit_required_cents,clients(first_name,last_name,phone,email,sms_opt_in),appointment_services(sort,services(name))";
+const SELECT = "id,staff_id,client_id,start_at,status,created_at,deposit_required_cents,calendar_token,clients(first_name,last_name,phone,email,sms_opt_in,timezone),appointment_services(sort,services(name))";
 
 async function loadAppts(db: SupabaseClient, businessId: string, from: Date, to: Date, statuses = OPEN): Promise<Loaded> {
   const { data, error } = await db
@@ -79,6 +80,7 @@ const toInfo = (r: ApptRow, paid: Record<string, number>): ApptInfo => ({
   start: new Date(r.start_at),
   services: [...r.appointment_services].sort((a, b) => a.sort - b.sort).map((s) => s.services?.name ?? "Service"),
   depositDue: Math.max(0, r.deposit_required_cents - (paid[r.id] ?? 0)),
+  calendarToken: r.calendar_token ?? null,
 });
 
 const toRecipient = (r: ApptRow): Recipient => ({
@@ -87,6 +89,7 @@ const toRecipient = (r: ApptRow): Recipient => ({
   phone: r.clients?.phone ?? null,
   email: r.clients?.email ?? null,
   smsOptIn: !!r.clients?.sms_opt_in,
+  timezone: r.clients?.timezone ?? null,
 });
 
 const clientName = (r: ApptRow) => [r.clients?.first_name, r.clients?.last_name].filter(Boolean).join(" ") || "Client";

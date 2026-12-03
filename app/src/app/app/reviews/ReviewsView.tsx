@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewerZone } from "@/lib/time/viewer";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
@@ -40,6 +41,7 @@ export default function ReviewsView({ rows, summary, waiting, slug, tz }: { rows
 }
 
 function ReviewCard({ r, tz }: { r: Row; tz: string }) {
+  const view = useViewerZone(tz);
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState(r.reply ?? "");
   const [err, setErr] = useState<string | null>(null);
@@ -55,7 +57,7 @@ function ReviewCard({ r, tz }: { r: Row; tz: string }) {
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${cls}`}>{label}</span>
       </div>
       <p className="text-xs text-muted">
-        {new Date(r.at).toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric", year: "numeric" })}
+        {new Date(r.at).toLocaleDateString("en-US", { timeZone: view, month: "short", day: "numeric", year: "numeric" })}
         {r.services ? ` · ${r.services}` : ""}
         {r.staff ? ` · ${r.staff}` : ""}
       </p>

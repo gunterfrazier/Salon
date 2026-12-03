@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { loadPublicBusiness, loadPublicServices } from "@/lib/data/public-booking";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { formatDay, formatMinutes, todayIn, toHHMM, tzAbbrev, zonedToUtc } from "@/lib/time/zone";
+import { formatDay, todayIn, toHHMM, zonedToUtc } from "@/lib/time/zone";
+import When from "@/components/When";
 import { waitlistAvailability } from "@/lib/waitlist/availability";
 import { cleanWalkinSettings } from "@/lib/walkins/engine";
 import { lineBusinessBySlug } from "@/lib/walkins/server";
@@ -49,7 +50,7 @@ export default async function WaitlistOpeningsPage({ params }: { params: Promise
       <p className="text-sm font-semibold text-muted">{business.name}</p>
       <h1 className="mt-1 text-3xl font-bold tracking-tight">Matching appointment times</h1>
       {services.length > 0 && <p className="mt-2">{services.map((s) => s.name).join(", ")}</p>}
-      {days.size > 0 && <p className="mt-2 text-sm text-muted">Times are shown in the salon’s local time. The first to book gets the time.</p>}
+      {days.size > 0 && <p className="mt-2 text-sm text-muted">Times are shown in your time zone. The first to book gets the time.</p>}
       {!active && <p className="mt-3">This waitlist request has closed.</p>}
       {active && !days.size && <p className="mt-3">There are no matching times available right now.</p>}
       {[...days].map(([date, starts]) => (
@@ -60,7 +61,7 @@ export default async function WaitlistOpeningsPage({ params }: { params: Promise
               <li key={minutes}>
                 <Link prefetch={false} className="staff-control"
                   href={`${book}?services=${entry.service_ids.join(",")}${entry.staff_id ? `&staff=${entry.staff_id}` : ""}&date=${date}&time=${toHHMM(minutes)}`}>
-                  {formatMinutes(minutes)} {tzAbbrev(zonedToUtc(date, minutes, tz), tz)}
+                  <When at={zonedToUtc(date, minutes, tz)} tz={tz} />
                 </Link>
               </li>
             ))}

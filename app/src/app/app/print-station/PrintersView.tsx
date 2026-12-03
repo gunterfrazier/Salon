@@ -1,5 +1,7 @@
 "use client";
 
+import { useViewerZone } from "@/lib/time/viewer";
+import { formatTime } from "@/lib/time/zone";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useHardwareScanner } from "@/components/useHardwareScanner";
 import { Escpos } from "@/lib/print/escpos";
@@ -15,7 +17,8 @@ const STATION_KEY = "cv_print_station";
 const KIND: Record<string, string> = { receipt: "Receipt", gift_card: "Gift card", appointment_card: "Appointment card", labels: "Labels" };
 const STATUS: Record<string, string> = { queued: "Waiting", printing: "Printing", printed: "Printed", failed: "Didn't print", cancelled: "Cancelled" };
 
-export default function PrintersView() {
+export default function PrintersView({ tz }: { tz: string }) {
+  const view = useViewerZone(tz);
   const [printer, setPrinter] = useState<SavedPrinter | null>(null);
   const [support, setSupport] = useState({ bt: false, usb: false });
   const [msg, setMsg] = useState<string | null>(null);
@@ -47,7 +50,7 @@ export default function PrintersView() {
     setStation(s);
     try { localStorage.setItem(STATION_KEY, JSON.stringify(s)); } catch { /* private mode */ }
   };
-  const note = (line: string) => setLog((l) => [`${new Date().toLocaleTimeString()} · ${line}`, ...l].slice(0, 20));
+  const note = (line: string) => setLog((l) => [`${formatTime(new Date(), view)} · ${line}`, ...l].slice(0, 20));
 
   const connect = (kind: "bluetooth" | "usb") => start(async () => {
     try {
@@ -168,7 +171,7 @@ export default function PrintersView() {
           <details>
             <summary className="cursor-pointer text-sm underline">Recent print jobs</summary>
             <ul className="mt-2 divide-y divide-line text-sm">
-              {jobs.map((j) => <li key={j.id} className="flex justify-between gap-2 py-1.5"><span>{KIND[j.kind] ?? j.kind}</span><span className="text-muted">{STATUS[j.status] ?? j.status}{j.error ? ` · ${j.error}` : ""} · {new Date(j.at).toLocaleTimeString()}</span></li>)}
+              {jobs.map((j) => <li key={j.id} className="flex justify-between gap-2 py-1.5"><span>{KIND[j.kind] ?? j.kind}</span><span className="text-muted">{STATUS[j.status] ?? j.status}{j.error ? ` · ${j.error}` : ""} · {formatTime(new Date(j.at), view)}</span></li>)}
             </ul>
           </details>
         )}

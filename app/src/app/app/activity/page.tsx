@@ -1,4 +1,5 @@
 import { StaffShell } from "@/components/StaffShell";
+import When from "@/components/When";
 import { requirePermission } from "@/lib/context";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -29,7 +30,7 @@ export default async function ActivityPage() {
     db.from("staff").select("id,display_name").eq("business_id", ctx.business.id),
   ]);
   const names = new Map((team ?? []).map((t) => [t.id as string, t.display_name as string]));
-  const when = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: ctx.business.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const when = (iso: string) => <When at={iso} tz={ctx.business.timezone} as="datetime" year={false} />;
   return (
     <StaffShell current="/app/activity">
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">

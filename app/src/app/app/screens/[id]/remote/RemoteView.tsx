@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewerZone } from "@/lib/time/viewer";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +13,7 @@ const WHY: Record<Source["why"], string> = { own: "its own playlist", schedule: 
 
 export default function RemoteView({ id, name, source, slides, control, serverNow, others, tz }: { id: string; name: string; source: Source & { name: string }; slides: { id: string; label: string; seconds: number }[]; control: Control; serverNow: number; others: { id: string; name: string }[]; tz: string }) {
   const router = useRouter();
+  const view = useViewerZone(tz);
   const [now, setNow] = useState<number | null>(null);
   const [offset, setOffset] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export default function RemoteView({ id, name, source, slides, control, serverNo
         <StaffPageHeader title="Remote" />
         <p className="text-sm text-muted">
           Playing <strong className="text-foreground">{source.name}</strong> ({WHY[source.why]}
-          {source.why === "override" && source.until ? `, until ${formatTime(new Date(source.until), tz)}` : ""}). Every TV on this screen follows.
+          {source.why === "override" && source.until ? `, until ${formatTime(new Date(source.until), view)}` : ""}). Every TV on this screen follows.
         </p>
       </header>
 

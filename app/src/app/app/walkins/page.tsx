@@ -28,6 +28,7 @@ export default async function WalkinsPage() {
         menu={menu}
         team={(staff ?? []).map((s) => ({ id: s.id as string, name: s.display_name as string, commission: kindOf({ role: s.role as string, pay_type: s.pay_type as string }) === "commission" }))}
         canSetUp={ctx.can("settings.payments")}
+        tz={ctx.business.timezone}
       />
     </StaffShell>
   );

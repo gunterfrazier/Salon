@@ -31,6 +31,7 @@ export default async function DevSick({ searchParams }: { searchParams: Promise<
       <OfferView
         token="t"
         sickName="Karissa"
+        tz="America/Chicago"
         settings={{ substitutes: true }}
         phone="2565551234"
         choices={{

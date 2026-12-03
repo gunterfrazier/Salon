@@ -4,11 +4,19 @@ import { useState, useTransition } from "react";
 import type { Choice } from "@/lib/sick/server";
 import type { SickOptionKey } from "@/lib/sick/rules";
 import { cancelVisit, pickTime } from "./actions";
+import { formatDay, formatTime, wallParts } from "@/lib/time/zone";
+import { useViewerZone } from "@/lib/time/viewer";
 
 const money = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
 
 /** The client's choices: same stylist later, or (if the salon allows) someone else; then confirm. */
-export default function OfferView({ token, sickName, settings, choices, phone }: { token: string; sickName: string; settings: { substitutes: boolean }; choices: Record<SickOptionKey, Choice[]>; phone: string | null }) {
+export default function OfferView({ token, sickName, settings, choices, phone, tz }: { token: string; sickName: string; settings: { substitutes: boolean }; choices: Record<SickOptionKey, Choice[]>; phone: string | null; tz: string }) {
+  // Shown in the client's own time zone, with its abbreviation.
+  const view = useViewerZone(tz);
+  const label = (iso: string, long = false) => {
+    const d = new Date(iso);
+    return `${formatDay(wallParts(d, view).date, long ? { weekday: "long", month: "long", day: "numeric" } : { weekday: "short", month: "short", day: "numeric" })} at ${formatTime(d, view)}`;
+  };
   const [picked, setPicked] = useState<Choice | null>(null);
   const [done, setDone] = useState<{ text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +45,7 @@ export default function OfferView({ token, sickName, settings, choices, phone }:
       {picked ? (
         <div className="space-y-3 rounded-2xl border border-accent bg-surface p-5">
           <p className="text-sm text-muted">Your new time</p>
-          <p className="text-2xl font-bold tracking-tight">{picked.label}</p>
+          <p className="text-2xl font-bold tracking-tight">{label(picked.start)}</p>
           <p>with {picked.staffName}</p>
           <p className="text-lg">
             {picked.total < picked.was && <span className="mr-2 text-muted line-through">{money(picked.was)}</span>}
@@ -53,7 +61,7 @@ export default function OfferView({ token, sickName, settings, choices, phone }:
                 start(async () => {
                   setError(null);
                   const r = await pickTime(token, picked.staffId, picked.start);
-                  if (r.ok) setDone({ text: `Your appointment is now ${r.when} with ${r.stylist}${r.discount ? `, ${money(r.total)} after ${money(r.discount)} off` : ""}. You'll get a confirmation.` });
+                  if (r.ok) setDone({ text: `Your appointment is now ${label(picked.start, true)} with ${r.stylist}${r.discount ? `, ${money(r.total)} after ${money(r.discount)} off` : ""}. You'll get a confirmation.` });
                   else {
                     setError(r.error);
                     setPicked(null);
@@ -78,7 +86,7 @@ export default function OfferView({ token, sickName, settings, choices, phone }:
                     <li key={`${c.staffId}-${c.start}`}>
                       <button onClick={() => setPicked(c)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left hover:border-accent">
                         <span>
-                          <span className="block font-medium">{c.label}</span>
+                          <span className="block font-medium">{label(c.start)}</span>
                           <span className="text-sm text-muted">with {c.staffName}</span>
                         </span>
                         <span className="shrink-0 text-right text-sm">

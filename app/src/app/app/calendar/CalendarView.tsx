@@ -8,8 +8,9 @@ import { StatusChip } from "@/components/StatusChip";
 import type { CalAppointment, CalendarData } from "@/lib/data/calendar-types";
 import { reviveClientState } from "@/lib/data/clients-shared";
 import { duration, money } from "@/lib/format";
-import { addDays, formatDateTime, formatDay, formatMinutes, formatTime, formatTimeRange, parseHHMM, toHHMM, tzAbbrev, wallParts, weekday, WEEKDAY_KEYS, zonedToUtc, zoneLabel, isDateStr, addMonths, formatClock } from "@/lib/time/zone";
+import { addDays, formatDateTime, formatDay, formatTime, formatTimeRange, parseHHMM, toHHMM, tzAbbrev, wallParts, weekday, WEEKDAY_KEYS, zonedToUtc, zoneLabel, isDateStr, addMonths, formatClock } from "@/lib/time/zone";
 import { clientChips, NEW_CLIENT_STATE } from "@/lib/ui/standing";
+import { useViewerZone } from "@/lib/time/viewer";
 import type { StatusKey } from "@/lib/ui/status-colors";
 
 type Chip = { status: StatusKey; text?: string };
@@ -36,6 +37,8 @@ function openWindow(data: CalendarData, date: string): [number, number] | null {
 export default function CalendarView({ data, focusDate, initialAppointment, initialTime, inbox, sampleOpenTimes = false }: { data: CalendarData; focusDate: string; initialAppointment?: string; initialTime?: string; inbox?: { threadId: string; clientId: string; providers: CalendarData["stylists"] }; /** Dev preview: work out open times in the browser. */ sampleOpenTimes?: boolean }) {
   const router = useRouter();
   const tz = data.timezone;
+  /** Display zone (this device's); grid, days and hours stay in the salon's `tz`. */
+  const view = useViewerZone(tz);
   const dates = useMemo(() => Array.from({ length: data.days }, (_, i) => addDays(data.from, i)), [data.from, data.days]);
   const pxPerMin = data.view === "week" ? 1 : 1.5;
   const [now, setNow] = useState<Date | null>(null);
@@ -156,7 +159,11 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
           </div>
           <div className="min-w-0 flex-1 basis-36">
             <h2 className="wrap-anywhere text-base font-bold">{title}</h2>
-            <p className="text-xs text-muted">{zoneLabel(tz, zonedToUtc(dates[0], 12 * 60, tz))}</p>
+            <p className="text-xs text-muted">
+              {view === tz
+                ? zoneLabel(tz, zonedToUtc(dates[0], 12 * 60, tz))
+                : `Times in your time zone (${tzAbbrev(new Date(), view)}). Salon hours are ${zoneLabel(tz)}.`}
+            </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -217,8 +224,8 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
         <div className={data.view === "week" ? "min-w-[760px]" : ""}>
           {/* Day headers */}
           <div className={`flex border-b border-line bg-surface ${data.view === "day" ? "sticky top-0 z-30" : ""}`}>
-            <div className="flex w-14 shrink-0 items-end justify-end px-1 pb-2 text-[11px] font-semibold text-muted" title={zoneLabel(tz, zonedToUtc(dates[0], 12 * 60, tz))}>
-              {tzAbbrev(zonedToUtc(dates[0], 12 * 60, tz), tz)}
+            <div className="flex w-14 shrink-0 items-end justify-end px-1 pb-2 text-[11px] font-semibold text-muted" title={zoneLabel(view, zonedToUtc(dates[0], 12 * 60, tz))}>
+              {tzAbbrev(zonedToUtc(dates[0], 12 * 60, tz), view)}
             </div>
             {dates.map((d) => {
               const w = openWindow(data, d);
@@ -235,7 +242,7 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
                     const c = closureForDate(d, tz, data.holidays, data.daysOff);
                     if (c && c.kind !== "blocked_hours")
                       return <p className="text-xs font-semibold text-red-700 dark:text-red-300">Closed: {c.label}</p>;
-                    return <p className="text-xs text-muted">{w ? formatTimeRange(zonedToUtc(d, w[0], tz), zonedToUtc(d, w[1], tz), tz) : "Closed"}</p>;
+                    return <p className="text-xs text-muted">{w ? formatTimeRange(zonedToUtc(d, w[0], tz), zonedToUtc(d, w[1], tz), view) : "Closed"}</p>;
                   })()}
                 </div>
               );
@@ -247,7 +254,7 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
             <div className="relative w-14 shrink-0" style={{ height }}>
               {hoursMarks.slice(0, -1).map((m) => (
                 <span key={m} className="absolute right-2 -translate-y-1/2 text-[11px] text-muted" style={{ top: (m - startMin) * pxPerMin }}>
-                  {m === startMin ? "" : formatMinutes(m)}
+                  {m === startMin ? "" : formatClock(zonedToUtc(dates[0], m, tz), view).replace(":00", "")}
                 </span>
               ))}
             </div>
@@ -279,7 +286,7 @@ export default function CalendarView({ data, focusDate, initialAppointment, init
                     if (to <= from) return null;
                     return (
                       <div key={o.id} className="processing-stripes pointer-events-none absolute inset-x-0 bg-closed px-2 py-1 text-[11px] font-semibold text-muted" style={{ top: (from - startMin) * pxPerMin, height: (to - from) * pxPerMin }}>
-                        {o.reason || "Blocked"} · {formatTimeRange(new Date(Math.max(new Date(o.start).getTime(), dayStart.getTime())), new Date(Math.min(new Date(o.end).getTime(), dayEnd.getTime())), tz)}
+                        {o.reason || "Blocked"} · {formatTimeRange(new Date(Math.max(new Date(o.start).getTime(), dayStart.getTime())), new Date(Math.min(new Date(o.end).getTime(), dayEnd.getTime())), view)}
                       </div>
                     );
                   })}
@@ -371,6 +378,7 @@ function AppointmentBlock({
   onOpen: () => void;
   stylist?: { name: string; color: string } | null;
 }) {
+  const view = useViewerZone(tz);
   const start = new Date(a.start).getTime();
   const end = new Date(a.end).getTime();
   const h = ((end - start) / 60000) * pxPerMin;
@@ -383,7 +391,7 @@ function AppointmentBlock({
       }}
       className={`processing-stripes appt-block absolute right-1 flex flex-col items-stretch justify-start overflow-hidden rounded-lg border-l-4 text-left ${OPEN_STATUSES.has(a.status) ? "" : "appt-done"}`}
       style={{ top, height: Math.max(h, 22), left: lane ? `${Math.min(25 + lane * 15, 60)}%` : 4, zIndex: 10 + lane, ...(stylist ? { borderLeftColor: stylist.color } : {}) }}
-      aria-label={`${a.clientName}, ${formatTimeRange(new Date(a.start), new Date(a.end), tz)}`}
+      aria-label={`${a.clientName}, ${formatTimeRange(new Date(a.start), new Date(a.end), view)}`}
     >
       {a.busy.map((b, i) => (
         <span
@@ -397,7 +405,7 @@ function AppointmentBlock({
         <span className="font-semibold">{a.clientName}</span>
         {stylist && <span className="ml-1 text-[11px] text-muted">· {firstName(stylist.name)}</span>}
         {(!OPEN_STATUSES.has(a.status) || a.status === "pending") && <span className="ml-1 text-[11px] font-semibold uppercase text-muted">· {STATUS_LABEL[a.status] ?? a.status}</span>}
-        <span className="block text-muted">{formatTime(new Date(a.start), tz)} · {a.services.map((s) => s.name).join(" + ")}</span>
+        <span className="block text-muted">{formatTime(new Date(a.start), view)} · {a.services.map((s) => s.name).join(" + ")}</span>
         {!compact && chips.length > 0 && (
           <span className="mt-1 flex flex-wrap gap-1">
             {chips.map((c, i) => <StatusChip key={i} status={c.status} text={c.text} size="sm" />)}
@@ -449,6 +457,7 @@ function AppointmentDetails({
   a: CalAppointment; tz: string; chips: Chip[];
   data: CalendarData; now: Date | null; onClose: () => void; onAction: (k: CloseKind) => void; onDepositDone: () => void; onStatusChanged: () => void;
 }) {
+  const view = useViewerZone(tz);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -477,7 +486,7 @@ function AppointmentDetails({
           <div>
             <h2 id="appt-title" className="text-xl font-bold">{a.clientName}</h2>
             <p className="text-sm text-muted">
-              {formatDay(wallParts(new Date(a.start), tz).date, { weekday: "long", month: "long", day: "numeric" })} · {formatTimeRange(new Date(a.start), new Date(a.end), tz)} ({duration(mins)})
+              {formatDay(wallParts(new Date(a.start), view).date, { weekday: "long", month: "long", day: "numeric" })} · {formatTimeRange(new Date(a.start), new Date(a.end), view)} ({duration(mins)})
             </p>
             <p className="text-sm">
               {a.clientPhone && <a className="underline" href={`tel:${a.clientPhone}`}>{a.clientPhone}</a>}
@@ -496,7 +505,7 @@ function AppointmentDetails({
             <ul className="mt-2 space-y-1">
               {history.map((h) => (
                 <li key={h.flag.id}>
-                  {h.flag.type === "no_show" ? "No-show" : "Late cancellation"} — {formatDateTime(h.flag.appointmentStart, tz)}
+                  {h.flag.type === "no_show" ? "No-show" : "Late cancellation"} — {formatDateTime(h.flag.appointmentStart, view)}
                   {h.flag.feeCharged ? ` · ${money(h.flag.feeCharged)} charged` : ""} ·{" "}
                   {h.state === "permanent" ? "permanent" : h.state === "active" ? `active${h.visitsRemaining !== null ? `, ${h.visitsRemaining} visits to clear` : ""}` : "cleared"}
                 </li>
@@ -575,6 +584,7 @@ function AppointmentDetails({
 
 function MonthGrid({ data, dates, monthFirst, href }: { data: CalendarData; dates: string[]; monthFirst: string; href: (d: string, v?: "day" | "week" | "month") => string }) {
   const tz = data.timezone;
+  const view = useViewerZone(tz);
   const month = monthFirst.slice(0, 7);
   return (
     <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
@@ -598,7 +608,7 @@ function MonthGrid({ data, dates, monthFirst, href }: { data: CalendarData; date
               {closure && closure.kind !== "blocked_hours" && <span className="block truncate font-semibold text-red-700 dark:text-red-300">{closure.label}</span>}
               {appts.slice(0, 3).map((a) => (
                 <span key={a.id} className="mt-0.5 block truncate">
-                  <span className="text-muted">{formatClock(new Date(a.start), tz)}</span> {a.clientName}
+                  <span className="text-muted">{formatClock(new Date(a.start), view)}</span> {a.clientName}
                 </span>
               ))}
               {appts.length > 3 && <span className="block text-muted">+{appts.length - 3} more</span>}

@@ -25,6 +25,7 @@ export default async function DevWalkins({ searchParams }: { searchParams: Promi
   return (
     <WalkinsView
       canSetUp
+      tz="America/Chicago"
       team={team}
       menu={[{ id: "1", name: "Women's Cut" }, { id: "2", name: "Men's Cut" }, { id: "3", name: "Bang Trim" }]}
       view={{

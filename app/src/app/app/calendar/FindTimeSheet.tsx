@@ -5,7 +5,8 @@ import SearchControls from "@/components/SearchControls";
 import type { Favorites, Opening, SearchCriteria } from "@/lib/booking/search";
 import type { CalendarData } from "@/lib/data/calendar-types";
 import { fullName, money } from "@/lib/format";
-import { formatDay, formatSlot, toHHMM, tzAbbrev, WEEKDAY_KEYS, zoneLabel } from "@/lib/time/zone";
+import { formatDay, formatTime, toHHMM, tzAbbrev, WEEKDAY_KEYS, zonedToUtc, zoneLabel } from "@/lib/time/zone";
+import { useViewerZone } from "@/lib/time/viewer";
 import { findTimes } from "./actions";
 import { defaultStylist } from "@/lib/staff/stylists";
 import { Sheet } from "./CloseSheet";
@@ -69,13 +70,15 @@ export default function FindTimeSheet({
     for (const o of results ?? []) m.set(o.date, [...(m.get(o.date) ?? []), o]);
     return [...m.entries()];
   }, [results]);
+  // The "Between…" search window is salon time (labelled with the salon zone); openings show in this device's zone.
   const zone = tzAbbrev(new Date(), data.timezone);
+  const view = useViewerZone(data.timezone);
 
   return (
     <Sheet
       title={start.title ?? "Find a time"}
       onClose={onClose}
-      footer={<p className="text-xs text-muted">Times in {zoneLabel(data.timezone)}. Closed days are skipped. Book them from the calendar if needed.</p>}
+      footer={<p className="text-xs text-muted">{view === data.timezone ? `Times in ${zoneLabel(data.timezone)}.` : `Times in your time zone (${tzAbbrev(new Date(), view)}). Salon hours are ${zoneLabel(data.timezone)}.`} Closed days are skipped. Book them from the calendar if needed.</p>}
     >
       {client && (
         <p className="text-sm">
@@ -150,7 +153,7 @@ export default function FindTimeSheet({
                       onClick={() => onPick({ date: o.date, time: toHHMM(o.minutes), serviceIds, clientId: client?.id ?? null, staffId })}
                       className="rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold hover:border-accent"
                     >
-                      {formatSlot(o.date, o.minutes, data.timezone)}
+                      {formatTime(zonedToUtc(o.date, o.minutes, data.timezone), view)}
                     </button>
                   ))}
                 </div>

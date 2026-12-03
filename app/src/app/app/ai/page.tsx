@@ -1,4 +1,5 @@
 import Link from "next/link";
+import When from "@/components/When";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { StaffShell } from "@/components/StaffShell";
 import { loadDailyEvidence } from "@/lib/ai/evidence";
@@ -8,7 +9,7 @@ import { AI_TASKS, canUseTask, isAiTask, type AiTask } from "@/lib/ai/tasks";
 import { requirePermission } from "@/lib/context";
 import { loadPublicServices } from "@/lib/data/public-booking";
 import { money } from "@/lib/format";
-import { addDays, formatDateTime, todayIn, zoneLabel } from "@/lib/time/zone";
+import { addDays, todayIn, zoneLabel } from "@/lib/time/zone";
 import { DraftForm, OpeningForm, PilotControl } from "./AiTools";
 
 export const metadata = { title: "AI tools" };
@@ -78,7 +79,7 @@ export default async function AiPage() {
                     <Link href="/app/inventory" className="staff-control">Open Inventory</Link>
                   </div>}
                 </div>
-                <p className="text-xs text-muted">Checked {formatDateTime(new Date(daily.observedAt), timezone)} · {zoneLabel(timezone)}</p>
+                <p className="text-xs text-muted">Checked <When at={daily.observedAt} tz={timezone} as="datetime" /> · Salon days in {zoneLabel(timezone)}</p>
               </section>
             ) : <p role="alert" className="staff-error">Daily actions couldn’t load. Check the source in <Link href={reports} className="underline">Reports</Link>.</p>)}
             {menu === null && <p role="alert" className="staff-error">The online service menu couldn’t load.</p>}
@@ -95,7 +96,7 @@ export default async function AiPage() {
               <ul className="divide-y divide-line text-sm">
                 {activity.map((run) => isAiTask(run.task) && <li key={run.id} className="flex flex-wrap justify-between gap-2 py-2">
                   <span>{AI_TASKS[run.task].label}</span>
-                  <span className="text-muted">{formatDateTime(new Date(run.created_at), timezone)} · {outcomes[run.outcome as keyof typeof outcomes]}{run.review ? ` · ${run.review}` : ""}</span>
+                  <span className="text-muted"><When at={run.created_at} tz={timezone} as="datetime" /> · {outcomes[run.outcome as keyof typeof outcomes]}{run.review ? ` · ${run.review}` : ""}</span>
                 </li>)}
               </ul>
             ) : <p className="text-sm text-muted">No drafts requested yet.</p>}

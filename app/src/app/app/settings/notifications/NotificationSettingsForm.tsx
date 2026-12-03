@@ -119,6 +119,7 @@ export default function NotificationSettingsForm({ initial, salon, timezone, con
     hold_hours: s.depositHold.releaseAfterHours,
     total: "$123.50",
     manage_link: "chairvana.app/book",
+    calendar_link: "chairvana.app/c/…",
     book_link: "chairvana.app/book",
     review_link: "chairvana.app/r/…",
     weeks: s.client.rebookNudge.afterWeeks,

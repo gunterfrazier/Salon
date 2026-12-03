@@ -7,10 +7,10 @@ export const dynamic = "force-dynamic";
 
 /** This device's receipt printer and barcode scanner, and printing for other devices. */
 export default async function PrintersPage() {
-  await requirePermission(["sell", "checkout", "inventory.manage"]);
+  const ctx = await requirePermission(["sell", "checkout", "inventory.manage"]);
   return (
     <StaffShell current="/app/print-station">
-      <PrintersView />
+      <PrintersView tz={ctx.business.timezone} />
     </StaffShell>
   );
 }

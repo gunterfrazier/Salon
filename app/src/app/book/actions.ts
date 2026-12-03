@@ -11,7 +11,9 @@ import { paymentRequest } from "@/lib/payments/methods";
 import { depositMethods, mergeMethods } from "@/lib/payments/settings";
 import { policyText, policyVersion } from "@/lib/policy/text";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { addDays, formatDay, formatTime, isDateStr, parseHHMM, todayIn, toHHMM, zonedToUtc } from "@/lib/time/zone";
+import { addDays, formatDay, formatTime, isDateStr, parseHHMM, todayIn, toHHMM, wallParts, zonedToUtc } from "@/lib/time/zone";
+import { cleanZone } from "@/lib/time/zones";
+import { salonAddress } from "@/lib/calendar/event";
 import { blockRange, cleanFavorites, type Opening, type SearchCriteria } from "@/lib/booking/search";
 import { asDoneBy, hoursFor, whoOffers, type Stylist } from "@/lib/staff/stylists";
 import type { BookableService } from "@/lib/booking/build";
@@ -107,6 +109,8 @@ export interface OnlineBookingRequest {
   website?: string;
   /** "Remember my favorites": saved on the client record. */
   favorites?: unknown;
+  /** The client's device time zone: their texts and emails show times in it. */
+  zone?: string;
 }
 
 export type OnlineBookingResult =
@@ -121,6 +125,8 @@ export type OnlineBookingResult =
       deposit: number;
       status: "booked" | "pending";
       payWith: { label: string; url: string | null; instructions: string }[];
+      /** For "Add to calendar". */
+      calendar?: { start: string; end: string; title: string; location: string | null; details: string; file: string | null };
     }
   | { ok: false; error: string };
 
@@ -180,11 +186,12 @@ export async function submitOnlineBooking(req: OnlineBookingRequest): Promise<On
   // Signed in with a customer account? This salon's record joins it.
   const who = await whoAmI().catch(() => null);
   const customerId = who?.kind === "customer" ? who.customerId : null;
+  const zone = cleanZone(req.zone);
 
   if (!clientId) {
     const { data, error } = await admin
       .from("clients")
-      .insert({ business_id: b.id, first_name: firstName, last_name: lastName, phone, email, source: "online", sms_opt_in: req.textOk === true, preferences: cleanFavorites(req.favorites) ?? {}, customer_id: customerId && who?.kind === "customer" && email === (who.user.email ?? "").toLowerCase() ? customerId : null })
+      .insert({ business_id: b.id, first_name: firstName, last_name: lastName, phone, email, source: "online", sms_opt_in: req.textOk === true, timezone: zone, preferences: cleanFavorites(req.favorites) ?? {}, customer_id: customerId && who?.kind === "customer" && email === (who.user.email ?? "").toLowerCase() ? customerId : null })
       .select("id")
       .single();
     if (error) return { ok: false, error: "Couldn't save your details. Please try again." };
@@ -195,6 +202,7 @@ export async function submitOnlineBooking(req: OnlineBookingRequest): Promise<On
     const patch: Record<string, unknown> = {};
     if (email && !match?.email) patch.email = email;
     if (req.textOk === true) patch.sms_opt_in = true;
+    if (zone) patch.timezone = zone;
     if (customerId && who?.kind === "customer") {
       // Only claim this salon's record when it carries the customer's own verified email
       // (a phone match alone could be someone else's record).
@@ -259,7 +267,20 @@ export async function submitOnlineBooking(req: OnlineBookingRequest): Promise<On
   if (req.quiet === true) await admin.from("appointments").update({ quiet: true }).eq("id", newId as string);
   await notifyAppointment(b.id, newId as string, "booked_online");
 
-  const when = `${formatDay(req.date, { weekday: "long", month: "long", day: "numeric" })} at ${formatTime(result.plan.start, b.timezone)}`;
+  // In the client's own zone (their device's), with its abbreviation.
+  const shownIn = zone ?? b.timezone;
+  const when = `${formatDay(wallParts(result.plan.start, shownIn).date, { weekday: "long", month: "long", day: "numeric" })} at ${formatTime(result.plan.start, shownIn)}`;
+  const { data: saved } = await admin.from("appointments").select("end_at,calendar_token").eq("id", newId as string).maybeSingle();
+  const { data: place } = await admin.from("businesses").select("name,street,city,state,zip,phone").eq("id", b.id).maybeSingle();
+  const site = process.env.SITE_URL ?? "https://chairvana.app";
+  const calendar = {
+    start: result.plan.start.toISOString(),
+    end: saved?.end_at ? new Date(saved.end_at as string).toISOString() : new Date(result.plan.start.getTime() + 60 * 60_000).toISOString(),
+    title: `${services.map((s) => s.name).join(", ")} at ${b.name}`,
+    location: place ? salonAddress(place) : null,
+    details: [services.map((s) => s.name).join(", "), place?.phone ? `Salon: ${place.phone}` : null, `Change or cancel: ${site}/app/me`].filter(Boolean).join("\n"),
+    file: saved?.calendar_token ? `/c/${saved.calendar_token}` : null,
+  };
   const note = `Deposit ${formatDay(req.date, { month: "short", day: "numeric" })} ${firstName} ${lastName}`;
   const payWith =
     deposit > 0
@@ -279,6 +300,7 @@ export async function submitOnlineBooking(req: OnlineBookingRequest): Promise<On
     deposit,
     status,
     payWith,
+    calendar,
   };
 }
 

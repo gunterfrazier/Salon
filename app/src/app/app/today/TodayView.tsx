@@ -4,7 +4,8 @@ import { Icon } from "@/components/TabBar";
 import { StatusChip } from "@/components/StatusChip";
 import { duration, money } from "@/lib/format";
 import { nextActionable, type Agenda } from "@/lib/today/agenda";
-import { addDays, formatDay, formatTime, formatTimeRange, toHHMM, wallParts, zoneLabel } from "@/lib/time/zone";
+import { addDays, formatDay, toHHMM, wallParts, zoneLabel } from "@/lib/time/zone";
+import When from "@/components/When";
 
 const STATUS_LABEL: Record<string, string> = {
   pending: "Pending deposit",
@@ -100,7 +101,7 @@ export default function TodayView({
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-water text-[#2c182d]"><Icon name="calendar" className="size-5" /></span>
                   <div className="min-w-0">
                     <p className="text-xl leading-tight font-bold break-words">{next.appt.clientName}</p>
-                    <p>{formatTimeRange(new Date(next.appt.start), new Date(next.appt.end), tz)}</p>
+                    <p><When at={next.appt.start} end={next.appt.end} tz={tz} as="range" /></p>
                     <p className="mt-1 break-words">{next.appt.services.map((service) => service.name).join(" + ")}</p>
                     <p className="mt-1 text-sm font-semibold">{STATUS_LABEL[next.appt.status] ?? "Open appointment"} · <span className="underline">Details</span></p>
                   </div>
@@ -130,7 +131,7 @@ export default function TodayView({
           {offer && (
             <section className="rounded-xl border border-line bg-surface p-4">
               <h2 className="font-semibold">Offer suggestion</h2>
-              <p className="mt-1 text-sm text-muted">{offer.service.name} takes {duration(offer.service.minutes)} and fits the {duration(offer.minutes)} opening at {formatTime(offer.start, tz)}.</p>
+              <p className="mt-1 text-sm text-muted">{offer.service.name} takes {duration(offer.service.minutes)} and fits the {duration(offer.minutes)} opening at <When at={offer.start} tz={tz} />.</p>
               <Link href="/app/marketing" className="inline-block py-2 text-sm underline">Review salon offers</Link>
             </section>
           )}
@@ -138,7 +139,7 @@ export default function TodayView({
         <section aria-labelledby="agenda-heading" className="min-w-0 rounded-2xl border border-line bg-surface p-4">
           <div className="border-b border-line pb-2.5">
             <h2 id="agenda-heading" className="text-lg font-bold">{date === today ? "Today’s agenda" : "Agenda"}</h2>
-            {!agenda.closed && agenda.open && agenda.close && <p className="text-sm text-muted">Open {formatTimeRange(agenda.open, agenda.close, tz)}</p>}
+            {!agenda.closed && agenda.open && agenda.close && <p className="text-sm text-muted">Open <When at={agenda.open} end={agenda.close} tz={tz} as="range" /></p>}
           </div>
           {agenda.closed && (
             <p className="mt-4 rounded-xl border border-line bg-surface p-3 text-sm">
@@ -150,7 +151,7 @@ export default function TodayView({
             {rows.map((r) =>
               r.kind === "gap" ? (
                 <li key={`g-${r.g.start.toISOString()}`} className="rounded-lg border border-dashed border-line px-2 py-1.5 text-xs text-muted">
-                  Open {formatTimeRange(r.g.start, r.g.end, tz)} · {duration(r.g.minutes)}
+                  Open <When at={r.g.start} end={r.g.end} tz={tz} as="range" /> · {duration(r.g.minutes)}
                   {!sample && <Link href={`/app/calendar?date=${date}&time=${toHHMM(wallParts(r.g.start, tz).minutes)}&staff=${who}`} className="ml-2 underline">Book this gap</Link>}
                 </li>
               ) : (
@@ -210,7 +211,7 @@ function AgendaRow({ item, tz, calendarHref, sample, highlighted, supply, stylis
     <li className={`rounded-xl border border-s-4 px-2.5 py-2 ${highlighted ? "border-accent border-s-[#858e23] bg-accent/10 dark:border-s-water" : "border-line border-s-transparent bg-background"}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <p className="text-sm font-semibold tabular-nums">
-          <time dateTime={a.start}>{formatTime(start, tz)}</time>
+          <When at={start} tz={tz} />
           {highlighted && <span className="ml-2 text-xs">{item.when === "now" || ["checked_in", "in_service"].includes(a.status) ? "· Current" : "· Up next"}</span>}
         </p>
         {STATUS_LABEL[a.status] && <p className="text-xs font-semibold text-muted">{STATUS_LABEL[a.status]}</p>}
@@ -219,7 +220,7 @@ function AgendaRow({ item, tz, calendarHref, sample, highlighted, supply, stylis
       <p className="break-words text-sm text-muted">
         {sample ? <span>{a.clientName}</span> : <Link href={`/app/clients/${a.clientId}`} className="font-medium text-foreground underline">{a.clientName}</Link>}
         {stylist && <span> with {stylist.split(" ")[0]}</span>}
-        <span> · until <time dateTime={a.end}>{formatTime(new Date(a.end), tz)}</time> · {money(item.total)}</span>
+        <span> · until <When at={a.end} tz={tz} /> · {money(item.total)}</span>
       </p>
       {item.chips.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-1">

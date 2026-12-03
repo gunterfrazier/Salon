@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewerZone } from "@/lib/time/viewer";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useState, useTransition } from "react";
@@ -19,7 +20,8 @@ const fmtCode = (c: string) => c.replace(/(.{4})/, "$1-");
 export default function PrepaidAdmin({ cards, templates, packages, services, can, tz }: { cards: Card[]; templates: Tpl[]; packages: Pkg[]; services: { id: string; name: string }[]; can: { templates: boolean; void: boolean }; tz: string }) {
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Tpl | null>(null);
-  const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: tz, month: "short", day: "numeric", year: "numeric" });
+  const view = useViewerZone(tz);
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: view, month: "short", day: "numeric", year: "numeric" });
   const sold = cards.filter((c) => c.status !== "inactive");
   const stock = cards.filter((c) => c.status === "inactive");
   const needle = q.trim().toLowerCase().replace(/[-\s]/g, "");

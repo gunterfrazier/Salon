@@ -2,6 +2,7 @@ import { money } from "../format";
 import { paymentRequest } from "../payments/methods";
 import { depositMethods, mergeMethods, type StoredMethods } from "../payments/settings";
 import { formatDay, formatTime, wallParts } from "../time/zone";
+import { cleanZone } from "../time/zones";
 import { renderTemplate } from "./engine";
 import type { Channel, NotificationSettings, TemplateKey } from "./settings";
 
@@ -27,6 +28,8 @@ export interface Recipient {
   phone: string | null;
   email: string | null;
   smsOptIn: boolean;
+  /** The client's own zone (saved from their device when they booked): times in their messages use it. */
+  timezone?: string | null;
 }
 
 export interface SalonInfo {
@@ -45,6 +48,8 @@ export interface ApptInfo {
   start: Date;
   services: string[];
   depositDue: number;
+  /** Private link to the appointment's calendar file. */
+  calendarToken?: string | null;
 }
 
 /** "Venmo @Name or Zelle 256-555-0100": where to send a deposit, from Settings › Payments. */
@@ -61,8 +66,9 @@ export function payLine(methods: StoredMethods | null, amount: number, note: str
   return parts.length ? parts.join(" or ") : "contact the salon";
 }
 
-export function messageVars(salon: SalonInfo, s: NotificationSettings, who: { firstName: string } | null, appt: ApptInfo | null, extra: Record<string, string | number> = {}) {
-  const tz = salon.timezone;
+export function messageVars(salon: SalonInfo, s: NotificationSettings, who: { firstName: string; timezone?: string | null } | null, appt: ApptInfo | null, extra: Record<string, string | number> = {}) {
+  // The client's own zone when we know it, so "4:30 PM EST" reads right where they are.
+  const tz = cleanZone(who?.timezone) ?? salon.timezone;
   const date = appt ? formatDay(wallParts(appt.start, tz).date, { weekday: "short", month: "short", day: "numeric" }) : "";
   return {
     first_name: who?.firstName ?? "",
@@ -75,6 +81,7 @@ export function messageVars(salon: SalonInfo, s: NotificationSettings, who: { fi
     hold_hours: s.depositHold.releaseAfterHours,
     book_link: salon.slug ? `${salon.siteUrl}/s/${salon.slug}/book` : `${salon.siteUrl}/book`,
     manage_link: `${salon.siteUrl}/app/me`,
+    calendar_link: appt?.calendarToken ? `${salon.siteUrl}/c/${appt.calendarToken}` : "",
     review_link: s.client.reviewRequest.url,
     ...extra,
   };

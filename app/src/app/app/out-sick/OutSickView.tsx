@@ -11,7 +11,7 @@ export type SickDayCard = {
   days: string;
   reason: string | null;
   active: boolean;
-  offers: { id: string; client: string; phone: string | null; was: string; status: string; outcome: string; link: string }[];
+  offers: { id: string; client: string; phone: string | null; was: React.ReactNode; status: string; outcome: React.ReactNode; link: string }[];
 };
 type Result = { ok: true; text: string } | { ok: false; error: string };
 

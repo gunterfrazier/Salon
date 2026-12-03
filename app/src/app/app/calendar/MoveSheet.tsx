@@ -2,13 +2,16 @@
 
 import { useEffect, useState, useTransition } from "react";
 import type { CalAppointment, CalendarData } from "@/lib/data/calendar-types";
-import { addDays, formatDay, formatMinutes, formatTimeRange, parseHHMM, tzAbbrev, wallParts, zonedToUtc } from "@/lib/time/zone";
+import { addDays, formatClock, formatDay, formatTime, formatTimeRange, parseHHMM, tzAbbrev, wallParts, zonedToUtc } from "@/lib/time/zone";
+import { useViewerZone } from "@/lib/time/viewer";
 import { moveAppointment, moveTimes, type BookingWarnings } from "./actions";
 import { Sheet } from "./CloseSheet";
 
 /** Move an upcoming appointment to another day/time, keeping its services and prices. */
 export default function MoveSheet({ a, data, onClose, onDone }: { a: CalAppointment; data: CalendarData; onClose: () => void; onDone: () => void }) {
   const tz = data.timezone;
+  /** Display zone (this device's); the date and time picked here stay salon wall time. */
+  const view = useViewerZone(tz);
   const from = wallParts(new Date(a.start), tz).date;
   const [date, setDate] = useState(from);
   const [times, setTimes] = useState<string[] | null>(null);
@@ -46,6 +49,8 @@ export default function MoveSheet({ a, data, onClose, onDone }: { a: CalAppointm
 
   const length = new Date(a.end).getTime() - new Date(a.start).getTime();
   const zone = tzAbbrev(zonedToUtc(date, 12 * 60, tz), tz);
+  const viewZone = tzAbbrev(zonedToUtc(date, 12 * 60, tz), view);
+  const picked = time ? zonedToUtc(date, parseHHMM(time), tz) : null;
 
   function save(ok: { outsideHours?: boolean; overlap?: boolean } = {}) {
     if (!time) return;
@@ -65,12 +70,12 @@ export default function MoveSheet({ a, data, onClose, onDone }: { a: CalAppointm
       onClose={onClose}
       footer={
         <button disabled={!time || saving || (!!closed && !confirmClosed)} onClick={() => save()} className="w-full rounded-lg bg-accent px-4 py-2.5 font-semibold text-on-accent disabled:opacity-50">
-          {saving ? "Moving…" : time ? `Move to ${formatDay(date, { weekday: "short", month: "short", day: "numeric" })}, ${formatMinutes(parseHHMM(time))} ${zone}` : "Pick a new time"}
+          {saving ? "Moving…" : picked ? `Move to ${formatDay(wallParts(picked, view).date, { weekday: "short", month: "short", day: "numeric" })}, ${formatTime(picked, view)}` : "Pick a new time"}
         </button>
       }
     >
       <p className="text-sm text-muted">
-        Now: {formatDay(from, { weekday: "long", month: "short", day: "numeric" })}, {formatTimeRange(new Date(a.start), new Date(a.end), tz)}. Services and prices stay the same.
+        Now: {formatDay(wallParts(new Date(a.start), view).date, { weekday: "long", month: "short", day: "numeric" })}, {formatTimeRange(new Date(a.start), new Date(a.end), view)}. Services and prices stay the same.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -90,7 +95,7 @@ export default function MoveSheet({ a, data, onClose, onDone }: { a: CalAppointm
       )}
 
       <div>
-        <p className="mb-2 text-sm font-semibold">Open times ({zone})</p>
+        <p className="mb-2 text-sm font-semibold">Open times ({viewZone})</p>
         {times === null ? (
           <p className="text-sm text-muted">Loading…</p>
         ) : times.length === 0 ? (
@@ -107,7 +112,7 @@ export default function MoveSheet({ a, data, onClose, onDone }: { a: CalAppointm
                 disabled={date === from && t === wallTime(a.start, tz)}
                 title={date === from && t === wallTime(a.start, tz) ? "Current time" : undefined}
               >
-                {formatMinutes(parseHHMM(t))}
+                {formatClock(zonedToUtc(date, parseHHMM(t), tz), view)}
               </button>
             ))}
           </div>
@@ -120,7 +125,7 @@ export default function MoveSheet({ a, data, onClose, onDone }: { a: CalAppointm
         </button>
         {other && (
           <label className="mt-2 block max-w-xs text-sm">
-            <span className="text-muted">Start time ({zone})</span>
+            <span className="text-muted">Start time ({view !== tz ? `salon time, ${zone}` : zone})</span>
             <input type="time" step={300} className="mt-1 w-full rounded-lg border border-line bg-background px-3 py-2" value={time ?? ""} onChange={(e) => setTime(e.target.value || null)} />
             {!data.can.override && <span className="mt-1 block text-xs text-muted">Your access only allows open times.</span>}
           </label>

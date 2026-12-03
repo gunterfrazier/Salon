@@ -10,8 +10,9 @@ import type { CalendarData } from "@/lib/data/calendar-types";
 import { reviveClientState, type ClientStateJSON } from "@/lib/data/clients-shared";
 import { duration, fullName, money } from "@/lib/format";
 import { suggestOrder } from "@/lib/schedule/plan";
-import { formatDay, formatSlot, formatTimeRange, isDateStr, parseHHMM, toHHMM, tzAbbrev, weekday, WEEKDAY_KEYS, zonedToUtc } from "@/lib/time/zone";
+import { formatClock, formatDay, formatTimeRange, isDateStr, parseHHMM, toHHMM, tzAbbrev, weekday, WEEKDAY_KEYS, zonedToUtc } from "@/lib/time/zone";
 import { openTimes } from "@/lib/booking/overrides";
+import { useViewerZone } from "@/lib/time/viewer";
 import { clientChips, NEW_CLIENT_STATE } from "@/lib/ui/standing";
 import { createAppointment, fetchClientState, openTimesFor, supplyFor, type BookingWarnings } from "./actions";
 import { staffCanChangeDeposit } from "@/lib/policy/engine";
@@ -29,6 +30,8 @@ export default function BookingSheet({
   loadTimes?: typeof openTimesFor;
 }) {
   const tz = data.timezone;
+  /** Display zone (this device's); dates, hours and the times sent to the server stay in the salon's `tz`. */
+  const view = useViewerZone(tz);
   const [mode, setMode] = useState<"existing" | "new">(data.clients.length ? "existing" : "new");
   const [query, setQuery] = useState("");
   const [clientId, setClientId] = useState<string | null>(initialClientId ?? null);
@@ -174,7 +177,7 @@ export default function BookingSheet({
     const hours = hoursFor(stylist, data.hours)[WEEKDAY_KEYS[weekday(date)]];
     const endMin = minutes + preview.plan.totalMinutes;
     if (!hours) notices.push(`You're closed on ${formatDay(date, { weekday: "long" })}s.`);
-    else if (minutes < parseHHMM(hours[0]) || endMin > parseHHMM(hours[1])) notices.push(`Runs outside your hours (${formatSlot(date, parseHHMM(hours[0]), tz)} – ${formatSlot(date, parseHHMM(hours[1]), tz)}).`);
+    else if (minutes < parseHHMM(hours[0]) || endMin > parseHHMM(hours[1])) notices.push(`Runs outside your hours (${formatTimeRange(zonedToUtc(date, parseHHMM(hours[0]), tz), zonedToUtc(date, parseHHMM(hours[1]), tz), view)}).`);
     const mine = preview.payload.services.flatMap((s) => s.busy);
     if (stylist && !offersAll(stylist, serviceIds)) notices.push(`${stylist.name} doesn't offer all of these services.`);
     const clash = data.appointments.filter((a) => a.staffId === staffId).some((a) =>
@@ -398,9 +401,9 @@ export default function BookingSheet({
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className={label}>
-                  Open times{serviceIds.length ? ` for ${duration(preview?.plan.totalMinutes ?? 0) || "these services"}` : ""} ({tzAbbrev(isDateStr(date) ? zonedToUtc(date, 12 * 60, tz) : new Date(), tz)})
+                  Open times{serviceIds.length ? ` for ${duration(preview?.plan.totalMinutes ?? 0) || "these services"}` : ""} ({tzAbbrev(isDateStr(date) ? zonedToUtc(date, 12 * 60, tz) : new Date(), view)})
                 </span>
-                {slots?.hours && <span className="text-xs text-muted">{stylist ? `${stylist.name.split(" ")[0]}'s` : "Your"} hours: {formatSlot(date, parseHHMM(slots.hours[0]), tz).replace(/\s[A-Z]{2,5}$/, "")} – {formatSlot(date, parseHHMM(slots.hours[1]), tz).replace(/\s[A-Z]{2,5}$/, "")}</span>}
+                {slots?.hours && <span className="text-xs text-muted">{stylist ? `${stylist.name.split(" ")[0]}'s` : "Your"} hours: {formatClock(zonedToUtc(date, parseHHMM(slots.hours[0]), tz), view)} – {formatClock(zonedToUtc(date, parseHHMM(slots.hours[1]), tz), view)}</span>}
               </div>
               {loadingSlots && (inboxThreadId || !slots) ? (
                 <p className="text-sm text-muted">Finding open times…</p>
@@ -417,7 +420,7 @@ export default function BookingSheet({
                       onClick={() => { setTime(t); setCustom(false); }}
                       className={`rounded-full border px-3 py-1.5 text-sm tabular-nums ${time === t && !custom ? "border-accent bg-accent text-on-accent" : "border-line hover:bg-background"}`}
                     >
-                      {formatSlot(date, parseHHMM(t), tz).replace(/\s[A-Z]{2,5}$/, "")}
+                      {formatClock(zonedToUtc(date, parseHHMM(t), tz), view)}
                     </button>
                   ))}
                   {!showAll && slots.times.length > 16 && (
@@ -436,7 +439,7 @@ export default function BookingSheet({
               </button>}
               {!inboxThreadId && (custom || (!!time && !timeIsOpen && !loadingSlots)) && (
                 <label className="block max-w-xs space-y-1">
-                  <span className="text-sm text-muted">Start time</span>
+                  <span className="text-sm text-muted">Start time{view !== tz ? ` (salon time, ${tzAbbrev(isDateStr(date) ? zonedToUtc(date, 12 * 60, tz) : new Date(), tz)})` : ""}</span>
                   <input type="time" step={300} className={input} value={time} onChange={(e) => { setTime(e.target.value); setCustom(true); }} />
                   {!data.can.override && <span className="block text-xs text-muted">Your access only allows open times.</span>}
                 </label>
@@ -448,11 +451,11 @@ export default function BookingSheet({
           {preview && (
             <section className="space-y-3 rounded-xl border border-line p-4">
               <p className="font-semibold">
-                {formatTimeRange(preview.plan.start, preview.plan.end, tz)} · {duration(preview.plan.totalMinutes)}
+                {formatTimeRange(preview.plan.start, preview.plan.end, view)} · {duration(preview.plan.totalMinutes)}
               </p>
               {preview.plan.openGaps.length > 0 && (
                 <p className="text-sm text-muted">
-                  Open while processing: {preview.plan.openGaps.map((g) => formatTimeRange(g.start, g.end, tz)).join(", ")}
+                  Open while processing: {preview.plan.openGaps.map((g) => formatTimeRange(g.start, g.end, view)).join(", ")}
                 </p>
               )}
               <ul className="divide-y divide-line text-sm">

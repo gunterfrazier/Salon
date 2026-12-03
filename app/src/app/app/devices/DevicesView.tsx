@@ -9,7 +9,7 @@ const input = "w-full rounded-lg border border-line bg-background px-3 py-2.5 te
 const btn = "rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-background disabled:opacity-60";
 const primary = "rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background disabled:opacity-60";
 
-export default function DevicesView({ devices }: { devices: { id: string; name: string; mode: string; paired: string; seen: string; revoked: boolean }[] }) {
+export default function DevicesView({ devices }: { devices: { id: string; name: string; mode: string; paired: React.ReactNode; seen: React.ReactNode; revoked: boolean }[] }) {
   const [pending, start] = useTransition();
   const [form, setForm] = useState({ name: "", mode: "check_in", exitPin: "" });
   const [msg, setMsg] = useState<string | null>(null);

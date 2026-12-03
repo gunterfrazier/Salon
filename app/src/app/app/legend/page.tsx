@@ -4,7 +4,7 @@ import { bookingAlert, type BookingAlert } from "@/lib/policy/flags";
 import type { PolicySettings } from "@/lib/policy/types";
 import { planAppointment } from "@/lib/schedule/plan";
 import { servicesByKey as services } from "@/lib/menu";
-import { formatDateTime, formatTime } from "@/lib/time/zone";
+import When from "@/components/When";
 import { PHASE_CHART, STATUS_CHART, type StatusKey } from "@/lib/ui/status-colors";
 
 export const metadata = { title: "Color Chart" };
@@ -42,7 +42,6 @@ const sampleAlerts: { status: StatusKey; alert: BookingAlert }[] = [
 
 const start = d("2026-11-28T15:00:00Z");
 const plan = planAppointment(start, [services.all_over_color, services.olaplex]);
-const t = (x: Date) => formatTime(x, TZ);
 
 export default function LegendPage() {
   const families = ["violation", "warning", "money", "action", "info"] as const;
@@ -81,7 +80,7 @@ export default function LegendPage() {
                   {alert.history.map((h) => (
                     <li key={h.flag.id}>
                       {h.flag.type === "no_show" ? "No-show" : "Late cancellation"} —{" "}
-                      {formatDateTime(h.flag.appointmentStart, TZ)}
+                      <When at={h.flag.appointmentStart} tz={TZ} as="datetime" />
                       {h.flag.appointmentSummary ? ` · ${h.flag.appointmentSummary}` : ""}
                       {h.flag.feeCharged ? ` · $${(h.flag.feeCharged / 100).toFixed(2)} charged` : ""}
                       {" · "}
@@ -98,7 +97,7 @@ export default function LegendPage() {
       <section>
         <h2 className="text-lg font-semibold mb-3">Calendar block (sample stacked appointment)</h2>
         <p className="text-sm text-muted mb-3">
-          {plan.lines.map((l) => l.name).join(" + ")} · {t(plan.start)}–{t(plan.end)} · {plan.totalMinutes} min · est. ${(plan.estimatedTotal / 100).toFixed(2)}{plan.priceMayVary ? "+" : ""}
+          {plan.lines.map((l) => l.name).join(" + ")} · <When at={plan.start} end={plan.end} tz={TZ} as="range" /> · {plan.totalMinutes} min · est. ${(plan.estimatedTotal / 100).toFixed(2)}{plan.priceMayVary ? "+" : ""}
         </p>
         <div className="rounded-lg border-2 border-line bg-surface overflow-hidden">
           <div className="flex flex-wrap items-center gap-2 p-3 border-b border-line">
@@ -114,7 +113,7 @@ export default function LegendPage() {
                 style={{ minHeight: `${Math.max(28, ((g.end.getTime() - g.start.getTime()) / 60000) * 0.6)}px`, alignItems: "center" }}
               >
                 <span>{l.name} · {PHASE_CHART.find((p) => p.key === g.phase)!.label}</span>
-                <span className="text-muted tabular-nums whitespace-nowrap">{t(g.start)}–{t(g.end)}</span>
+                <span className="text-muted tabular-nums whitespace-nowrap"><When at={g.start} end={g.end} tz={TZ} as="range" /></span>
               </div>
             )),
           )}

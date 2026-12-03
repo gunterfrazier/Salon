@@ -1,4 +1,5 @@
 import { StaffShell } from "@/components/StaffShell";
+import When from "@/components/When";
 import { requirePermission } from "@/lib/context";
 import { mediaUrl } from "@/lib/media";
 import { cleanControl } from "@/lib/screens/playback";
@@ -21,14 +22,13 @@ export default async function ScreensPage() {
     ctx.supabase.from("screen_devices").select("screen_id,last_seen").eq("business_id", ctx.business.id),
   ]);
   const checkedAt = new Date().getTime();
-  const timeFormat = new Intl.DateTimeFormat("en-US", { timeZone: ctx.business.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const tvs = (id: string) => {
     const mine = (devices ?? []).filter((d) => d.screen_id === id);
     const lastTime = Math.max(0, ...mine.flatMap((d) => d.last_seen ? [Date.parse(d.last_seen)] : []));
     return {
       total: mine.length,
       on: mine.filter((d) => d.last_seen && checkedAt - Date.parse(d.last_seen) < 5 * 60_000).length,
-      lastSeen: lastTime > 0 ? timeFormat.format(lastTime) : null,
+      lastSeen: lastTime > 0 ? <When at={new Date(lastTime).toISOString()} tz={ctx.business.timezone} as="datetime" year={false} /> : null,
     };
   };
   const owners = new Map(((staff ?? []) as (StationOwner & { color: string | null })[]).map((m, i) => [m.id, { name: m.display_name, color: m.color ?? STYLIST_COLORS[i % STYLIST_COLORS.length], current: takesClients(m) }]));

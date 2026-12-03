@@ -6,7 +6,8 @@ import SearchControls from "@/components/SearchControls";
 import type { SearchCriteria } from "@/lib/booking/search";
 import type { SalonResult } from "@/lib/discovery/openings";
 import { money } from "@/lib/format";
-import { formatDay, formatMinutes, toHHMM, tzAbbrev, zonedToUtc } from "@/lib/time/zone";
+import { formatDay, formatTime, toHHMM, wallParts, zonedToUtc } from "@/lib/time/zone";
+import { useViewerZone } from "@/lib/time/viewer";
 import { searchArea, type AreaSearch } from "./actions";
 
 const input = "min-h-11 w-full min-w-0 rounded-xl border border-muted bg-background px-3 py-2.5 text-base placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2";
@@ -113,6 +114,7 @@ function Results({ res, service }: { res: Extract<AreaSearch, { ok: true }>; ser
 
 export function OpeningsCard({ r }: { r: SalonResult }) {
   const tz = r.salon.timezone;
+  const view = useViewerZone(tz);
   const svc = r.services.map((s) => s.id).join(",");
   const price = r.services.reduce((n, s) => n + s.priceCents, 0);
   const plus = r.services.some((s) => s.priceType === "starting_at");
@@ -129,7 +131,7 @@ export function OpeningsCard({ r }: { r: SalonResult }) {
       <div className="mt-2 flex flex-wrap gap-2">
         {r.openings.map((o) => (
           <Link key={`${o.date}${o.minutes}`} href={href(o.date, o.minutes)} className="rounded-lg border border-line px-3 py-2 text-sm hover:bg-background">
-            {formatDay(o.date, { weekday: "short", month: "short", day: "numeric" })} · {formatMinutes(o.minutes)} {tzAbbrev(zonedToUtc(o.date, o.minutes, tz), tz)}
+            {formatDay(wallParts(zonedToUtc(o.date, o.minutes, tz), view).date, { weekday: "short", month: "short", day: "numeric" })} · {formatTime(zonedToUtc(o.date, o.minutes, tz), view)}
           </Link>
         ))}
       </div>

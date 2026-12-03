@@ -7,6 +7,7 @@ import { hoursFor } from "@/lib/staff/stylists";
 import { settleCancel } from "@/lib/checkout/settle";
 import { phoneKey } from "@/lib/clients/import";
 import { whoAmI } from "@/lib/auth/whoami";
+import { cleanZone } from "@/lib/time/zones";
 import { parseRange } from "@/lib/data/calendar";
 import { loadClosedChecker, loadPublicBusiness } from "@/lib/data/public-booking";
 import { loadBusyRange } from "@/lib/data/schedule";
@@ -123,6 +124,14 @@ export async function portalMove(appointmentId: string, date: string, time: stri
   await notifyAppointment(own.a.business_id, own.a.id, "moved", undefined, { byClient: true });
   revalidatePath("/app/me");
   return { ok: true };
+}
+
+/** The client's device time zone, so their texts and emails show times where they are. */
+export async function saveMyZone(zone: string): Promise<void> {
+  const z = cleanZone(zone);
+  const who = await whoAmI().catch(() => null);
+  if (!z || !who || who.kind !== "customer" || !who.links.length) return;
+  await createAdminClient().from("clients").update({ timezone: z }).in("id", who.links.map((l) => l.clientId)).or(`timezone.is.null,timezone.neq.${z}`);
 }
 
 export async function portalUpdateContact(phone: string, smsOptIn: boolean, quiet = false): Promise<Result> {

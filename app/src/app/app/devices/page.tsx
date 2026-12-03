@@ -1,4 +1,5 @@
 import { StaffShell } from "@/components/StaffShell";
+import When from "@/components/When";
 import { requirePermission } from "@/lib/context";
 import { KIOSK_MODES, type KioskMode } from "@/lib/kiosk/device";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -12,7 +13,7 @@ export default async function DevicesPage() {
   const ctx = await requirePermission(["settings.salon", "time.manage"]);
   const { data } = await createAdminClient().from("kiosk_devices").select("id,name,mode,paired_at,last_seen_at,revoked_at")
     .eq("business_id", ctx.business.id).order("paired_at", { ascending: false }).limit(50);
-  const when = (iso: string | null) => (iso ? new Intl.DateTimeFormat("en-US", { timeZone: ctx.business.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso)) : "never");
+  const when = (iso: string | null) => (iso ? <When at={iso} tz={ctx.business.timezone} as="datetime" year={false} /> : "never");
   return (
     <StaffShell current="/app/devices">
       <DevicesView devices={(data ?? []).map((d) => ({

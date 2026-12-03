@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { answerText, flagsFrom, type Answers, type FormField } from "@/lib/forms/model";
 import { startForm, voidForm } from "./forms-actions";
+import { useViewerZone } from "@/lib/time/viewer";
+import { formatDateTime } from "@/lib/time/zone";
 
 export interface ClientFormItem {
   id: string;
@@ -66,12 +68,13 @@ export default function ClientForms({ clientId, forms, templates, canEdit, tz }:
 function FormRow({ f, clientId, canEdit, tz }: { f: ClientFormItem; clientId: string; canEdit: boolean; tz: string }) {
   const [copied, setCopied] = useState(false);
   const [pending, start] = useTransition();
+  const view = useViewerZone(tz);
   if (f.status === "pending") {
     const link = `${typeof window === "undefined" ? "" : window.location.origin}/f/${f.token}`;
     return (
       <li className="flex flex-wrap items-center justify-between gap-2 py-2">
         <span>
-          <span className="font-medium">{f.title}</span> <span className="text-sm text-muted">· waiting since {day(f.createdAt, tz)}</span>
+          <span className="font-medium">{f.title}</span> <span className="text-sm text-muted">· waiting since {day(f.createdAt, view)}</span>
         </span>
         {canEdit && (
           <span className="flex flex-wrap gap-2">
@@ -87,7 +90,7 @@ function FormRow({ f, clientId, canEdit, tz }: { f: ClientFormItem; clientId: st
     <li className="py-2">
       <details>
         <summary className="cursor-pointer">
-          <span className="font-medium">{f.title}</span> <span className="text-sm text-muted">· filled in {day(f.completedAt!, tz)}</span>
+          <span className="font-medium">{f.title}</span> <span className="text-sm text-muted">· filled in {day(f.completedAt!, view)}</span>
         </summary>
         <dl className="mt-2 space-y-2 text-sm">
           {f.fields.map((q) =>
@@ -106,7 +109,7 @@ function FormRow({ f, clientId, canEdit, tz }: { f: ClientFormItem; clientId: st
             <svg viewBox="0 0 600 200" className="h-24 w-full max-w-sm rounded border border-line bg-white" role="img" aria-label={`Signature of ${f.signature.name}`}>
               <path d={f.signature.path} fill="none" stroke="#111" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <figcaption className="text-sm text-muted">Signed by {f.signature.name}, {new Date(f.completedAt!).toLocaleString("en-US", { timeZone: tz, dateStyle: "medium", timeStyle: "short" })}</figcaption>
+            <figcaption className="text-sm text-muted">Signed by {f.signature.name}, {formatDateTime(new Date(f.completedAt!), view)}</figcaption>
           </figure>
         )}
         <button className={`${btn} mt-2 print:hidden`} onClick={() => window.print()}>Print</button>

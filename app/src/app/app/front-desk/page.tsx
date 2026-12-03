@@ -7,7 +7,8 @@ import { unreadCount } from "@/lib/inbox/server";
 import { posData } from "@/lib/sell/pos";
 import { toStylists } from "@/lib/staff/stylists";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { addDays, formatDay, formatTime, isDateStr, todayIn, zonedToUtc } from "@/lib/time/zone";
+import { addDays, formatDay, isDateStr, todayIn, zonedToUtc } from "@/lib/time/zone";
+import When from "@/components/When";
 import SellView from "../sell/SellView";
 import { CheckInButton, CheckoutTabs } from "./DeskParts";
 
@@ -120,7 +121,7 @@ export default async function FrontDeskPage({ searchParams }: { searchParams: Pr
                   const upcoming = ["booked", "confirmed"].includes(r.status);
                   return (
                     <li key={r.id} className={`flex flex-wrap items-center gap-3 py-3 ${["completed", "no_show"].includes(r.status) ? "opacity-60" : ""}`}>
-                      <span className="w-20 shrink-0 text-sm tabular-nums">{formatTime(new Date(r.start_at), tz)}<span className="block text-xs text-muted">{formatTime(new Date(r.end_at), tz)}</span></span>
+                      <span className="w-20 shrink-0 text-sm tabular-nums"><When at={r.start_at} tz={tz} /><span className="block text-xs text-muted"><When at={r.end_at} tz={tz} /></span></span>
                       <span aria-hidden className="h-10 w-1 shrink-0 rounded-full" style={{ background: s?.color ?? "currentColor" }} />
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold wrap-anywhere">{who(r)}</p>

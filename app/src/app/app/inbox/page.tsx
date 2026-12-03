@@ -1,4 +1,5 @@
 import Link from "next/link";
+import When from "@/components/When";
 import { StaffShell } from "@/components/StaffShell";
 import { openAIConfig } from "@/lib/ai/openai";
 import { pilotEnabled } from "@/lib/ai/pilot";
@@ -49,7 +50,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const { data: chat } = tab === "team"
     ? await db.from("team_messages").select("id,author_staff_id,body,created_at").eq("business_id", ctx.business.id).eq("channel", "general").order("created_at", { ascending: false }).limit(100)
     : { data: null };
-  const when = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: ctx.business.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const when = (iso: string) => <When at={iso} tz={ctx.business.timezone} as="datetime" year={false} />;
   const tabLink = (active: boolean) => `rounded-full px-4 py-2 text-sm font-semibold ${active ? "bg-foreground text-background" : "border border-line"}`;
 
   return (

@@ -140,6 +140,7 @@ export const PLACEHOLDERS: Record<string, string> = {
   total: "Receipt total",
   details: "Receipt lines: services, tip, paid",
   manage_link: "Link to change or cancel",
+  calendar_link: "Link to add the appointment to the client's phone or computer calendar",
   book_link: "Online booking link",
   review_link: "Review page link",
   weeks: "Weeks since last visit",

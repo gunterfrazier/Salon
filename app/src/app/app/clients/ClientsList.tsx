@@ -1,5 +1,6 @@
 "use client";
 
+import { useViewerZone } from "@/lib/time/viewer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
@@ -38,7 +39,8 @@ export default function ClientsList({ clients, timezone, canCleanup = false }: {
 
   const shown = useMemo(() => filterClients(clients, query, filter, now ?? new Date(0)), [clients, query, filter, now]);
   const count = (f: ClientFilter) => clients.filter((c) => matchesFilter(c, f, now ?? new Date(0))).length;
-  const date = (iso: string | null) => (iso ? formatDateTime(new Date(iso), timezone) : "—");
+  const view = useViewerZone(timezone);
+  const date = (iso: string | null) => (iso ? formatDateTime(new Date(iso), view) : "—");
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6">

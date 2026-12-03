@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { denied, getContext } from "@/lib/context";
 import { holidayDate, mergeHolidays, PRESET_HOLIDAYS, type HolidayDate, type HolidayRule } from "@/lib/schedule/holidays";
 import { addDays, isDateStr, parseHHMM, zonedToUtc } from "@/lib/time/zone";
+import { cleanZone } from "@/lib/time/zones";
+import { recordAudit } from "@/lib/audit/audit";
 
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -118,6 +120,22 @@ export async function deleteTimeOff(id: string): Promise<Result> {
   const { data, error } = await ctx.supabase.from("time_off").delete().eq("id", id).eq("business_id", ctx.business.id).select("id");
   if (error) return { ok: false, error: error.message };
   if (!data?.length) return { ok: false, error: "Not found." };
+  done();
+  return { ok: true };
+}
+
+/** The zone the salon's hours, days and reports run on. Clients still see times in their own zone. */
+export async function saveSalonZone(zone: string): Promise<Result> {
+  const ctx = await getContext();
+  const no = denied(ctx, "settings.schedule");
+  if (no) return no;
+  const tz = cleanZone(zone);
+  if (!tz) return { ok: false, error: "Pick a time zone from the list." };
+  if (tz === ctx.business.timezone) return { ok: true };
+  const { error } = await ctx.supabase.from("businesses").update({ timezone: tz }).eq("id", ctx.business.id);
+  if (error) return { ok: false, error: "Couldn't save. Try again." };
+  await recordAudit(ctx.supabase, { businessId: ctx.business.id, actorStaffId: ctx.staff.id, actorUserId: ctx.user.id, action: "timezone.changed", subjectType: "business", subjectId: ctx.business.id, before: { timezone: ctx.business.timezone }, after: { timezone: tz }, reason: "Settings → Schedule" });
+  revalidatePath("/app", "layout");
   done();
   return { ok: true };
 }

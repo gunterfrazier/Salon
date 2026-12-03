@@ -32,11 +32,12 @@ export default async function ClosePage({ searchParams }: { searchParams: Promis
       <CloseView
         day={day} today={today} prev={addDays(day, -1)} next={day < today ? addDays(day, 1) : null}
         summary={summary}
+        tz={tz}
         closed={closed ? {
           opening: closed.opening_cents as number, cashNet: closed.cash_net_cents as number, counted: closed.counted_cents as number,
           variance: closed.variance_cents as number, note: closed.note as string | null,
           by: closed.closed_by ? names.get(closed.closed_by as string) ?? "Former team member" : "Someone",
-          at: new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(closed.closed_at as string)),
+          at: closed.closed_at as string,
         } : null}
         recent={(recent ?? []).map((r) => ({ day: r.day as string, variance: r.variance_cents as number }))}
       />

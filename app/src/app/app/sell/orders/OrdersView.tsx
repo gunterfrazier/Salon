@@ -5,7 +5,8 @@ import { money } from "@/lib/format";
 import type { StaffOrder } from "@/lib/store/server";
 import { cancelOrder, completePickup, markReady, markShipped } from "./actions";
 
-type Order = StaffOrder & { created: string; expires: string };
+/** `created`/`expires` are rendered times (shown in the viewer's zone). */
+type Order = StaffOrder & { created: React.ReactNode; expires: React.ReactNode };
 const btn = "rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-background disabled:opacity-60";
 const primary = "rounded-lg bg-foreground px-3 py-2 text-sm font-semibold text-background disabled:opacity-60";
 const STATUS: Record<StaffOrder["status"], string> = { reserved: "New", ready: "Ready for pickup", picked_up: "Picked up", shipped: "Shipped", cancelled: "Cancelled" };

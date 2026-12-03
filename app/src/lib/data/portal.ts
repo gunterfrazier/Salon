@@ -8,6 +8,9 @@ import type { StoredMethods } from "../payments/settings";
 
 const OPEN = ["pending", "booked", "confirmed", "checked_in"];
 
+import type { CalendarLink } from "@/components/AddToCalendar";
+import { salonAddress } from "@/lib/calendar/event";
+
 export interface PortalAppt {
   id: string;
   start: string;
@@ -23,6 +26,8 @@ export interface PortalAppt {
   canChange: boolean;
   /** Cancelling now counts as a late cancellation. */
   lateCancel: boolean;
+  /** For "Add to calendar". */
+  calendar: CalendarLink;
 }
 
 export interface PortalData {
@@ -39,11 +44,11 @@ export interface PortalData {
 export async function loadPortal(clientId: string, businessId: string, now = new Date()): Promise<PortalData | null> {
   const db = createAdminClient();
   const [{ data: b }, { data: c }, { data: appts }, { data: bal }, { data: owner }] = await Promise.all([
-    db.from("businesses").select("id,slug,name,timezone,phone,policy_settings,payment_methods").eq("id", businessId).single(),
+    db.from("businesses").select("id,slug,name,timezone,phone,street,city,state,zip,policy_settings,payment_methods").eq("id", businessId).single(),
     db.from("clients").select("id,first_name,last_name,phone,email,sms_opt_in,preferences").eq("id", clientId).eq("business_id", businessId).single(),
     db
       .from("appointments")
-      .select("id,start_at,end_at,status,deposit_required_cents,appointment_services(sort,service_id,price_quoted_cents,services(name)),payments(kind,amount_cents,status)")
+      .select("id,start_at,end_at,status,deposit_required_cents,calendar_token,appointment_services(sort,service_id,price_quoted_cents,services(name)),payments(kind,amount_cents,status)")
       .eq("business_id", businessId)
       .eq("client_id", clientId)
       .order("start_at", { ascending: false })
@@ -55,7 +60,7 @@ export async function loadPortal(clientId: string, businessId: string, now = new
   const policy = b.policy_settings as PolicySettings;
 
   type Row = {
-    id: string; start_at: string; end_at: string; status: string; deposit_required_cents: number;
+    id: string; start_at: string; end_at: string; status: string; deposit_required_cents: number; calendar_token?: string | null;
     appointment_services: { sort: number; service_id: string; price_quoted_cents: number; services: { name: string } | null }[];
     payments: { kind: string; amount_cents: number; status: string }[];
   };
@@ -85,6 +90,15 @@ export async function loadPortal(clientId: string, businessId: string, now = new
         payWith: due > 0 ? payLine(b.payment_methods as StoredMethods, due, `Deposit ${c.first_name}`) : null,
         canChange: !late && a.status !== "checked_in",
         lateCancel: late,
+        calendar: {
+          uid: `${a.id}@chairvana.app`,
+          start: new Date(a.start_at).toISOString(),
+          end: new Date(a.end_at).toISOString(),
+          title: `${s.services.map((x) => x.name).join(", ")} at ${b.name}`,
+          location: salonAddress(b),
+          details: [s.services.map((x) => x.name).join(", "), b.phone ? `Salon: ${b.phone}` : null].filter(Boolean).join("\n"),
+          file: a.calendar_token ? `/c/${a.calendar_token}` : null,
+        },
       };
     });
   const past = rows

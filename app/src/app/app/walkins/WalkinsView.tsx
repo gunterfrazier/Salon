@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import type { WalkinSettings } from "@/lib/walkins/engine";
 import type { LineView } from "@/lib/walkins/server";
+import { useViewerZone } from "@/lib/time/viewer";
+import { formatTime } from "@/lib/time/zone";
 import { addWalkin, leaveLine, saveWalkinSettings, startWalk } from "./actions";
 
 type View = Omit<LineView, "prediction"> & { prediction?: undefined };
@@ -14,7 +16,8 @@ type Result = { ok: true; text: string } | { ok: false; error: string };
 const input = "w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base";
 const btn = "staff-control";
 
-export default function WalkinsView({ view, menu, team, canSetUp }: { view: View; menu: { id: string; name: string }[]; team: { id: string; name: string; commission: boolean }[]; canSetUp: boolean }) {
+export default function WalkinsView({ view, menu, team, canSetUp, tz }: { view: View; menu: { id: string; name: string }[]; team: { id: string; name: string; commission: boolean }[]; canSetUp: boolean; tz: string }) {
+  const zone = useViewerZone(tz);
   const router = useRouter();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -128,7 +131,7 @@ export default function WalkinsView({ view, menu, team, canSetUp }: { view: View
               <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
                 {view.inChair.map((w) => (
                   <li key={w.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-                    <span>{w.name}<span className="block text-xs text-muted">with {w.staffName ?? "—"} since {new Date(w.startedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</span></span>
+                    <span>{w.name}<span className="block text-xs text-muted">with {w.staffName ?? "—"} since {formatTime(new Date(w.startedAt), zone)}</span></span>
                     <Link className={btn} href="/app/today">Check out in Today</Link>
                   </li>
                 ))}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import When from "@/components/When";
 import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { MANUAL_METHODS } from "@/lib/data/calendar";
@@ -20,7 +21,7 @@ export default async function OrdersPage() {
     db.from("businesses").select("slug").eq("id", ctx.business.id).single(),
   ]);
   const enabled = new Set(mergeMethods(ctx.business.payment_methods).filter((m) => m.enabled).map((m) => m.key));
-  const when = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: ctx.business.timezone, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+  const when = (iso: string) => <When at={iso} tz={ctx.business.timezone} as="datetime" year={false} />;
   return (
     <StaffShell current="/app/sell" feature="storefront">
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-4">

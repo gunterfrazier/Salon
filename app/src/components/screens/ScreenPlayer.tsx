@@ -11,12 +11,20 @@ import { jumpControl, NO_CONTROL, pauseControl, playControl, playPosition, type 
 import { DEFAULT_STAGE, SLIDES, type ScreenSettings, type SidePanel, type Slide } from "@/lib/screens/slides";
 import { themeFontVars } from "@/lib/screens/fonts";
 import { backgroundCss, cleanLook, themeByKey, themeVars } from "@/lib/screens/themes";
-import { formatDay, formatTime, type DateStr } from "@/lib/time/zone";
+import { formatClock, formatDay, tzAbbrev, zonedToUtc, type DateStr } from "@/lib/time/zone";
+import { useViewerZone } from "@/lib/time/viewer";
 import ClientCard, { type ClientCardApi } from "./ClientCard";
 import ColorWheel from "./ColorWheel";
 import { SalonLogo } from "@/components/SalonLogo";
 
-const time = (iso: string, tz: string) => formatTime(new Date(iso), tz).replace(/\s[A-Z]{2,5}$/, "");
+/** Clock time in `zone` (the TV's own); the zone is shown once per screen (header clock or slide subtitle). */
+const time = (iso: string, zone: string) => formatClock(new Date(iso), zone);
+
+/** The TV's own zone for showing times (days and bookings stay in the salon's zone), and its abbreviation today. */
+function useTvZone(data: ScreenData) {
+  const view = useViewerZone(data.salon.tz);
+  return { view, abbr: tzAbbrev(zonedToUtc(data.salon.today, 12 * 60, data.salon.tz), view) };
+}
 const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
 
 /**
@@ -112,7 +120,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       setControl((c) => (c.pausedAt ? c : { ...c, shift: c.shift - held }));
     }
   }, []);
-  const tz = data.salon.tz;
+  const { view } = useTvZone(data);
   const seconds = slides.map((s) => s.seconds);
   const pos = now ? playPosition(seconds, now.getTime() + offset, busyAt !== null ? { ...control, pausedAt: control.pausedAt ?? busyAt } : control) : { index: 0, lap: 0, remaining: 0, elapsed: 0 };
   const index = pos.index;
@@ -275,7 +283,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
               <p className="mt-1 text-sm text-muted @2xl:text-lg">{formatDay(data.salon.today, { weekday: "long", month: "long", day: "numeric" })}</p>
             </div>
           </div>
-          <p className="shrink-0 font-mono text-2xl tabular-nums @2xl:text-5xl" aria-live="off">{now ? time(now.toISOString(), tz) : ""}</p>
+          <p className="shrink-0 font-mono text-2xl tabular-nums @2xl:text-5xl" aria-live="off">{now ? <>{time(now.toISOString(), view)} <span className="text-base text-muted @2xl:text-2xl">{tzAbbrev(now, view)}</span></> : ""}</p>
         </header>
       )}
 
@@ -298,7 +306,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       </main>
       {hasSide && (
         <aside className={`flex shrink-0 flex-col justify-center overflow-hidden rounded-3xl border border-line p-5 @2xl:p-6 ${portrait ? "w-full" : "w-[27%] min-w-56"} ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
-          <SideView kind={stage.side} data={data} tz={tz} />
+          <SideView kind={stage.side} data={data} />
         </aside>
       )}
       </div>
@@ -366,7 +374,8 @@ const MOTION_CSS = `
 `;
 
 /** The panel that stays up beside the slides. */
-function SideView({ kind, data, tz }: { kind: SidePanel; data: ScreenData; tz: string }) {
+function SideView({ kind, data }: { kind: SidePanel; data: ScreenData }) {
+  const { view, abbr } = useTvZone(data);
   switch (kind) {
     case "walkins": {
       const w = data.walkins;
@@ -393,13 +402,13 @@ function SideView({ kind, data, tz }: { kind: SidePanel; data: ScreenData; tz: s
       const list = (data.openings ?? []).slice(0, 4);
       return (
         <div className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-muted">Open today</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.14em] text-muted">Open today · {abbr}</p>
           {list.length ? (
             <ul className="space-y-2 text-xl">
               {list.map((o) => (
                 <li key={`${o.stylist}${o.start}`} className="flex justify-between gap-3 border-b border-line pb-1.5">
                   <span className="truncate">{o.stylist}</span>
-                  <span className="font-mono">{time(o.start, tz)}</span>
+                  <span className="font-mono">{time(o.start, view)}</span>
                 </li>
               ))}
             </ul>
@@ -460,7 +469,7 @@ export function SlideFrame({ className = "", ...props }: SlideViewProps & { clas
 
 function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMediaError }: SlideViewProps) {
   const fit = useContext(FitContext);
-  const tz = data.salon.tz;
+  const { view, abbr } = useTvZone(data);
   const firstName = (id?: string) => (id ? data.stylists.find((s) => s.id === id)?.name.split(" ")[0] : undefined);
   switch (slide.type) {
     case "hours": {
@@ -590,13 +599,13 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       const list = data.openings ?? [];
       return (
         <div>
-          <Title sub={list.length ? "Ask at the front desk, or scan to book." : undefined}>Open today</Title>
+          <Title sub={list.length ? `Times in ${abbr}. Ask at the front desk, or scan to book.` : undefined}>Open today</Title>
           {list.length ? (
             <ul className="space-y-3 text-2xl @2xl:text-3xl">
               {list.slice(0, 8).map((o) => (
                 <li key={`${o.stylist}${o.start}`} className="flex justify-between gap-4 border-b border-line pb-2">
                   <span>{o.stylist}</span>
-                  <span className="font-mono">{time(o.start, tz)} <span className="text-lg text-muted">· {hm(o.minutes)} open</span></span>
+                  <span className="font-mono">{time(o.start, view)} <span className="text-lg text-muted">· {hm(o.minutes)} open</span></span>
                 </li>
               ))}
             </ul>
@@ -627,6 +636,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       if (!cols.length || cols.every((c) => c.rows.every((r) => r.state === "done"))) return <NextUp line={b.next} />;
       return (
         <div className="grid gap-4 @3xl:grid-cols-2 @7xl:grid-cols-3">
+          <p className="col-span-full text-lg text-muted">Times in {abbr}</p>
           {cols.map((c) => (
             <article key={c.staffId} className="rounded-2xl border border-line p-4">
               <h2 className="font-display text-3xl">{c.stylist}</h2>
@@ -634,7 +644,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
                 {c.rows.filter((r) => r.state !== "done").map((r) => (
                   <li key={r.id} className={`rounded-xl border px-4 py-3 ${r.state === "now" ? "border-accent bg-accent text-on-accent" : r.state === "here" ? "border-accent" : "border-line"}`}>
                     <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-mono text-xl">{time(r.start, tz)}</span>
+                      <span className="font-mono text-xl">{time(r.start, view)}</span>
                       <span className="text-sm font-semibold uppercase tracking-wide">{r.state === "now" ? "In the chair" : r.state === "here" ? "Checked in" : r.state === "next" ? "Next" : ""}</span>
                     </div>
                     <p className="text-2xl">{r.name}</p>
@@ -654,12 +664,12 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       const live = appts.filter((a) => a.status !== "completed" && Date.parse(a.end) > (now?.getTime() ?? 0));
       return (
         <div>
-          <Title sub={`${appts.length} appointment${appts.length === 1 ? "" : "s"} today${live.length !== appts.length ? `, ${live.length} still to go` : ""}`}>{slide.title ?? (firstName(slide.staffId) ? `${firstName(slide.staffId)}'s day` : "Today's schedule")}</Title>
+          <Title sub={`${appts.length} appointment${appts.length === 1 ? "" : "s"} today${live.length !== appts.length ? `, ${live.length} still to go` : ""} · times in ${abbr}`}>{slide.title ?? (firstName(slide.staffId) ? `${firstName(slide.staffId)}'s day` : "Today's schedule")}</Title>
           {live.length ? (
             <ul className="divide-y divide-line">
               {live.map((a) => (
                 <li key={a.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 @2xl:grid-cols-[8rem_1fr_auto]">
-                  <span className="font-mono text-xl">{time(a.start, tz)}</span>
+                  <span className="font-mono text-xl">{time(a.start, view)}</span>
                   <span>
                     <span className="block text-2xl">{a.name}{a.quiet && <span className="ml-2 align-middle text-base text-muted">☾ quiet</span>}</span>
                     <span className="block text-lg text-muted">{a.services.join(" + ")}{data.stylists.length > 1 && !slide.staffId ? ` · ${firstName(a.staffId)}` : ""}</span>
@@ -872,7 +882,7 @@ const PAGE_SECONDS = 8;
  */
 function DaysBreakdown({ data, staffId, seconds, elapsed, lap, title }: { data: ScreenData; staffId?: string; seconds: number; elapsed: number; lap: number; title: string }) {
   const fit = useContext(FitContext);
-  const tz = data.salon.tz;
+  const { view, abbr } = useTvZone(data);
   const today = data.salon.today;
   const source = data.week ?? data.month?.days.filter((d) => d.date >= today).slice(0, 7) ?? [];
   const apptsFor = (date: DateStr) => {
@@ -893,7 +903,7 @@ function DaysBreakdown({ data, staffId, seconds, elapsed, lap, title }: { data: 
     <div className="flex min-h-0 flex-col">
       <div className="mb-4 flex items-baseline justify-between gap-4">
         <h2 className="font-display text-4xl leading-tight @2xl:text-5xl @7xl:text-6xl">{title}</h2>
-        {pages > 1 && <p className="shrink-0 text-lg tabular-nums text-muted">{page + 1} of {pages}</p>}
+        <p className="shrink-0 text-lg tabular-nums text-muted">Times in {abbr}{pages > 1 ? ` · ${page + 1} of ${pages}` : ""}</p>
       </div>
       <div key={page} className="cv-in-fade grid min-h-0 gap-4" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {shown.map((d) => {
@@ -909,7 +919,7 @@ function DaysBreakdown({ data, staffId, seconds, elapsed, lap, title }: { data: 
                 <ul className="mt-2 divide-y divide-line">
                   {list.map((a) => (
                     <li key={a.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 py-2">
-                      <span className="font-mono text-xl @7xl:text-2xl">{time(a.start, tz)}</span>
+                      <span className="font-mono text-xl @7xl:text-2xl">{time(a.start, view)}</span>
                       <span className="min-w-0">
                         <span className="block truncate text-xl @7xl:text-3xl">{a.name}</span>
                         <span className="block truncate text-base text-muted @7xl:text-xl">{a.services.join(" + ")}{many ? ` · ${who(a.staffId)}` : ""}</span>
@@ -931,7 +941,7 @@ function DaysBreakdown({ data, staffId, seconds, elapsed, lap, title }: { data: 
 
 /** One day's appointments, over the week or month. */
 function DayAppointments({ data, date, summary, staffId, onClose }: { data: ScreenData; date: DateStr; summary: { load: string; freeMinutes: number; closedReason: string | null }; staffId?: string; onClose: () => void }) {
-  const tz = data.salon.tz;
+  const { view, abbr } = useTvZone(data);
   const all = data.days?.[date] ?? [];
   const appts = staffId ? all.filter((a) => a.staffId === staffId) : all;
   const many = data.stylists.length > 1 && !staffId;
@@ -949,7 +959,7 @@ function DayAppointments({ data, date, summary, staffId, onClose }: { data: Scre
           <div>
             <h2 className="font-display text-3xl @2xl:text-4xl">{heading}</h2>
             <p className="mt-1 text-lg text-muted">
-              {summary.load === "closed" ? (summary.closedReason && summary.closedReason !== "Closed" ? `Closed: ${summary.closedReason}` : "Closed") : `${appts.length} booked${summary.freeMinutes >= 30 ? ` · ${hm(summary.freeMinutes)} open` : " · full"}`}
+              {summary.load === "closed" ? (summary.closedReason && summary.closedReason !== "Closed" ? `Closed: ${summary.closedReason}` : "Closed") : `${appts.length} booked${summary.freeMinutes >= 30 ? ` · ${hm(summary.freeMinutes)} open` : " · full"} · times in ${abbr}`}
             </p>
           </div>
           <button type="button" autoFocus onClick={onClose} className="rounded-full border border-line px-4 py-2 text-lg" aria-label="Close">Close</button>
@@ -958,10 +968,10 @@ function DayAppointments({ data, date, summary, staffId, onClose }: { data: Scre
           <ul className="mt-4 divide-y divide-line">
             {appts.map((a) => (
               <li key={a.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 @2xl:grid-cols-[8rem_1fr_auto]">
-                <span className="font-mono text-xl">{time(a.start, tz)}</span>
+                <span className="font-mono text-xl">{time(a.start, view)}</span>
                 <span>
                   <span className="block text-2xl">{a.name}{a.quiet && <span className="ml-2 align-middle text-base text-muted">☾ quiet</span>}</span>
-                  <span className="block text-lg text-muted">{a.services.join(" + ")}{many ? ` · ${who(a.staffId)}` : ""} · until {time(a.end, tz)}</span>
+                  <span className="block text-lg text-muted">{a.services.join(" + ")}{many ? ` · ${who(a.staffId)}` : ""} · until {time(a.end, view)}</span>
                   {a.notes && <span className="block text-base text-muted">Note: {a.notes}</span>}
                 </span>
                 <span className="hidden text-sm font-semibold uppercase tracking-wide @2xl:block">{a.status === "completed" ? "Done" : a.status === "in_service" ? "In the chair" : a.status === "checked_in" ? "Checked in" : a.status === "pending" ? "Deposit due" : ""}</span>

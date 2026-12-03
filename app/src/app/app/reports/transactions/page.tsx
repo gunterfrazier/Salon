@@ -1,10 +1,11 @@
 import Link from "next/link";
+import When from "@/components/When";
 import { StaffShell } from "@/components/StaffShell";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { requirePermission } from "@/lib/context";
 import { loadReportRows } from "@/lib/data/reports";
 import { money } from "@/lib/format";
-import { formatDateTime, todayIn } from "@/lib/time/zone";
+import { todayIn } from "@/lib/time/zone";
 import { parseRange, reportStaff } from "../range";
 import ReportsNav from "../ReportsNav";
 
@@ -44,7 +45,7 @@ export default async function ReportTransactions({ searchParams }: { searchParam
           <table className="w-full min-w-[32rem] text-left text-sm">
             <thead><tr>{["When", "Client", "Record", "Status", "Amount"].map((s) => <th scope="col" key={s} className="p-3 last:text-right">{s}</th>)}</tr></thead>
             <tbody>{rows.slice(-50).reverse().map((row) => <tr key={row.key} className="border-t border-line capitalize">
-              <td className="p-3">{formatDateTime(row.time, ctx.business.timezone)}</td><td className="p-3">{row.client}</td>
+              <td className="p-3"><When at={row.time} tz={ctx.business.timezone} as="datetime" /></td><td className="p-3">{row.client}</td>
               <td className="p-3">{row.label || "Service"}</td><td className="p-3">{row.status.replaceAll("_", " ")}</td>
               <td className="p-3 text-right tabular-nums">{money(row.cents)}</td>
             </tr>)}</tbody>
