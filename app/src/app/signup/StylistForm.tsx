@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { TIMEZONES } from "@/lib/platform/zones";
 import { signUpStylist, type SignupState } from "./actions";
 
-const input = "mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-base";
+const input = "mt-1 w-full rounded-xl border border-line bg-surface px-4 py-3 text-base";
 
 /** Stylist sign-up: their own business now; joining a salon is optional. */
 export default function StylistForm({ code }: { code?: string | null }) {
@@ -47,7 +47,7 @@ export default function StylistForm({ code }: { code?: string | null }) {
       </label>
       <input name="company" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {state.status === "error" && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{state.message}</p>}
-      <button disabled={pending} className="w-full rounded-lg bg-foreground py-3 font-semibold text-background disabled:opacity-60">{pending ? "Setting up…" : "Create my account"}</button>
+      <button disabled={pending} className="booking-continue min-h-11 w-full rounded-xl py-3 font-semibold disabled:opacity-60">{pending ? "Setting up…" : "Create my account"}</button>
       <p className="text-xs text-muted">You can use it right away: clients, calendar and payments. Your public booking page opens once we&rsquo;ve checked your account.</p>
     </form>
   );

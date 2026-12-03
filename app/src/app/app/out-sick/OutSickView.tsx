@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { affectedAppointments, endSickDay, markHandled, markOut, resendOffer } from "./actions";
@@ -14,8 +15,8 @@ export type SickDayCard = {
 };
 type Result = { ok: true; text: string } | { ok: false; error: string };
 
-const input = "mt-1 w-full rounded-lg border border-line bg-background px-3 py-2 text-base";
-const btn = "rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
+const input = "mt-1 w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base";
+const btn = "staff-control";
 const STATUS: Record<string, string> = { open: "Waiting", rescheduled: "Rescheduled", cancelled: "Cancelled", handled: "Handled", expired: "No answer" };
 
 export default function OutSickView({ me, today, people, days }: { me: string; today: string; people: { id: string; name: string }[]; days: SickDayCard[] }) {
@@ -26,6 +27,7 @@ export default function OutSickView({ me, today, people, days }: { me: string; t
   const [reason, setReason] = useState("");
   const [notify, setNotify] = useState(true);
   const [preview, setPreview] = useState<{ id: string; when: string; client: string; services: string }[] | null>(null);
+  const [elsewhere, setElsewhere] = useState<string[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -40,18 +42,18 @@ export default function OutSickView({ me, today, people, days }: { me: string; t
   const check = () =>
     start(async () => {
       const r = await affectedAppointments(staffId, from, to < from ? from : to);
-      if (r.ok) setPreview(r.list);
+      if (r.ok) {
+        setPreview(r.list);
+        setElsewhere(r.otherSalons);
+      }
       else show(r);
     });
   const who = people.find((p) => p.id === staffId);
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
-      <header>
-        <h1 className="text-2xl font-bold">Out sick</h1>
-        <p className="text-sm text-muted">Takes the days off the schedule and gives each client a link to pick a new time{" "}(with you once you&rsquo;re back, or someone else at the salon if your salon allows it). Discounts and substitutes are set in Policies.</p>
-      </header>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl border p-3 text-sm ${msg.ok ? "border-line bg-surface" : "border-red-300 bg-red-50 font-semibold text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"}`}>{msg.text}</p>}
+    <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
+      <StaffPageHeader title="Out sick" description={<>Takes the days off the schedule and gives each client a link to pick a new time (with you once you&rsquo;re back, or someone else at the salon if your salon allows it). Discounts and substitutes are set in Policies.</>} />
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "staff-filter text-sm" : "staff-error"}>{msg.text}</p>}
 
       <section className="space-y-3 rounded-xl border border-line bg-surface p-4">
         {people.length > 1 && (
@@ -81,7 +83,7 @@ export default function OutSickView({ me, today, people, days }: { me: string; t
           Send each client their link now (text or email, per your message settings)
         </label>
         {!preview ? (
-          <button className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50" disabled={pending || !staffId} onClick={check}>
+          <button className="staff-primary" disabled={pending || !staffId} onClick={check}>
             See affected appointments
           </button>
         ) : (
@@ -98,9 +100,14 @@ export default function OutSickView({ me, today, people, days }: { me: string; t
             ) : (
               <p className="text-sm text-muted">No upcoming appointments those days.</p>
             )}
+            {elsewhere.length > 0 && (
+              <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
+                {who?.id === me ? "You also work" : `${who?.name.split(" ")[0]} also works`} at {elsewhere.join(" and ")}. They can&rsquo;t be booked there those days either, but appointments there aren&rsquo;t moved from here. We&rsquo;ll let {elsewhere.length === 1 ? "that salon" : "those salons"} know.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <button
-                className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50"
+                className="staff-primary"
                 disabled={pending}
                 onClick={() =>
                   run(async () => {

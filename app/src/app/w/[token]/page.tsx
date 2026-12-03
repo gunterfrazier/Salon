@@ -29,8 +29,8 @@ export default async function WalkinStatus({ params }: { params: Promise<{ token
   }
   return (
     <div style={accentStyle(branding(b.branding))}>
-      <main className="mx-auto max-w-md px-4 py-10 text-center">
-        <p className="text-sm text-muted">{b.name}</p>
+      <main className="mx-auto max-w-md px-4 py-6 text-center">
+        <p className="text-xl font-bold tracking-tight wrap-anywhere">{b.name}</p>
         <Status token={token} name={(w.name as string).split(" ")[0]} status={w.status as string} place={place} wait={wait} withName={with_} phone={b.phone} />
       </main>
       <SiteFooter />

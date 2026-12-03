@@ -31,7 +31,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <main className="mx-auto max-w-md px-4 py-10">
-        <h1 className="text-3xl font-bold">Create an account</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Create an account</h1>
         <nav aria-label="Account type" className="mt-4 grid grid-cols-3 gap-1 rounded-xl border border-line bg-surface p-1 text-center text-sm">
           {TABS.map((t) => (
             <Link

@@ -1,5 +1,7 @@
 "use client";
 
+import { StaffDialog } from "@/components/StaffDialog";
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { kindLabel, LICENSE_KINDS, US_STATES, type LicenseStatus } from "@/lib/licenses/rules";
@@ -21,8 +23,8 @@ export type LicenseCard = {
 type Member = { id: string; name: string; role: string; joined: boolean; suspended: boolean; licenses: LicenseCard[] };
 type Result = { ok: true } | { ok: false; error: string };
 
-const input = "mt-1 w-full rounded-lg border border-line bg-background px-3 py-2 text-base";
-const btn = "rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
+const input = "mt-1 w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base";
+const btn = "staff-control";
 const chip = "rounded-full px-2 py-0.5 text-[11px] font-semibold";
 
 const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -58,12 +60,9 @@ export default function LicensesView({ salon, mine, salonLicenses, canEditSalon,
   const lapsed = team.filter((m) => !m.suspended && m.licenses.some((l) => l.status === "expired") && !m.licenses.some((l) => l.status === "valid" || l.status === "soon"));
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
-      <header>
-        <h1 className="text-2xl font-bold">Licenses</h1>
-        <p className="text-sm text-muted">Keep licenses on file and get reminders 90, 60, 30 and 7 days before they expire. Files are private: only you, and the salons you work at, can open yours.</p>
-      </header>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl border p-3 text-sm ${msg.ok ? "border-line bg-surface" : "border-red-300 bg-red-50 font-semibold text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"}`}>{msg.text}</p>}
+    <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
+      <StaffPageHeader title="Licenses" description="Keep licenses on file and get reminders 90, 60, 30 and 7 days before they expire. Files are private: only you, and the salons you work at, can open yours." />
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "staff-filter text-sm" : "staff-error"}>{msg.text}</p>}
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
@@ -124,7 +123,7 @@ export default function LicensesView({ salon, mine, salonLicenses, canEditSalon,
                             <button className={btn} disabled={pending} onClick={() => run(() => confirmLicense(l.id, false, ""), "Confirmation removed.")}>Undo confirmed</button>
                           ) : (
                             <button
-                              className="rounded-lg bg-foreground px-3 py-1.5 text-sm font-semibold text-background disabled:opacity-50"
+                              className="staff-primary"
                               disabled={pending}
                               onClick={() => {
                                 const note = prompt(`Confirm ${m.name}'s ${l.state} license ${l.number}? Check it on the state board's lookup first. Note (optional, e.g. "Checked on board site"):`, "Checked on the state board's lookup");
@@ -216,12 +215,7 @@ function LicenseSheet({ target, l, onClose, onSaved }: { target: "me" | "salon";
     });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={l ? "Edit license" : "Add a license"} className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-surface p-5 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{l ? "Edit license" : salon ? "Add the salon license" : "Add a license"}</h2>
-          <button onClick={onClose} className="rounded-lg px-2 py-1 text-xl" aria-label="Close">×</button>
-        </div>
+    <StaffDialog title={l ? "Edit license" : salon ? "Add the salon license" : "Add a license"} onClose={onClose}>
         <div className="space-y-3">
           {!salon && (
             <label className="block text-sm">
@@ -257,11 +251,10 @@ function LicenseSheet({ target, l, onClose, onSaved }: { target: "me" | "salon";
           </label>
           {l && <p className="text-xs text-muted">Changing the number, date or file asks the salons you work at to confirm it again.</p>}
         </div>
-        {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
-        <button className="mt-4 w-full rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background disabled:opacity-50" disabled={saving} onClick={save}>
+        {error && <p role="alert" className="staff-error mt-3">{error}</p>}
+        <button className="staff-primary mt-4 w-full" disabled={saving} onClick={save}>
           {saving ? "Saving…" : "Save"}
         </button>
-      </div>
-    </div>
+    </StaffDialog>
   );
 }

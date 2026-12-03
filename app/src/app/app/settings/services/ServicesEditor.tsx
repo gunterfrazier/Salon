@@ -29,8 +29,8 @@ export type EditorService = {
   needsReview: boolean;
 };
 
-const input = "rounded-lg border border-line bg-background px-3 py-2 text-base";
-const small = "rounded-lg border border-line px-2.5 py-1.5 text-sm hover:bg-background disabled:opacity-40";
+const input = "rounded-xl border border-line bg-background px-3 py-2.5 text-base";
+const small = "staff-control";
 const chip = "rounded-full px-2 py-0.5 text-[11px] font-semibold";
 
 const money = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
@@ -83,11 +83,11 @@ export default function ServicesEditor({ groups, services, stylists, stylistPric
   };
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
+    <main className="mx-auto max-w-3xl space-y-4 px-4 py-4">
       <StaffPageHeader title="Services" description={`${live.length} services in ${groups.length} groups, in public booking order`} actions={
         <>
           <button className={small} disabled={pending} onClick={() => setRenaming({ id: null, name: "" })}>Add group</button>
-          <button className="rounded-lg bg-foreground px-3 py-1.5 text-sm font-semibold text-background disabled:opacity-50" disabled={pending || !groups.length} onClick={() => { setNewIn(groups[0]?.id ?? null); setEditing("new"); }}>
+          <button className="staff-primary" disabled={pending || !groups.length} onClick={() => { setNewIn(groups[0]?.id ?? null); setEditing("new"); }}>
             Add service
           </button>
         </>
@@ -220,7 +220,7 @@ function GroupNameForm({ initial, label, pending, onSave, onCancel }: { initial:
         {label}
         <input autoFocus className={`${input} mt-1 w-full`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="e.g. Color" />
       </label>
-      <button type="submit" className="rounded-lg bg-foreground px-3 py-2 text-sm font-semibold text-background disabled:opacity-50" disabled={pending}>Save</button>
+      <button type="submit" className="staff-primary" disabled={pending}>Save</button>
       <button type="button" className={small} onClick={onCancel}>Cancel</button>
     </form>
   );
@@ -397,7 +397,7 @@ function ServiceSheet({ service, groupId, groups, stylists, stylistPricing, onCl
       </div>
       {error && <p role="alert" className="staff-error mt-3 text-sm font-semibold">{error}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
-        <button className="flex-1 rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background disabled:opacity-50" disabled={saving} onClick={save}>
+        <button className="staff-primary flex-1" disabled={saving} onClick={save}>
           {saving ? "Saving…" : s ? "Save" : "Add service"}
         </button>
         {s && <button className={small} disabled={saving} onClick={archive}>Archive</button>}

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { SICK_OPTIONS, type SickOption, type SickOptionKey, type SickSettings } from "@/lib/sick/rules";
 import { saveSickSettings } from "./sick-actions";
 
-const input = "rounded-lg border border-line bg-background px-2 py-1.5 text-base";
+const input = "rounded-xl border border-line bg-background px-2 py-2 text-base";
 
 /** Policies → Sick days. */
 export default function SickSettingsForm({ initial }: { initial: SickSettings }) {
@@ -14,13 +14,13 @@ export default function SickSettingsForm({ initial }: { initial: SickSettings })
   const opt = (k: SickOptionKey, patch: Partial<SickOption>) => setS({ ...s, options: { ...s.options, [k]: { ...s.options[k], ...patch } } });
 
   return (
-    <section className="mx-auto max-w-3xl space-y-4 px-4 pb-10">
+    <section className="mx-auto max-w-2xl space-y-4 px-4 pb-10">
       <div>
         <h2 className="text-xl font-semibold">Sick days</h2>
         <p className="text-sm text-muted">When a stylist marks themselves out sick (Out sick in the menu), each client gets a link to pick a new time. Choose what they&rsquo;re offered.</p>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
+      <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
         <label className="flex items-start justify-between gap-3 text-sm">
           <span><span className="font-medium">Offer other stylists</span><span className="block text-muted">Clients can move to another stylist here who does the same services and has an opening. Off: they can only wait for their own stylist.</span></span>
           <input type="checkbox" className="mt-1 h-5 w-5" checked={s.substitutes} onChange={(e) => setS({ ...s, substitutes: e.target.checked })} />
@@ -42,7 +42,7 @@ export default function SickSettingsForm({ initial }: { initial: SickSettings })
         </label>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
+      <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
         <label className="flex items-start justify-between gap-3 text-sm">
           <span><span className="font-medium">Make up for the change with a discount</span><span className="block text-muted">Taken off the new appointment&rsquo;s price automatically. First come, first served: only real openings are offered, checked again when the client picks.</span></span>
           <input type="checkbox" className="mt-1 h-5 w-5" checked={s.discounts} onChange={(e) => setS({ ...s, discounts: e.target.checked })} />
@@ -97,9 +97,9 @@ export default function SickSettingsForm({ initial }: { initial: SickSettings })
         )}
       </div>
 
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "" : "font-semibold text-red-700 dark:text-red-300"}`}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "staff-filter text-sm" : "staff-error"}>{msg.text}</p>}
       <button
-        className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50"
+        className="staff-primary"
         disabled={pending}
         onClick={() => start(async () => { const r = await saveSickSettings(s); setMsg(r.ok ? { ok: true, text: "Sick day settings saved." } : { ok: false, text: r.error }); })}
       >

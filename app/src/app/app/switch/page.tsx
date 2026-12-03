@@ -1,3 +1,4 @@
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { StaffShell } from "@/components/StaffShell";
 import { getContext } from "@/lib/context";
@@ -14,9 +15,8 @@ export default async function SwitchPage() {
   const mine = await membershipsOf(ctx.user.id);
   return (
     <StaffShell current="/app/switch">
-      <main className="mx-auto max-w-lg space-y-4 px-4 py-6">
-        <h1 className="text-2xl font-bold">Your salons</h1>
-        <p className="text-sm text-muted">One sign-in for every place you work. Each keeps its own clients, calendar and money.</p>
+      <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
+        <StaffPageHeader title="Your salons" description="One sign-in for every place you work. Each keeps its own clients, calendar and money." />
         <SwitchList
           current={ctx.business.id}
           items={[...mine]

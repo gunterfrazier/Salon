@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { joinOnline } from "./actions";
 
-const input = "mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-base";
+const input = "mt-1 w-full rounded-xl border border-line bg-surface px-4 py-3 text-base";
 
 export default function JoinLine({ slug, services, stylists }: { slug: string; services: { id: string; name: string }[]; stylists: { id: string; name: string; wait: string }[] }) {
   const router = useRouter();
@@ -32,7 +32,7 @@ export default function JoinLine({ slug, services, stylists }: { slug: string; s
           <div className="mt-1 flex flex-wrap gap-1.5">
             {services.map((s) => {
               const on = f.serviceIds.includes(s.id);
-              return <button key={s.id} type="button" aria-pressed={on} onClick={() => setF({ ...f, serviceIds: on ? f.serviceIds.filter((x) => x !== s.id) : [...f.serviceIds, s.id] })} className={`rounded-full border px-3 py-1.5 text-sm ${on ? "border-accent bg-accent text-on-accent" : "border-line"}`}>{s.name}</button>;
+              return <button key={s.id} type="button" aria-pressed={on} onClick={() => setF({ ...f, serviceIds: on ? f.serviceIds.filter((x) => x !== s.id) : [...f.serviceIds, s.id] })} className={`min-h-11 rounded-xl border px-3 text-sm ${on ? "border-accent bg-accent text-on-accent" : "border-line"}`}>{s.name}</button>;
             })}
           </div>
         </fieldset>
@@ -48,7 +48,7 @@ export default function JoinLine({ slug, services, stylists }: { slug: string; s
       )}
       <input className="hidden" tabIndex={-1} autoComplete="off" aria-hidden value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} />
       {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
-      <button className="w-full rounded-full bg-accent py-3 font-semibold text-on-accent disabled:opacity-50" disabled={pending}>{pending ? "Joining…" : "Join the line"}</button>
+      <button className="booking-continue min-h-11 w-full rounded-xl py-3 font-semibold disabled:opacity-60" disabled={pending}>{pending ? "Joining…" : "Join the line"}</button>
       <p className="text-xs text-muted">You&rsquo;ll get a page showing your place and wait. Head over when you&rsquo;re close to the front.</p>
     </form>
   );

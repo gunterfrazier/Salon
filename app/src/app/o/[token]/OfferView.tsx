@@ -17,7 +17,7 @@ export default function OfferView({ token, sickName, settings, choices, phone }:
   if (done) {
     return (
       <div role="status" className="mt-6 rounded-2xl border border-line bg-surface p-5 text-center">
-        <p className="font-display text-2xl">All set</p>
+        <p className="text-2xl font-bold tracking-tight">All set</p>
         <p className="mt-2 text-muted">{done.text}</p>
       </div>
     );
@@ -37,7 +37,7 @@ export default function OfferView({ token, sickName, settings, choices, phone }:
       {picked ? (
         <div className="space-y-3 rounded-2xl border border-accent bg-surface p-5">
           <p className="text-sm text-muted">Your new time</p>
-          <p className="font-display text-2xl">{picked.label}</p>
+          <p className="text-2xl font-bold tracking-tight">{picked.label}</p>
           <p>with {picked.staffName}</p>
           <p className="text-lg">
             {picked.total < picked.was && <span className="mr-2 text-muted line-through">{money(picked.was)}</span>}
@@ -47,7 +47,7 @@ export default function OfferView({ token, sickName, settings, choices, phone }:
           <p className="text-xs text-muted">Any deposit you paid moves with your appointment.</p>
           <div className="flex gap-2">
             <button
-              className="flex-1 rounded-full bg-accent px-4 py-3 font-semibold text-on-accent disabled:opacity-50"
+              className="booking-continue min-h-11 flex-1 rounded-xl px-4 py-3 font-semibold disabled:opacity-50"
               disabled={pending}
               onClick={() =>
                 start(async () => {
@@ -63,7 +63,7 @@ export default function OfferView({ token, sickName, settings, choices, phone }:
             >
               {pending ? "Booking…" : "Confirm"}
             </button>
-            <button className="rounded-full border border-line px-4 py-3" disabled={pending} onClick={() => setPicked(null)}>Back</button>
+            <button className="min-h-11 rounded-xl border border-line bg-surface px-4 py-3" disabled={pending} onClick={() => setPicked(null)}>Back</button>
           </div>
         </div>
       ) : (
@@ -94,7 +94,7 @@ export default function OfferView({ token, sickName, settings, choices, phone }:
               )}
             </section>
           ))}
-          {none && phone && <a href={`tel:${phone}`} className="block rounded-full border border-line px-4 py-3 text-center">Call the salon</a>}
+          {none && phone && <a href={`tel:${phone}`} className="block min-h-11 rounded-xl border border-line bg-surface px-4 py-3 text-center">Call the salon</a>}
           <section className="border-t border-line pt-4 text-center">
             <button
               className="text-sm text-muted underline"

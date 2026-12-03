@@ -11,7 +11,7 @@ type Result = { ok: true; text: string } | { ok: false; error: string };
 const UUID = /^[0-9a-f-]{36}$/i;
 
 /** You can mark yourself out; marking someone else needs team or everyone's-calendar access. */
-const mayMark = (ctx: Ctx, staffId: string) => staffId === ctx.staff.id || ctx.can("team.manage") || ctx.can("calendar.all");
+const mayMark = (ctx: Ctx, staffId: string) => staffId === ctx.staff.id || (ctx.has("team") && (ctx.can("team.manage") || ctx.can("calendar.all")));
 
 function checkRange(ctx: Ctx, from: string, to: string): string | null {
   const today = todayIn(ctx.business.timezone);
@@ -23,7 +23,16 @@ function checkRange(ctx: Ctx, from: string, to: string): string | null {
 }
 
 /** Appointments that would be affected, for the preview. */
-export async function affectedAppointments(staffId: string, from: string, to: string): Promise<{ ok: true; list: { id: string; when: string; client: string; services: string }[] } | { ok: false; error: string }> {
+/** Other salons this stylist works at (same login): their bookings there aren't moved by a sick day here. */
+async function otherSalons(ctx: Ctx, staffId: string): Promise<{ id: string; name: string }[]> {
+  const db = createAdminClient();
+  const { data: me } = await db.from("staff").select("auth_user_id").eq("id", staffId).eq("business_id", ctx.business.id).maybeSingle();
+  if (!me?.auth_user_id) return [];
+  const { data } = await db.from("staff").select("business_id,businesses!business_id(name)").eq("auth_user_id", me.auth_user_id).eq("active", true).neq("business_id", ctx.business.id);
+  return ((data ?? []) as unknown as { business_id: string; businesses: { name: string } | null }[]).map((r) => ({ id: r.business_id, name: r.businesses?.name ?? "another salon" }));
+}
+
+export async function affectedAppointments(staffId: string, from: string, to: string): Promise<{ ok: true; list: { id: string; when: string; client: string; services: string }[]; otherSalons: string[] } | { ok: false; error: string }> {
   const ctx = await getContext();
   if (!UUID.test(staffId) || !mayMark(ctx, staffId)) return { ok: false, error: "You can only mark yourself out." };
   const bad = checkRange(ctx, from, to);
@@ -39,8 +48,10 @@ export async function affectedAppointments(staffId: string, from: string, to: st
     .lt("start_at", zonedToUtc(addDays(to, 1), 0, tz).toISOString())
     .order("start_at");
   type Row = { id: string; start_at: string; clients: { first_name: string; last_name: string | null } | null; appointment_services: { sort: number; services: { name: string } | null }[] };
+  const elsewhere = (await otherSalons(ctx, staffId)).map((s) => s.name);
   return {
     ok: true,
+    otherSalons: elsewhere,
     list: ((data ?? []) as unknown as Row[]).map((a) => ({
       id: a.id,
       when: `${formatDay(wallParts(new Date(a.start_at), tz).date, { weekday: "short", month: "short", day: "numeric" })} ${formatTime(new Date(a.start_at), tz)}`,
@@ -67,9 +78,13 @@ export async function markOut(input: { staffId: string; from: string; to: string
     revalidatePath("/app/out-sick");
     revalidatePath("/app/calendar");
     revalidatePath("/app/today");
+    // Their other salons: booking there is blocked too (same person), but those appointments aren't moved here.
+    const elsewhere = await otherSalons(ctx, st.id as string);
+    for (const o of elsewhere) await tellOwners(o.id, `${st.display_name} is out sick ${days} (marked at ${ctx.business.name}). They can't be booked with you those days, but their appointments with you weren't changed: mark them out sick in Chairvana to message those clients.`, `sick-elsewhere:${r.sickDayId}:${o.id}`);
+    const also = elsewhere.length ? ` ${elsewhere.map((o) => o.name).join(" and ")} ${elsewhere.length === 1 ? "was" : "were"} told: their appointments there aren't moved.` : "";
     const who = st.id === ctx.staff.id ? "You're" : `${st.display_name} is`;
-    if (!r.offers) return { ok: true, text: `${who} marked out sick ${days}. No appointments were affected; no new ones can be booked.` };
-    return { ok: true, text: `${who} marked out sick ${days}. ${input.notify ? `${r.sent} of ${r.offers} client${r.offers === 1 ? "" : "s"} were sent a link to pick a new time${r.notSent ? `; ${r.notSent} couldn't be reached (see below)` : ""}.` : `${r.offers} client${r.offers === 1 ? "" : "s"} need a new time: send their links below.`}` };
+    if (!r.offers) return { ok: true, text: `${who} marked out sick ${days}. No appointments were affected; no new ones can be booked.${also}` };
+    return { ok: true, text: `${who} marked out sick ${days}. ${input.notify ? `${r.sent} of ${r.offers} client${r.offers === 1 ? "" : "s"} were sent a link to pick a new time${r.notSent ? `; ${r.notSent} couldn't be reached (see below)` : ""}.` : `${r.offers} client${r.offers === 1 ? "" : "s"} need a new time: send their links below.`}${also}` };
   } catch (e) {
     return { ok: false, error: `Couldn't mark out sick: ${(e as Error).message}` };
   }

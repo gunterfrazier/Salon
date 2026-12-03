@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { signUp, type SignupState } from "./actions";
 
-const input = "mt-1 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-base";
+const input = "mt-1 w-full rounded-xl border border-line bg-surface px-4 py-3 text-base";
 
 export default function SignupForm() {
   const [state, action, pending] = useActionState<SignupState, FormData>(signUp, { status: "idle" });
@@ -27,7 +27,7 @@ export default function SignupForm() {
       <label className="block text-sm font-medium">ZIP or City, ST (to find salons near you)<input name="zip" className={input} placeholder="36280" /></label>
       <input name="company" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {state.status === "error" && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{state.message}</p>}
-      <button disabled={pending} className="w-full rounded-lg bg-foreground py-3 font-semibold text-background disabled:opacity-60">{pending ? "Creating…" : "Create account"}</button>
+      <button disabled={pending} className="booking-continue min-h-11 w-full rounded-xl py-3 font-semibold disabled:opacity-60">{pending ? "Creating…" : "Create account"}</button>
     </form>
   );
 }

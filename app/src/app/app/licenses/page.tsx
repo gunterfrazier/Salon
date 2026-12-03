@@ -15,7 +15,8 @@ export default async function LicensesPage() {
   const ctx = await getContext();
   const db = createAdminClient();
   const today = new Date().toISOString().slice(0, 10);
-  const manage = ctx.can("team.manage");
+  // The team part only where the Team feature is on; everyone keeps their own licenses.
+  const manage = ctx.can("team.manage") && ctx.has("team");
 
   const { data: team } = manage
     ? await db.from("staff").select("id,display_name,role,auth_user_id,active,suspended_at").eq("business_id", ctx.business.id).eq("active", true).order("created_at")

@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffDialog } from "@/components/StaffDialog";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useState, useTransition } from "react";
 import { PERMISSIONS, permissionsFor, ROLES, roleLabel, type Overrides, type Permission, type Role, type RoleOverrides } from "@/lib/auth/permissions";
@@ -30,7 +31,7 @@ interface Member {
 
 type Svc = { id: string; name: string; category: string };
 
-const input = "rounded-lg border border-line bg-background px-3 py-2 text-base";
+const input = "rounded-xl border border-line bg-background px-3 py-2.5 text-base";
 const btn = "staff-control";
 const EDITABLE: Role[] = ["manager", "stylist", "front_desk", "renter"];
 
@@ -135,9 +136,9 @@ function ClientsOnLeave({ initial, isOwner, salon }: { initial: TeamSettings; is
         ))}
       </ul>
       {!isOwner && <p className="text-xs text-muted">Only an owner can change this.</p>}
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "" : "font-semibold text-red-700 dark:text-red-300"}`}>{msg.text}</p>}
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "staff-filter text-sm" : "staff-error"}>{msg.text}</p>}
       {isOwner && (
-        <button className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50" disabled={pending} onClick={() => start(async () => { const r = await saveTeamSettings(s); setMsg(r.ok ? { ok: true, text: "Saved." } : { ok: false, text: r.error }); })}>
+        <button className="staff-primary" disabled={pending} onClick={() => start(async () => { const r = await saveTeamSettings(s); setMsg(r.ok ? { ok: true, text: "Saved." } : { ok: false, text: r.error }); })}>
           Save
         </button>
       )}
@@ -166,7 +167,7 @@ function JoinRequests({ requests, pending, run }: { requests: JoinRequest[]; pen
             <select className={input} aria-label={`Role for ${r.name}`} value={roles[r.id] ?? "stylist"} onChange={(e) => setRoles({ ...roles, [r.id]: e.target.value })}>
               {JOIN_ROLES.map((k) => <option key={k} value={k}>{roleLabel(k)}</option>)}
             </select>
-            <button className="rounded-lg bg-foreground px-3 py-2 text-sm font-semibold text-background disabled:opacity-50" disabled={pending} onClick={() => run(() => acceptJoinRequest(r.id, roles[r.id] ?? "stylist"), `${r.name} joined the team. They keep their own account too.`)}>Accept</button>
+            <button className="staff-primary" disabled={pending} onClick={() => run(() => acceptJoinRequest(r.id, roles[r.id] ?? "stylist"), `${r.name} joined the team. They keep their own account too.`)}>Accept</button>
             <button className={btn} disabled={pending} onClick={() => confirm(`Decline ${r.name}'s request?`) && run(() => declineJoinRequest(r.id), `Declined ${r.name}.`)}>Decline</button>
           </li>
         ))}
@@ -264,7 +265,7 @@ function JoinCodes({ codes, site, salon, pending, run }: { codes: JoinCode[]; si
         Join right away (untick to approve each person yourself)
       </label>
       <button
-        className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50"
+        className="staff-primary"
         disabled={pending}
         onClick={() =>
           run(async () => {
@@ -411,7 +412,7 @@ function AddMember({ roleChoices, pending, run, salon }: { roleChoices: typeof R
       </div>
       <p className="text-xs text-muted">{ROLES.find((r) => r.key === f.role)?.description}</p>
       <button
-        className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50"
+        className="staff-primary"
         disabled={pending || !f.name.trim() || !f.email.trim()}
         onClick={() => {
           const who = { name: f.name.trim(), email: f.email.trim().toLowerCase() };
@@ -464,7 +465,7 @@ function RoleMatrix({ overrides, isOwner }: { overrides: RoleOverrides; isOwner:
       <p className="text-sm text-muted">{isOwner ? "Switch anything on or off. Owners always have everything." : "Only an owner can change these."}</p>
       <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Role">
         {EDITABLE.map((r) => (
-          <button key={r} type="button" role="tab" aria-selected={role === r} onClick={() => setRole(r)} className={`rounded-lg px-3 py-1.5 text-sm ${role === r ? "bg-foreground font-semibold text-background" : "border border-line"}`}>
+          <button key={r} type="button" role="tab" aria-selected={role === r} onClick={() => setRole(r)} className={`rounded-lg px-3 py-1.5 text-sm ${role === r ? "bg-accent font-semibold text-on-accent" : "border border-line"}`}>
             {roleLabel(r)}
           </button>
         ))}
@@ -491,7 +492,7 @@ function RoleMatrix({ overrides, isOwner }: { overrides: RoleOverrides; isOwner:
       {isOwner && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
-            className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50"
+            className="staff-primary"
             disabled={!dirty || saving}
             onClick={() => start(async () => {
               const r = await saveRolePermissions(o);
@@ -535,12 +536,7 @@ function StylistSheet({ m, services, salonHours, onClose, onSaved }: { m: Member
     });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={`${m.name}: schedule and services`} className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-surface p-5 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{m.name}</h2>
-          <button onClick={onClose} className="rounded-lg px-2 py-1 text-xl" aria-label="Close">×</button>
-        </div>
+    <StaffDialog title={m.name} label={`${m.name}: schedule and services`} onClose={onClose}>
         <label className="flex items-center justify-between gap-3 py-2">
           <span className="font-medium">Takes appointments</span>
           <input type="checkbox" className="h-5 w-5" checked={bookable} onChange={(e) => setBookable(e.target.checked)} />
@@ -640,12 +636,11 @@ function StylistSheet({ m, services, salonHours, onClose, onSaved }: { m: Member
             </fieldset>
           </div>
         )}
-        {error && <p role="alert" className="mt-3 text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
-        <button className="mt-4 w-full rounded-lg bg-foreground px-4 py-2.5 font-semibold text-background disabled:opacity-50" disabled={saving} onClick={save}>
+        {error && <p role="alert" className="staff-error mt-3">{error}</p>}
+        <button className="staff-primary mt-4 w-full" disabled={saving} onClick={save}>
           {saving ? "Saving…" : "Save"}
         </button>
-      </div>
-    </div>
+    </StaffDialog>
   );
 }
 
@@ -668,13 +663,8 @@ function AccessSheet({ m, roleOverrides, onClose, onSaved }: { m: Member; roleOv
   };
   const groups = [...new Set(PERMISSIONS.map((p) => p.group))];
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="access-title" className="flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-2xl bg-surface sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
-          <h2 id="access-title" className="text-lg font-bold">{m.name}&rsquo;s access</h2>
-          <button onClick={onClose} className="rounded-lg px-2 py-1 text-xl" aria-label="Close">×</button>
-        </div>
-        <div className="overflow-y-auto px-5 py-3">
+    <StaffDialog title={`${m.name}’s access`} onClose={onClose}>
+        <div>
           <p className="text-sm text-muted">Starts from what a {roleLabel(m.role)} can do. Anything you change here applies only to {m.name.split(" ")[0]}.</p>
           {groups.map((g) => (
             <fieldset key={g} className="mt-3">
@@ -696,11 +686,11 @@ function AccessSheet({ m, roleOverrides, onClose, onSaved }: { m: Member; roleOv
             </fieldset>
           ))}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3">
+        <div className="sticky bottom-0 -mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface px-4 pt-3 sm:-mx-5 sm:px-5">
           <button className={btn} disabled={saving || !Object.keys(mine).length} onClick={() => setMine({})}>Same as role</button>
-          {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
+          {error && <p role="alert" className="staff-error">{error}</p>}
           <button
-            className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50"
+            className="staff-primary"
             disabled={saving}
             onClick={() => start(async () => {
               const r = await saveMemberPermissions(m.id, mine);
@@ -711,7 +701,6 @@ function AccessSheet({ m, roleOverrides, onClose, onSaved }: { m: Member; roleOv
             {saving ? "Saving…" : "Save"}
           </button>
         </div>
-      </div>
-    </div>
+    </StaffDialog>
   );
 }

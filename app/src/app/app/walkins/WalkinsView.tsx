@@ -1,5 +1,6 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -10,8 +11,8 @@ import { addWalkin, leaveLine, saveWalkinSettings, startWalk } from "./actions";
 type View = Omit<LineView, "prediction"> & { prediction?: undefined };
 type Result = { ok: true; text: string } | { ok: false; error: string };
 
-const input = "w-full rounded-lg border border-line bg-background px-3 py-2 text-base";
-const btn = "rounded-lg border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
+const input = "w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base";
+const btn = "staff-control";
 
 export default function WalkinsView({ view, menu, team, canSetUp }: { view: View; menu: { id: string; name: string }[]; team: { id: string; name: string; commission: boolean }[]; canSetUp: boolean }) {
   const router = useRouter();
@@ -39,15 +40,13 @@ export default function WalkinsView({ view, menu, team, canSetUp }: { view: View
   const off = view.settings.mode === "off";
 
   return (
-    <main className="mx-auto max-w-4xl space-y-5 px-4 py-6">
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold">Walk-ins</h1>
-          <p className="text-sm text-muted">{off ? "Walk-ins are off." : `${view.waiting.length} waiting · ${view.inChair.length} in the chair. Waits are estimates and update every 30 seconds.`}</p>
-        </div>
-        {canSetUp && <button className={btn} onClick={() => setShowSetup((v) => !v)}>{showSetup ? "Hide settings" : "Walk-in settings"}</button>}
-      </header>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl border p-3 text-sm ${msg.ok ? "border-line bg-surface" : "border-red-300 bg-red-50 font-semibold text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"}`}>{msg.text}</p>}
+    <main className="mx-auto max-w-4xl space-y-4 px-4 py-4">
+      <StaffPageHeader
+        title="Walk-ins"
+        description={off ? "Walk-ins are off." : `${view.waiting.length} waiting · ${view.inChair.length} in the chair. Waits are estimates and update every 30 seconds.`}
+        actions={canSetUp ? <button className={btn} onClick={() => setShowSetup((v) => !v)}>{showSetup ? "Hide settings" : "Walk-in settings"}</button> : undefined}
+      />
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "staff-filter text-sm" : "staff-error"}>{msg.text}</p>}
 
       {showSetup && canSetUp && <WalkinSetup initial={view.settings} team={team} onSaved={(t) => { setMsg({ ok: true, text: t }); router.refresh(); }} />}
 
@@ -88,7 +87,7 @@ export default function WalkinsView({ view, menu, team, canSetUp }: { view: View
                 );
               })}
             </div>
-            <button className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50" disabled={pending || !form.name.trim()} onClick={() => run(() => addWalkin({ ...form, requested: form.requested || null }), () => setForm({ name: "", phone: "", serviceIds: [], requested: "" }))}>
+            <button className="staff-primary" disabled={pending || !form.name.trim()} onClick={() => run(() => addWalkin({ ...form, requested: form.requested || null }), () => setForm({ name: "", phone: "", serviceIds: [], requested: "" }))}>
               Add to the line
             </button>
           </section>
@@ -111,7 +110,7 @@ export default function WalkinsView({ view, menu, team, canSetUp }: { view: View
                       <option value="">Pick…</option>
                       {team.map((t) => <option key={t.id} value={t.id}>{t.name.split(" ")[0]}</option>)}
                     </select>
-                    <button className="rounded-lg bg-foreground px-3 py-1.5 text-sm font-semibold text-background disabled:opacity-50" disabled={pending || !(pickFor[w.id] ?? w.staffId)} onClick={() => run(() => startWalk(w.id, pickFor[w.id] ?? w.staffId))}>
+                    <button className="staff-primary" disabled={pending || !(pickFor[w.id] ?? w.staffId)} onClick={() => run(() => startWalk(w.id, pickFor[w.id] ?? w.staffId))}>
                       Start
                     </button>
                     <button className={btn} disabled={pending} onClick={() => confirm(`Take ${w.name} off the line?`) && run(() => leaveLine(w.id, "left"))}>Left</button>
@@ -169,7 +168,7 @@ function WalkinSetup({ initial, team, onSaved }: { initial: WalkinSettings; team
         <legend className="text-sm font-medium">Walk-ins</legend>
         <div className="mt-1 flex flex-wrap gap-2">
           {([["off", "Off"], ["both", "Alongside appointments"], ["only", "Walk-ins only"]] as const).map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={s.mode === k} onClick={() => setS({ ...s, mode: k })} className={`rounded-full border px-3 py-1.5 text-sm ${s.mode === k ? "border-foreground bg-foreground text-background" : "border-line"}`}>{l}</button>
+            <button key={k} type="button" aria-pressed={s.mode === k} onClick={() => setS({ ...s, mode: k })} className={`rounded-full border px-3 py-1.5 text-sm ${s.mode === k ? "border-accent bg-accent text-on-accent" : "border-line"}`}>{l}</button>
           ))}
         </div>
         {s.mode === "only" && <p className="mt-1 text-xs text-muted">Your salon page shows the line and wait times instead of online booking.</p>}
@@ -247,8 +246,8 @@ function WalkinSetup({ initial, team, onSaved }: { initial: WalkinSettings; team
           )}
         </>
       )}
-      {error && <p role="alert" className="text-sm font-semibold text-red-700 dark:text-red-300">{error}</p>}
-      <button className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50" disabled={pending} onClick={() => start(async () => { const r = await saveWalkinSettings(s); if (r.ok) onSaved(r.text); else setError(r.error); })}>
+      {error && <p role="alert" className="staff-error">{error}</p>}
+      <button className="staff-primary" disabled={pending} onClick={() => start(async () => { const r = await saveWalkinSettings(s); if (r.ok) onSaved(r.text); else setError(r.error); })}>
         Save walk-in settings
       </button>
     </section>

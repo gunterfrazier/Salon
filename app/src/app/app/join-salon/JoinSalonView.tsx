@@ -1,10 +1,11 @@
 "use client";
 
+import { StaffPageHeader } from "@/components/StaffPageHeader";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { askToJoin, cancelJoinRequest, searchSalons, redeemCode } from "./actions";
 
-const input = "w-full rounded-lg border border-line bg-background px-3 py-2.5 text-base";
-const btn = "rounded-lg border border-line px-3 py-2 text-sm disabled:opacity-50";
+const input = "w-full rounded-xl border border-line bg-background px-3 py-2.5 text-base";
+const btn = "staff-control";
 const STATUS: Record<string, string> = { pending: "Waiting for the salon", approved: "Accepted: open it with Switch", declined: "Declined", cancelled: "Cancelled" };
 
 export default function JoinSalonView({ code: initialCode, requests }: { code: string | null; requests: { id: string; status: string; salon: string; at: string }[] }) {
@@ -27,18 +28,15 @@ export default function JoinSalonView({ code: initialCode, requests }: { code: s
   }, [initialCode]);
 
   return (
-    <main className="mx-auto max-w-lg space-y-5 px-4 py-6">
-      <header>
-        <h1 className="text-2xl font-bold">Join a salon</h1>
-        <p className="text-sm text-muted">Work at a salon on Chairvana? Join its team and you&rsquo;ll have both: the salon&rsquo;s book, and your own. Switch between them at the top.</p>
-      </header>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-xl border p-3 text-sm ${msg.ok ? "border-line bg-surface" : "border-red-300 bg-red-50 font-semibold text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"}`}>{msg.text}</p>}
+    <main className="mx-auto max-w-2xl space-y-4 px-4 py-4">
+      <StaffPageHeader title="Join a salon" description={<>Work at a salon on Chairvana? Join its team and you&rsquo;ll have both: the salon&rsquo;s book, and your own. Switch between them at the top.</>} />
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "staff-filter text-sm" : "staff-error"}>{msg.text}</p>}
 
       <section className="space-y-2 rounded-xl border border-line bg-surface p-4">
         <h2 className="font-semibold">Have a join code?</h2>
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); start(async () => show(await redeemCode(code))); }}>
           <input className={`${input} font-mono uppercase tracking-widest`} value={code} onChange={(e) => setCode(e.target.value)} maxLength={12} placeholder="ABCD2345" aria-label="Join code" autoCapitalize="characters" />
-          <button className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50" disabled={pending || code.trim().length < 8}>Join</button>
+          <button className="staff-primary" disabled={pending || code.trim().length < 8}>Join</button>
         </form>
       </section>
 
@@ -64,7 +62,7 @@ export default function JoinSalonView({ code: initialCode, requests }: { code: s
             <p className="text-sm">Ask <strong>{picked.name}</strong> to add you to their team. They see your name, email and phone.</p>
             <textarea className={input} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="A note for the owner (optional)" aria-label="Note" />
             <div className="flex gap-2">
-              <button className="rounded-lg bg-foreground px-4 py-2 font-semibold text-background disabled:opacity-50" disabled={pending} onClick={() => start(async () => { const r = await askToJoin(picked.id, note); show(r); if (r.ok) { setPicked(null); setFound(null); setNote(""); } })}>Send request</button>
+              <button className="staff-primary" disabled={pending} onClick={() => start(async () => { const r = await askToJoin(picked.id, note); show(r); if (r.ok) { setPicked(null); setFound(null); setNote(""); } })}>Send request</button>
               <button className={btn} onClick={() => setPicked(null)}>Cancel</button>
             </div>
           </div>

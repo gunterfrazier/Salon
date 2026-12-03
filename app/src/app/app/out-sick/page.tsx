@@ -14,7 +14,8 @@ export default async function OutSickPage() {
   const ctx = await getContext();
   const tz = ctx.business.timezone;
   const today = todayIn(tz);
-  const others = ctx.can("team.manage") || ctx.can("calendar.all");
+  // Marking someone else out is a team thing; on your own you mark just yourself.
+  const others = ctx.has("team") && (ctx.can("team.manage") || ctx.can("calendar.all"));
   const db = createAdminClient();
   const [{ data: team }, { data: days }] = await Promise.all([
     db.from("staff").select("id,display_name").eq("business_id", ctx.business.id).eq("active", true).is("suspended_at", null).eq("bookable", true).order("sort"),
