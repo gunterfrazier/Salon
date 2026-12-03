@@ -10,6 +10,7 @@ import { cleanFavorites, type Favorites, type Opening, type SearchCriteria } fro
 import type { Hours } from "@/lib/booking/availability";
 import { buildBooking, toBookable } from "@/lib/booking/build";
 import type { PublicService } from "@/lib/data/public-booking";
+import { promoDiscounts, promoLabel, type Promo } from "@/lib/promo/promo";
 import { duration, money } from "@/lib/format";
 import type { PolicySettings } from "@/lib/policy/types";
 import type { BundleRule } from "@/lib/pricing/discounts";
@@ -54,12 +55,14 @@ function priceRange(s: PublicService, stylists: { serviceIds: string[] | null; o
 }
 
 export default function BookingWizard({
-  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null, coverUrl = null, demoActions, layout = "classic", coverFocus = { x: 50, y: 40 } }: {
+  salon, business, services, dates, policyLines, initialPicked = [], prefill, stylists = [], initialStaff = null, initialSlot = null, referral = null, offer = null, shopHref, coverUrl = null, demoActions, layout = "classic", coverFocus = { x: 50, y: 40 } }: {
   /** "photo": on phones, the salon's cover fills the screen behind a rounded booking panel. */
   layout?: "classic" | "photo";
   /** The part of the cover to keep in view on phones (percent from left and top). */
   coverFocus?: { x: number; y: number };
   demoActions?: BookingActions;
+  offer?: Promo | null;
+  shopHref?: string;
   coverUrl?: string | null;
   /** The salon's web address (slug). */
   salon: string;
@@ -94,6 +97,7 @@ export default function BookingWizard({
   const [agreed, setAgreed] = useState(false);
   const [textOk, setTextOk] = useState(false);
   const [quiet, setQuiet] = useState(false);
+  const promoRequest = useRef(0);
   const [promoInput, setPromoInput] = useState("");
   const [promo, setPromo] = useState<{ code: string; label: string; saved: number } | null>(null);
   const [promoMsg, setPromoMsg] = useState<string | null>(null);
@@ -166,6 +170,26 @@ export default function BookingWizard({
       return null;
     }
   }, [ordered, chosen, business.rules, business.policy]);
+  const offerMatches = offer && !referral && !promo && !waiting
+    && (!date || ((!offer.startsOn || date >= offer.startsOn) && (!offer.endsOn || date <= offer.endsOn)))
+    && (!ordered.length || !offer.serviceIds || ordered.some(({ id }) => offer.serviceIds?.includes(id)));
+  const estimatedPromo = promo && estimate && offer?.code === promo.code
+    ? promoDiscounts(offer, estimate.payload.services.map((line) => ({ serviceId: line.service_id, cents: line.price_quoted_cents }))).total
+    : promo?.saved ?? 0;
+
+  function applyPromo(code: string) {
+    const request = ++promoRequest.current;
+    setPromoInput(code);
+    setPromoMsg(null);
+    startPromo(async () => {
+      const result = await actions.previewPromo(salon, code, ordered.map((x) => x.id), date)
+        .catch(() => ({ ok: false as const, error: "Couldn't check the code." }));
+      if (request !== promoRequest.current) return;
+      if (result.ok) setPromo({ code: result.code, label: result.label, saved: result.saved });
+      else setPromoMsg(result.error);
+    });
+  }
+
   const addOnOnly = ordered.length > 0 && ordered.every((s) => s.isAddOn);
   const openDays = WEEKDAY_KEYS.map((k, i) => (business.hours[k] ? i : -1)).filter((i) => i >= 0);
 
@@ -303,6 +327,8 @@ export default function BookingWizard({
   }
 
   function goBack() {
+    promoRequest.current++;
+    setPromoMsg(null);
     setError(null);
     if (step === "details") {
       setWaiting(false);
@@ -447,6 +473,13 @@ export default function BookingWizard({
             </div>
           )}
         </section>
+        {done.status === "booked" && shopHref && (
+          <section className="mt-4 rounded-2xl border border-line bg-surface p-5">
+            <h2 className="font-display text-xl">Take salon care home</h2>
+            <p className="mt-1 text-sm text-muted">Browse salon products and reserve your picks for pickup.</p>
+            <Link href={shopHref} className="staff-control mt-3">Shop the salon</Link>
+          </section>
+        )}
       </main>
     );
   }
@@ -474,6 +507,22 @@ export default function BookingWizard({
       <div className={photo && showBookingHero ? "max-sm:rounded-[1.75rem] max-sm:border max-sm:border-line max-sm:bg-surface/95 max-sm:p-4 max-sm:shadow-2xl max-sm:backdrop-blur-md" : undefined}>
       <h2 ref={stepHeading} tabIndex={-1} className={`mb-3 text-xl font-bold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 ${step === "when" || (photo && showBookingHero) ? "max-sm:sr-only" : ""}`}>{step === "services" ? "Choose services" : step === "when" ? "Choose a time" : "Your details"}</h2>
       {error && <p ref={detailsError} tabIndex={step === "details" ? -1 : undefined} className="mb-4 rounded-xl bg-red-100 px-4 py-3 text-sm text-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-red-950 dark:text-red-200" role="alert">{error}</p>}
+      {offerMatches && offer && step !== "when" && (
+        <section aria-labelledby="booking-offer" className="mb-4 rounded-2xl border border-accent/40 bg-surface p-4">
+          <p className="text-xs font-semibold text-muted">{offer.newClientsOnly ? "First visit offer" : "Limited-time offer"}</p>
+          <h3 id="booking-offer" className="mt-1 font-semibold">{promoLabel(offer)}{offer.serviceIds ? " eligible services" : " your appointment"}</h3>
+          {offer.description && <p className="mt-1 text-sm">{offer.description}</p>}
+          <p className="mt-1 text-sm text-muted">
+            {offer.endsOn && <>Appointments through {formatDay(offer.endsOn, { month: "short", day: "numeric", year: "numeric" })} · </>}
+            {offer.minSpendCents > 0 && <>Minimum {money(offer.minSpendCents)} · </>}
+            Eligibility confirmed when you book.
+          </p>
+          {step === "details" && <button type="button" className="staff-control mt-2" disabled={checkingPromo} onClick={() => applyPromo(offer.code)}>
+            {checkingPromo ? "Checking offer…" : "Apply offer"}
+          </button>}
+          {promoMsg && step === "details" && <p role="status" className="mt-2 text-sm">{promoMsg}</p>}
+        </section>
+      )}
       {step === "services" && savedFav && ordered.length > 0 && (
         <section className="mb-6 rounded-2xl border-2 border-accent bg-surface p-4" aria-live="polite">
           <h3 className="font-semibold">Openings that match your favorites</h3>
@@ -710,7 +759,7 @@ export default function BookingWizard({
             {promo ? (
               <p className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>
-                  Code <strong className="font-mono">{promo.code}</strong>: {promo.label}. You save <strong>{money(promo.saved)}</strong>.
+                  Code <strong className="font-mono">{promo.code}</strong>: {promo.label}. Estimated savings <strong>{money(estimatedPromo)}</strong>. Final eligibility and price are checked at booking.
                 </span>
                 <button type="button" className="underline" onClick={() => setPromo(null)}>Remove</button>
               </p>
@@ -722,20 +771,13 @@ export default function BookingWizard({
                   <button
                     type="button"
                     disabled={checkingPromo || promoInput.trim().length < 3}
-                    onClick={() =>
-                      startPromo(async () => {
-                        setPromoMsg(null);
-                        const r = await actions.previewPromo(salon, promoInput, ordered.map((x) => x.id), date).catch(() => ({ ok: false as const, error: "Couldn't check the code." }));
-                        if (r.ok) setPromo({ code: r.code, label: r.label, saved: r.saved });
-                        else setPromoMsg(r.error);
-                      })
-                    }
+                    onClick={() => applyPromo(promoInput)}
                     className="shrink-0 rounded-xl border border-line px-4 font-semibold disabled:opacity-40"
                   >
                     Apply
                   </button>
                 </div>
-                {promoMsg && <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-300">{promoMsg}</p>}
+                {promoMsg && !offerMatches && <p role="alert" className="mt-1 text-sm text-red-700 dark:text-red-300">{promoMsg}</p>}
               </details>
             )}
           </div>
@@ -771,8 +813,9 @@ export default function BookingWizard({
           <div className="min-w-0 text-sm">
             {estimate ? (
               <>
-                <p className="font-semibold">Est. {money(Math.max(0, estimate.priced.total - (promo && step === "details" ? promo.saved : 0)))}{estimate.plan.priceMayVary ? "+" : ""} · {duration(estimate.plan.totalMinutes)}</p>
+                <p className="font-semibold">Est. {money(Math.max(0, estimate.priced.total - (promo && step === "details" ? estimatedPromo : 0)))}{estimate.plan.priceMayVary ? "+" : ""} · {duration(estimate.plan.totalMinutes)}</p>
                 <p className="truncate text-muted">{ordered.length} service{ordered.length === 1 ? "" : "s"}{estimate.priced.totalDiscount ? ` · ${money(estimate.priced.totalDiscount)} package savings` : ""}</p>
+                {estimate.depositCents > 0 && <p className="text-xs text-muted">Estimated deposit {money(estimate.depositCents)}{promo ? " before offer" : ""}</p>}
               </>
             ) : (
               <p className="text-muted">Pick one or more services</p>

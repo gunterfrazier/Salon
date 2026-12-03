@@ -29,6 +29,8 @@ export interface PublicBusiness {
   holidays: HolidayRule[];
   /** Stylists clients can book with, in display order. */
   stylists: Stylist[];
+  marketingEnabled?: boolean;
+  storefrontEnabled?: boolean;
 }
 
 export type PublicService = ServiceRow & { category: string; categorySort: number; sort: number; description: string | null };
@@ -69,6 +71,8 @@ export async function loadPublicBusiness(sel: { slug?: string | null; id?: strin
     paymentMethods: b.payment_methods as StoredMethods,
     holidays: mergeHolidays(b.holidays as { rules?: HolidayRule[] }),
     stylists,
+    marketingEnabled: features.has("marketing"),
+    storefrontEnabled: features.has("storefront"),
   };
 }
 

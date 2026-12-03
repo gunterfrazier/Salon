@@ -33,6 +33,13 @@ describe("promo codes", () => {
   it("honors a minimum spend", () => {
     expect(promoDiscounts({ ...p, minSpendCents: 5000 }, [{ serviceId: "a", cents: 4000 }]).problem).toMatch(/at least \$50/);
   });
+  it("requires a deadline for a featured offer", () => {
+    const raw = { code: "FIRST15", value: 15, publicBooking: true };
+    expect(cleanPromo(raw)).toMatchObject({ ok: false });
+    expect(cleanPromo({ ...raw, endsOn: "2026-12-31" })).toMatchObject({
+      ok: true, row: { public_booking: true, ends_on: "2026-12-31" },
+    });
+  });
   it("validates codes the salon creates", () => {
     expect(cleanPromo({ code: "x", kind: "percent", value: 10 })).toMatchObject({ ok: false });
     expect(cleanPromo({ code: "new15", kind: "percent", value: 150 })).toMatchObject({ ok: false });
