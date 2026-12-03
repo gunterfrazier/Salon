@@ -7,6 +7,7 @@ import { money } from "@/lib/format";
 import { formatDay } from "@/lib/time/zone";
 import { PRODUCT_DELIVERY, supports, type CheckoutSettings, type PaymentChoice } from "@/lib/store/checkout";
 import ShopCheckout from "./ShopCheckout";
+import { LUXE_ARTWORK_READY, LUXE_ARTWORK, LUXE_COLLECTIONS, luxeCollection } from "@/lib/store/hollywood-luxe";
 
 type Product = ShopProduct & { regularCents: number | null; stock: { label: string; canBuy: boolean } };
 
@@ -36,6 +37,9 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
     return () => cancelAnimationFrame(frame);
   }, [key, ordered, products]);
   const [group, setGroup] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
+  const selectGroup = (g: string | null) => { setCategory(null); setGroup(g); };
+  const artwork = luxe && LUXE_ARTWORK_READY;
   const groups = [...new Set(products.map((p) => p.group ?? "Products"))];
   const inStock = products.filter((p) => p.stock.canBuy);
   const collection = merchandising.featuredGroup ? inStock.filter((p) => p.group === merchandising.featuredGroup) : [];
@@ -43,7 +47,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
   const lead = featured.find((p) => p.photo);
   const featuredGroup = collection.length ? merchandising.featuredGroup : "";
   const categoryPhoto = (g: string) => products.find((p) => (p.group ?? "Products") === g && p.photo)?.photo;
-  const shown = group ? products.filter((p) => (p.group ?? "Products") === group) : products;
+  const shown = category ? products.filter((p) => luxeCollection(p.group)?.id === category) : group ? products.filter((p) => (p.group ?? "Products") === group) : products;
   const lines = products.filter((p) => bag[p.id]);
   const count = lines.reduce((n, p) => n + bag[p.id], 0);
   const acceptPickup = pickupPayments.length > 0 && products.some((p) => supports(p.delivery, "pickup"));
@@ -61,13 +65,19 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
 
   return (
     <div className="space-y-6">
-      <header className={luxe ? "relative isolate grid min-h-[26rem] overflow-hidden rounded-3xl border border-[#c6a36b] bg-[#191717] text-[#f8efe3] sm:min-h-[30rem]" : "grid overflow-hidden rounded-3xl border border-line bg-surface sm:grid-cols-[1.5fr_1fr]"}>
-        {luxe && (coverUrl || lead?.photo) && (
+      <header className={luxe ? "relative isolate grid min-h-[32rem] overflow-hidden rounded-3xl border border-[#c6a36b] bg-[#191717] text-[#f8efe3] sm:min-h-[30rem]" : "grid overflow-hidden rounded-3xl border border-line bg-surface sm:grid-cols-[1.5fr_1fr]"}>
+        {artwork ? (
+          <picture className="absolute inset-0 -z-20">
+            <source media="(min-width: 640px)" srcSet={LUXE_ARTWORK.desktop} />
+            {/* eslint-disable-next-line @next/next/no-img-element -- responsive local campaign assets */}
+            <img src={LUXE_ARTWORK.mobile} alt="" fetchPriority="high" className="h-full w-full object-cover object-center sm:object-right" />
+          </picture>
+        ) : luxe && (coverUrl || lead?.photo) && (
           // eslint-disable-next-line @next/next/no-img-element -- salon-managed image sources
           <img src={(coverUrl || lead?.photo)!} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-right" />
         )}
-        {luxe && <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-black/95 via-black/70 to-black/15" />}
-        <div className={luxe ? "flex max-w-xl flex-col items-start justify-center space-y-4 p-6 sm:p-12" : "space-y-4 p-6 sm:p-9"}>
+        {luxe && <div aria-hidden="true" className={artwork ? "absolute inset-0 -z-10 bg-gradient-to-t from-black/95 via-black/30 to-black/35 sm:bg-gradient-to-r sm:from-black/85 sm:via-black/45 sm:to-transparent" : "absolute inset-0 -z-10 bg-gradient-to-r from-black/95 via-black/70 to-black/15"} />}
+        <div className={luxe ? "flex max-w-xl flex-col items-start justify-end space-y-4 p-6 sm:justify-center sm:p-12" : "space-y-4 p-6 sm:p-9"}>
           {luxe ? <>
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- salon-managed logo
@@ -78,7 +88,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
           <h1 className={luxe ? "max-w-lg font-serif text-4xl italic text-[#f4d7a7] sm:text-6xl" : "max-w-lg font-display text-3xl sm:text-5xl"}>{merchandising.headline || (luxe ? "Style with Intensity" : "Take salon care home")}</h1>
           {(merchandising.intro || luxe) && <p className={luxe ? "max-w-md text-[#f8efe3]" : "max-w-md text-muted"}>{merchandising.intro || "Salon-quality products, styling essentials and more."}</p>}
           <div className="flex flex-wrap items-center gap-3">
-            <a href="#shop-products" onClick={() => setGroup(featuredGroup || null)} className={luxe ? "inline-flex min-h-11 items-center rounded-full bg-[#e8b2b5] px-6 font-semibold text-[#191717] hover:bg-[#f1c8ca]" : "booking-continue inline-flex min-h-11 items-center rounded-xl px-4 font-semibold"}>
+            <a href="#shop-products" onClick={() => selectGroup(featuredGroup || null)} className={luxe ? "inline-flex min-h-11 items-center rounded-full bg-[#e8b2b5] px-6 font-semibold text-[#191717] hover:bg-[#f1c8ca]" : "booking-continue inline-flex min-h-11 items-center rounded-xl px-4 font-semibold"}>
               {featuredGroup ? `Shop ${featuredGroup}` : luxe ? "Shop the collection" : "Browse products"}
             </a>
             {count > 0 && <a href="#shop-bag" className="inline-flex min-h-11 items-center rounded-xl border border-line px-4 font-semibold">View bag ({count})</a>}
@@ -96,12 +106,24 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
         )}
       </header>
 
-      {luxe && groups.length > 0 && <section aria-labelledby="collection-heading" className="space-y-4">
+      {artwork ? <section aria-labelledby="luxe-collections-heading" className="space-y-4">
+        <h2 id="luxe-collections-heading" className="text-center font-serif text-3xl text-[#ddbd86]">Shop by Collection</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {LUXE_COLLECTIONS.map((entry) => {
+            const available = products.some((p) => luxeCollection(p.group)?.id === entry.id);
+            return <button key={entry.id} type="button" aria-pressed={category === entry.id} disabled={!available} onClick={() => { setGroup(null); setCategory(entry.id); document.getElementById("shop-products")?.scrollIntoView({ block: "start" }); }} className="overflow-hidden rounded-xl border border-[#c6a36b]/70 bg-surface text-center disabled:opacity-70">
+              {/* eslint-disable-next-line @next/next/no-img-element -- local collection photography */}
+              <img src={LUXE_ARTWORK[entry.id]} alt="" width={1200} height={900} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+              <span className="block px-2 py-3 font-serif text-base">{entry.title}{!available && <span className="block font-sans text-xs text-muted">Coming soon</span>}</span>
+            </button>;
+          })}
+        </div>
+      </section> : luxe && groups.length > 0 && <section aria-labelledby="collection-heading" className="space-y-4">
         <h2 id="collection-heading" className="text-center font-serif text-3xl text-[#ddbd86]">Shop by Collection</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {groups.map((g) => {
             const photo = categoryPhoto(g);
-            return <button key={g} type="button" aria-pressed={group === g} onClick={() => { setGroup(g); document.getElementById("shop-products")?.scrollIntoView({ block: "start" }); }} className="group overflow-hidden rounded-xl border border-[#c6a36b]/70 bg-surface text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b2b5]">
+            return <button key={g} type="button" aria-pressed={group === g} onClick={() => { selectGroup(g); document.getElementById("shop-products")?.scrollIntoView({ block: "start" }); }} className="group overflow-hidden rounded-xl border border-[#c6a36b]/70 bg-surface text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#e8b2b5]">
               {photo ? (
                 // eslint-disable-next-line @next/next/no-img-element -- actual catalog image
                 <img src={photo} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover transition-transform group-hover:scale-105" />
@@ -117,10 +139,10 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
           <h2 className="text-lg font-semibold">{offer.percent}% off {offer.group}</h2>
           <p className="text-sm text-muted">Order for pickup by {formatDay(offer.endsOn, { month: "long", day: "numeric" })}.</p>
         </div>
-        <a href="#shop-products" onClick={() => setGroup(offer.group)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold">Shop the special</a>
+        <a href="#shop-products" onClick={() => selectGroup(offer.group)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold">Shop the special</a>
       </aside>}
 
-      {!group && featured.length > 0 && <section aria-labelledby="featured-heading" className="space-y-3">
+      {!group && !category && featured.length > 0 && <section aria-labelledby="featured-heading" className="space-y-3">
         <h2 id="featured-heading" className="font-display text-2xl">{featuredGroup || "Featured products"}</h2>
         <ul className="grid gap-3 sm:grid-cols-3">
           {featured.slice(0, 3).map((p) => <li key={p.id}><a href={`#product-${p.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-sm font-semibold hover:underline">
@@ -134,10 +156,10 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
       </section>}
 
       <section id="shop-products" aria-labelledby="products-heading" className="scroll-mt-4 space-y-3">
-        <h2 id="products-heading" className="font-display text-2xl">Browse products</h2>
+        <h2 id="products-heading" className="font-display text-2xl">{LUXE_COLLECTIONS.find((entry) => entry.id === category)?.title || "Browse products"}</h2>
         {groups.length > 1 && <div role="group" aria-label="Product categories" className="flex flex-wrap gap-2">
-          {[null, ...groups].map((g) => <button key={g ?? "all"} type="button" aria-pressed={group === g} onClick={() => setGroup(g)}
-            className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${group === g ? "booking-continue border-transparent" : "border-line bg-surface"}`}>{g ?? "All products"}</button>)}
+          {[null, ...groups].map((g) => <button key={g ?? "all"} type="button" aria-pressed={!category && group === g} onClick={() => selectGroup(g)}
+            className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${!category && group === g ? "booking-continue border-transparent" : "border-line bg-surface"}`}>{g ?? "All products"}</button>)}
         </div>}
         {shown.length === 0 ? <p className="rounded-2xl border border-line bg-surface p-4 text-muted">No products are available to browse right now.</p> :
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
