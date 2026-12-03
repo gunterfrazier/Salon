@@ -182,7 +182,7 @@ function WalkinSetup({ initial, team, onSaved }: { initial: WalkinSettings; team
           </label>
           <fieldset className="space-y-1 text-sm">
             <legend className="font-medium">Who takes walk-ins who ask for anyone</legend>
-            {([["everyone", "Everyone who takes appointments"], ["commission", "Commission stylists only"], ["list", "Only these people"]] as const).map(([k, l]) => (
+            {([["everyone", "Everyone who takes appointments"], ["commission", "Employees only (commission or hourly, not booth renters)"], ["list", "Only these people"]] as const).map(([k, l]) => (
               <label key={k} className="flex items-center gap-2"><input type="radio" checked={s.who === k} onChange={() => setS({ ...s, who: k })} /> {l}</label>
             ))}
             {s.who === "list" && (
@@ -192,7 +192,7 @@ function WalkinSetup({ initial, team, onSaved }: { initial: WalkinSettings; team
                 ))}
               </div>
             )}
-            {s.who === "commission" && !team.some((t) => t.commission) && <p className="ml-6 text-xs text-amber-700 dark:text-amber-300">No one is set to commission yet (Pay → each person).</p>}
+            {s.who === "commission" && !team.some((t) => t.commission) && <p className="ml-6 text-xs text-amber-700 dark:text-amber-300">Everyone here is a booth renter, so no one would take walk-ins.</p>}
             <p className="text-xs text-muted">Someone who asks for a stylist always gets them.</p>
           </fieldset>
           <fieldset className="space-y-1 text-sm">

@@ -9,7 +9,7 @@ const input = "w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-
 const W = 600;
 const H = 200;
 
-export default function FormFill({ token, firstName, intro, fields, needsSignature, kiosk }: { token: string; firstName: string; intro: string | null; fields: FormField[]; needsSignature: boolean; kiosk: boolean }) {
+export default function FormFill({ token, firstName, intro, fields, needsSignature, kiosk, kioskHome = "/app/kiosk" }: { kioskHome?: string; token: string; firstName: string; intro: string | null; fields: FormField[]; needsSignature: boolean; kiosk: boolean }) {
   const [answers, setAnswers] = useState<Answers>({});
   const [name, setName] = useState("");
   const [path, setPath] = useState("");
@@ -34,7 +34,7 @@ export default function FormFill({ token, firstName, intro, fields, needsSignatu
         ) : kiosk ? (
           <>
             <p className="mt-3 font-semibold">All done. Have a seat; we&rsquo;ll be right with you.</p>
-            <Link href="/app/kiosk" className="mt-3 inline-block rounded-lg border border-line px-4 py-2">Back to check-in</Link>
+            <Link href={kioskHome} className="mt-3 inline-block rounded-lg border border-line px-4 py-2">Back to check-in</Link>
           </>
         ) : null}
       </section>

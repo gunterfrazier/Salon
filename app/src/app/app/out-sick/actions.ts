@@ -114,7 +114,11 @@ export async function endSickDay(id: string): Promise<Result> {
   const db = createAdminClient();
   const { data: sd } = await db.from("sick_days").select("id,staff_id,time_off_id").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
   if (!sd || !mayMark(ctx, sd.staff_id as string)) return { ok: false, error: "Not found." };
-  if (sd.time_off_id) await db.from("time_off").delete().eq("id", sd.time_off_id).eq("business_id", ctx.business.id);
+  if (sd.time_off_id) {
+    // Off the staff schedule too (this also removes the day off), then make sure the day off is gone.
+    await db.from("staff_time_off_requests").update({ status: "cancelled", decided_at: new Date().toISOString() }).eq("business_id", ctx.business.id).eq("time_off_id", sd.time_off_id).eq("status", "approved");
+    await db.from("time_off").delete().eq("id", sd.time_off_id).eq("business_id", ctx.business.id);
+  }
   await db.from("sick_days").update({ time_off_id: null }).eq("id", id);
   await db.from("sick_offers").update({ status: "expired", resolved_at: new Date().toISOString() }).eq("sick_day_id", id).eq("status", "open");
   revalidatePath("/app/out-sick");

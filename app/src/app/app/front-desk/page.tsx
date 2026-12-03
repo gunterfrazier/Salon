@@ -82,7 +82,7 @@ export default async function FrontDeskPage({ searchParams }: { searchParams: Pr
         <StaffPageHeader title="Front desk" description={date === today ? "Today" : formatDay(date, { weekday: "long", month: "long", day: "numeric" })} actions={
           <div className="flex flex-wrap gap-2">
             <Link href={`/app/calendar?date=${date}&view=day&staff=all`} className="staff-primary">New booking</Link>
-            <Link href="/app/walkins" className={btn}>Walk-ins</Link>
+            {ctx.has("walkins") && <Link href="/app/walkins" className={btn}>Walk-ins</Link>}
             <Link href="/app/waitlist" className={btn}>Waitlist</Link>
             {ctx.can("ai.use") && <Link href="/app/ai" className={btn}>AI tools</Link>}
           </div>

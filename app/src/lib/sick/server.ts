@@ -218,6 +218,8 @@ export async function markOutSick(db: SupabaseClient, i: { businessId: string; s
   if (offErr) throw new Error(offErr.message);
   const { data: sd, error: sdErr } = await db.from("sick_days").insert({ business_id: i.businessId, staff_id: i.staffId, starts_on: i.from, ends_on: i.to, reason: i.reason, time_off_id: off.id, created_by: i.by }).select("id").single();
   if (sdErr) throw new Error(sdErr.message);
+  // Show it on the staff schedule as approved time off (so coverage counts it), pointing at the same day off.
+  await db.from("staff_time_off_requests").insert({ business_id: i.businessId, staff_id: i.staffId, first_day: i.from, last_day: i.to, status: "approved", time_off_id: off.id, reason: "Out sick", decided_at: new Date().toISOString() });
 
   const [{ data: biz }, { data: who }] = await Promise.all([
     db.from("businesses").select("sick_settings,policy_scope").eq("id", i.businessId).single(),

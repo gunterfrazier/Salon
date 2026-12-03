@@ -1,4 +1,5 @@
 import "server-only";
+import { kindOf } from "../staff/sharing";
 import { featuresOf } from "../features/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildBooking, toBookable, type BookableService, type ServiceRow } from "../booking/build";
@@ -13,6 +14,15 @@ import { cleanWalkinSettings, periodStart, predictLine, turnWeight, waitLabel, t
 
 export const walkinToken = () => [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, "0")).join("");
 const SVC_COLS = "id,key,name,price_type,price_cents,estimated_hours,active_min,processing_min,finish_min,deposit_category,stage,includes,is_add_on";
+
+/**
+ * Whether a location is taking walk-ins: the Walk-ins feature is on (the master
+ * switch) and the walk-in mode isn't Off.
+ */
+export async function walkinsOpen(db: SupabaseClient, businessId: string, settingsRaw: unknown): Promise<boolean> {
+  if (cleanWalkinSettings(settingsRaw).mode === "off") return false;
+  return (await featuresOf(businessId, db)).has("walkins");
+}
 
 export interface LineBusiness {
   id: string;
@@ -54,7 +64,8 @@ export interface LineView {
 
 /** Stylists who can take walk-ins who asked for anyone, per the salon's rule. */
 function inRotation(s: WalkinSettings, st: Stylist, payType: string): boolean {
-  if (s.who === "commission") return payType === "commission";
+  // "Commission" means employees (commission, hourly or both), not booth renters: the shared rule.
+  if (s.who === "commission") return kindOf({ role: st.role, pay_type: payType }) === "commission";
   if (s.who === "list") return s.list.includes(st.id);
   return true;
 }
@@ -180,7 +191,7 @@ export interface JoinInput {
 /** Add someone to the line. Returns their id and status-link token. */
 export async function joinLine(db: SupabaseClient, b: LineBusiness, i: JoinInput): Promise<{ ok: true; id: string; token: string } | { ok: false; error: string }> {
   const settings = cleanWalkinSettings(b.walkin_settings);
-  if (settings.mode === "off") return { ok: false, error: "This salon isn't taking walk-ins right now." };
+  if (!(await walkinsOpen(db, b.id, b.walkin_settings))) return { ok: false, error: "This salon isn't taking walk-ins right now." };
   if (i.source === "online" && !settings.joinOnline) return { ok: false, error: "Joining the line online isn't on for this salon." };
   const name = i.name.trim().replace(/\s+/g, " ").slice(0, 100);
   if (!name) return { ok: false, error: "Enter a name." };
@@ -277,6 +288,7 @@ export async function runWalkinNotices(db: SupabaseClient, now = new Date()): Pr
   const site = (process.env.SITE_URL ?? "https://chairvana.app").replace(/\/$/, "");
   let sent = 0;
   for (const b of rows ?? []) {
+    if (!(await walkinsOpen(db, b.id as string, b.walkin_settings))) continue;
     const { data: waiting } = await db.from("walkins").select("id").eq("business_id", b.id).eq("status", "waiting").is("notified_at", null).limit(1);
     if (!waiting?.length) continue;
     const line = await loadLine(db, b as unknown as LineBusiness, now);

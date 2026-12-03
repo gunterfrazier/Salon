@@ -1,6 +1,6 @@
 import "server-only";
 import { cleanWalkinSettings } from "../walkins/engine";
-import { loadLine } from "../walkins/server";
+import { loadLine, walkinsOpen } from "../walkins/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { branding } from "../branding";
 import { buildBoard, reviewSnippet, type BoardColumn } from "../display/board";
@@ -94,7 +94,7 @@ export async function loadScreenData(db: SupabaseClient, businessId: string, sli
   if (need.has("walkins")) {
     const { data: w } = await db.from("businesses").select("walkin_settings").eq("id", businessId).single();
     const settings = cleanWalkinSettings(w?.walkin_settings);
-    if (settings.mode === "off") out.walkins = { on: false, anyone: "", stylists: [], inLine: 0, joinUrl: null };
+    if (!(await walkinsOpen(db, businessId, w?.walkin_settings))) out.walkins = { on: false, anyone: "", stylists: [], inLine: 0, joinUrl: null };
     else {
       const line = await loadLine(db, { id: businessId, name: b.name, timezone: tz, business_hours: salonHours, holidays: b.holidays, walkin_settings: w?.walkin_settings }, now);
       out.walkins = { on: true, anyone: line.anyone.wait, stylists: line.stylists.map((x) => ({ name: x.name.split(" ")[0], wait: x.wait })), inLine: line.waiting.length, joinUrl: settings.joinOnline ? `${site}/s/${b.slug}/line` : null };

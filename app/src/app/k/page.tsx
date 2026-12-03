@@ -1,7 +1,7 @@
+import { walkinsOpen } from "@/lib/walkins/server";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import Kiosk from "../app/kiosk/Kiosk";
-import { cleanWalkinSettings } from "@/lib/walkins/engine";
 import { KIOSK_COOKIE } from "@/lib/kiosk/device";
 import { deviceFromKey } from "@/lib/kiosk/server";
 import { featuresOf } from "@/lib/features/server";
@@ -39,7 +39,7 @@ export default async function LockedKioskPage() {
   }
   if (device.mode === "staff_clock") return <ClockPad salon={salon} status={clockStatus} punch={clockPunch} footer={exit} />;
   return (
-    <Kiosk salon={salon} walkins={cleanWalkinSettings(b?.walkin_settings).mode !== "off"}
+    <Kiosk salon={salon} walkins={await walkinsOpen(db, device.businessId, b?.walkin_settings)}
       api={{ lookup: deviceLookup, checkIn: deviceCheckIn, join: deviceJoin }} footer={exit} />
   );
 }
