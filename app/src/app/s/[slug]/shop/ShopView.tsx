@@ -65,6 +65,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
 
   return (
     <div className="space-y-6">
+      {luxe && <p role="note" className="rounded-xl border border-line px-4 py-2 text-center text-sm text-muted">Demo boutique · Sample products and prices · No real purchases</p>}
       <header className={luxe ? "relative isolate grid min-h-[32rem] overflow-hidden rounded-3xl border border-[#c6a36b] bg-[#191717] text-[#f8efe3] sm:min-h-[30rem]" : "grid overflow-hidden rounded-3xl border border-line bg-surface sm:grid-cols-[1.5fr_1fr]"}>
         {artwork ? (
           <picture className="absolute inset-0 -z-20">
@@ -191,9 +192,9 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
       </section>
 
       {done && <section role="status" className="space-y-2 rounded-2xl border border-line bg-surface p-5">
-        <h2 className="font-display text-2xl">Your order is reserved</h2>
-        <p>Order <span className="font-mono font-semibold">{done.code}</span> · {money(done.totalCents)} before any applicable tax at pickup.</p>
-        <p className="text-sm text-muted">Pick up at {salon} by {new Date(done.expiresAt).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: timezone })}. Give the front desk your name or order number.</p>
+        <h2 className="font-display text-2xl">{luxe ? "Demo order complete" : "Your order is reserved"}</h2>
+        <p>{luxe ? "Sample order " : "Order "}<span className="font-mono font-semibold">{done.code}</span> · {money(done.totalCents)} {luxe ? " · No payment was collected." : " before any applicable tax at pickup."}</p>
+        {luxe ? <p className="text-sm text-muted">No inventory was reserved, and nothing will be shipped. Thank you for exploring the demonstration.</p> : <p className="text-sm text-muted">Pick up at {salon} by {new Date(done.expiresAt).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: timezone })}. Give the front desk your name or order number.</p>}
       </section>}
       {lines.length > 0 && <>
         <section id="shop-bag" aria-label="Your bag" className="scroll-mt-4 space-y-3 rounded-2xl border border-line bg-surface p-4">
