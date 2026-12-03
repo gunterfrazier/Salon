@@ -10,7 +10,7 @@ import { openStatus } from "./schedule";
 import { cleanPlaylist, cleanSettings, liveSlides, stageNeeds, type Audience, type ScreenSettings, type Slide } from "./slides";
 
 /** Slides that show one stylist's calendar or work when they have a staffId. */
-const STATION_TYPES: Slide["type"][] = ["today", "week", "month", "board", "portfolio"];
+const STATION_TYPES: Slide["type"][] = ["today", "week", "days", "month", "board", "portfolio"];
 
 export interface Resolved {
   screenId: string;

@@ -7,7 +7,7 @@ export type Audience = "public" | "staff";
 
 export const SLIDE_TYPES = [
   "hours", "book", "specials", "reviews", "portfolio", "products", "image", "video", "message", "openings", "walkins", "team", "board",
-  "today", "week", "month", "inventory", "colorwheel", "clientcard",
+  "today", "week", "days", "month", "inventory", "colorwheel", "clientcard",
 ] as const;
 export type SlideType = (typeof SLIDE_TYPES)[number];
 
@@ -36,8 +36,9 @@ export const SLIDES: Record<SlideType, SlideInfo> = {
   team: { label: "Meet the team", hint: "Your stylists and their specialties.", audience: "public", seconds: 12 },
   board: { label: "Who's in the chair", hint: "Today's appointments, first name and last initial only.", audience: "public", seconds: 20 },
   today: { label: "Today's schedule", hint: "Every appointment today with client names, services and notes.", audience: "staff", seconds: 30 },
-  week: { label: "This week", hint: "Seven days at a glance; days with open time stand out.", audience: "staff", seconds: 20 },
-  month: { label: "This month", hint: "The month at a glance with booked and open days.", audience: "staff", seconds: 20 },
+  week: { label: "This week", hint: "Seven days at a glance; days with open time stand out. On screens without touch it then steps through each day's appointments.", audience: "staff", seconds: 30 },
+  days: { label: "Day by day", hint: "The next 7 days one at a time: each appointment's time, client and service.", audience: "staff", seconds: 40 },
+  month: { label: "This month", hint: "The month at a glance with booked and open days. On screens without touch it then steps through the coming days.", audience: "staff", seconds: 30 },
   inventory: { label: "Stock to reorder", hint: "Products that are low or out.", audience: "staff", seconds: 15 },
   colorwheel: { label: "Color wheel", hint: "Levels, tones and what neutralizes what.", audience: "staff", seconds: 30 },
   clientcard: { label: "Client card", hint: "Look up a client's formulas and notes (touch screens).", audience: "staff", seconds: 60, touch: true },
@@ -113,7 +114,7 @@ export function stageNeeds(st: Stage): SlideType[] {
 }
 
 export interface ScreenSettings {
-  /** Tabs to switch slides, pause button, client lookup. */
+  /** Tabs to switch slides, pause button, client lookup: shown only on devices with a touch screen. */
   touch: boolean;
   /** Show the clock and salon name across the top. */
   header: boolean;

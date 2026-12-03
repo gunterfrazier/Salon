@@ -29,7 +29,8 @@ scripts/test-db.sh postgres://postgres@localhost:5432
 TEST_DATABASE_URL=postgres://postgres@localhost:5432/chairvana_test npm test
 ```
 
-Rerun `scripts/test-db.sh` after pulling new migrations.
+Rerun `scripts/test-db.sh` after pulling new migrations; the tests stop with a
+reminder when the test database is missing any.
 
 ## Deploy (Cloudflare Workers)
 

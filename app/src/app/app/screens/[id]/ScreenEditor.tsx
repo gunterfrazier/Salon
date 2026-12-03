@@ -193,7 +193,7 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
             </fieldset>
             )}
             <label className="flex items-start justify-between gap-3 text-sm">
-              <span><span className="font-medium">Touch screen</span><span className="block text-muted">Buttons to switch views and pause. Needed for Client card.</span></span>
+              <span><span className="font-medium">Touch screen</span><span className="block text-muted">Buttons to switch views and pause, and Client card lookup. They show only on devices with a touch screen; TVs without touch play full screen.</span></span>
               <input type="checkbox" className="mt-0.5 h-5 w-5" checked={settings.touch} onChange={(e) => setSettings({ ...settings, touch: e.target.checked })} />
             </label>
             <label className="flex items-start justify-between gap-3 text-sm">

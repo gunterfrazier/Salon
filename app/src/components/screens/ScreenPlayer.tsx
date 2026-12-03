@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- salon photos and designs */
 import { BrandMark } from "../Brand";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import QRCode from "@/components/QRCode";
 import { money } from "@/lib/format";
 import type { ScreenData } from "@/lib/screens/data";
@@ -18,6 +18,48 @@ import { SalonLogo } from "@/components/SalonLogo";
 
 const time = (iso: string, tz: string) => formatTime(new Date(iso), tz).replace(/\s[A-Z]{2,5}$/, "");
 const hm = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}` : `${m}m`);
+
+/**
+ * What the device playing this screen can do, and where the playlist is:
+ * touch input, how many day columns fit, and the current slide's time.
+ * Previews in the app (no provider) behave like a touch screen.
+ */
+type Fit = { touch: boolean; cols: number; elapsed: number; lap: number };
+const FitContext = createContext<Fit>({ touch: true, cols: 2, elapsed: 0, lap: 0 });
+
+/** True on devices with a touch screen, false on TVs and other screens without one; null until checked. */
+function useHasTouch(): boolean | null {
+  const [touch, setTouch] = useState<boolean | null>(null);
+  useEffect(() => {
+    const coarse = window.matchMedia("(any-pointer: coarse)");
+    const check = () => setTouch(coarse.matches || navigator.maxTouchPoints > 0);
+    const first = setTimeout(check, 0);
+    // A real touch settles it, whatever the device reported.
+    const onPointer = (e: PointerEvent) => e.pointerType === "touch" && setTouch(true);
+    coarse.addEventListener("change", check);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      clearTimeout(first);
+      coarse.removeEventListener("change", check);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, []);
+  return touch;
+}
+
+/** The element's laid-out size (before any turn for a sideways TV), kept up to date. */
+function useSize<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([e]) => setSize({ w: Math.round(e.contentRect.width), h: Math.round(e.contentRect.height) }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, size] as const;
+}
 
 /** A paired TV: checks in every 2 minutes, and can be unpaired from the corner lock (with the exit PIN). */
 export interface DeviceApi {
@@ -42,6 +84,8 @@ export interface SyncInfo {
  */
 export default function ScreenPlayer({ name, slides, settings, data, clientCard, device, sync, off = false }: { name: string; slides: Slide[]; settings: ScreenSettings; data: ScreenData; clientCard?: ClientCardApi; device?: DeviceApi; sync?: SyncInfo; off?: boolean }) {
   const router = useRouter();
+  const hasTouch = useHasTouch();
+  const [rootRef, size] = useSize<HTMLDivElement>();
   const [now, setNow] = useState<Date | null>(null);
   const [offset, setOffset] = useState(0);
   const offsetRef = useRef(0);
@@ -186,12 +230,18 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
   const stage = settings.stage ?? DEFAULT_STAGE;
   const hasSide = stage.layout === "side" || stage.layout === "side-ticker";
   const tickerItems = stage.layout === "ticker" || stage.layout === "side-ticker" ? [...stage.ticker, ...(stage.tickerSpecials ? (data.specials ?? []).map((x) => `${x.text}: code ${x.code}`) : [])] : [];
+  // Shape of the screen as laid out: tall screens stack the side panel and show one day at a time.
+  const portrait = size.w ? size.h > size.w : rotate !== 0;
+  const fit: Fit = { touch: hasTouch !== false, cols: portrait ? 1 : size.w >= 1100 ? 3 : 2, elapsed: pos.elapsed, lap: pos.lap };
+  // Tabs and pause only where someone can tap them; TVs without touch play full screen.
+  const touchUi = settings.touch && hasTouch === true;
   const rotated: React.CSSProperties | undefined = rotate
     ? { position: "fixed", top: 0, left: 0, width: "100vh", height: "100vw", transformOrigin: "top left", transform: rotate === 90 ? "rotate(90deg) translateY(-100%)" : "rotate(-90deg) translateX(-100%)", overflow: "hidden" }
     : undefined;
   return (
     <div
-      className={`screen-player tv-focus ${themeFontVars} ${stage.motion ? "cv-motion" : ""} relative isolate flex min-h-dvh flex-col gap-4 p-4 pb-7 text-foreground sm:p-6 sm:pb-8 lg:p-10 lg:pb-12 ${theme.caps ? "[&_.font-display]:uppercase [&_.font-display]:tracking-wide" : ""} ${rotate ? "min-h-0" : ""}`}
+      ref={rootRef}
+      className={`@container screen-player tv-focus ${themeFontVars} ${stage.motion ? "cv-motion" : ""} relative isolate flex min-h-dvh flex-col gap-4 p-4 pb-7 text-foreground @2xl:p-6 @2xl:pb-8 @5xl:p-10 @5xl:pb-12 ${theme.caps ? "[&_.font-display]:uppercase [&_.font-display]:tracking-wide" : ""} ${rotate ? "min-h-0" : ""}`}
       style={{ ...vars, ...rotated }}
     >
       {backdrop && (
@@ -207,37 +257,39 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
       )}
       {settings.header && (
         <header className="flex items-center justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <div className="flex min-w-0 items-center gap-3 @2xl:gap-4">
             {data.salon.logoUrl ? (
               <SalonLogo
                 url={data.salon.logoUrl}
                 name={data.salon.name}
                 // White only reads on the dark looks.
                 look={{ logoStyle: data.salon.logoLook?.logoStyle ?? "badge", logoTint: theme.dark ? (data.salon.logoLook?.logoTint ?? "original") : "original" }}
-                tileClass="size-10 rounded-xl sm:size-14"
-                freeClass="h-10 w-auto max-w-[30vw] sm:h-14"
+                tileClass="size-10 rounded-xl @2xl:size-14"
+                freeClass="h-10 w-auto max-w-[30vw] @2xl:h-14"
               />
             ) : (
-              <img src={theme.dark ? "/brand/mark-ivory.png" : "/brand/mark-dark.png"} alt="" className="h-9 w-auto shrink-0 sm:h-12" />
+              <img src={theme.dark ? "/brand/mark-ivory.png" : "/brand/mark-dark.png"} alt="" className="h-9 w-auto shrink-0 @2xl:h-12" />
             )}
             <div className="min-w-0">
-              <p className="truncate font-display text-2xl leading-none sm:text-4xl">{data.salon.name}</p>
-              <p className="mt-1 text-sm text-muted sm:text-lg">{formatDay(data.salon.today, { weekday: "long", month: "long", day: "numeric" })}</p>
+              <p className="truncate font-display text-2xl leading-none @2xl:text-4xl">{data.salon.name}</p>
+              <p className="mt-1 text-sm text-muted @2xl:text-lg">{formatDay(data.salon.today, { weekday: "long", month: "long", day: "numeric" })}</p>
             </div>
           </div>
-          <p className="shrink-0 font-mono text-2xl tabular-nums sm:text-5xl" aria-live="off">{now ? time(now.toISOString(), tz) : ""}</p>
+          <p className="shrink-0 font-mono text-2xl tabular-nums @2xl:text-5xl" aria-live="off">{now ? time(now.toISOString(), tz) : ""}</p>
         </header>
       )}
 
-      <div className={`flex min-h-0 flex-1 gap-4 ${rotate ? "flex-col" : "flex-row"}`}>
-      <main className={`relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-line p-5 sm:p-8 ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
+      <div className={`flex min-h-0 flex-1 gap-4 ${portrait ? "flex-col" : "flex-row"}`}>
+      <main className={`@container relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-line p-5 @2xl:p-8 ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
         {current ? (
-          <SlideFrame key={`${current.id}-${cycle}`} slide={current} data={data} cycle={cycle} now={now} clientCard={clientCard} onBusy={setBusy} failed={failedMedia} onMediaError={mediaFailed} className={`cv-in-${stage.transition}`} />
+          <FitContext.Provider value={fit}>
+            <SlideFrame key={`${current.id}-${cycle}`} slide={current} data={data} cycle={cycle} now={now} clientCard={clientCard} onBusy={setBusy} failed={failedMedia} onMediaError={mediaFailed} className={`cv-in-${stage.transition}`} />
+          </FitContext.Provider>
         ) : (
           off ? (
             <div className="m-auto text-center">
-              <p className="text-3xl font-semibold sm:text-4xl">{name} is turned off</p>
-              <p className="mt-3 text-lg text-muted sm:text-xl">Turn it on under Screens in the app. This TV stays connected and starts showing it again.</p>
+              <p className="text-3xl font-semibold @2xl:text-4xl">{name} is turned off</p>
+              <p className="mt-3 text-lg text-muted @2xl:text-xl">Turn it on under Screens in the app. This TV stays connected and starts showing it again.</p>
             </div>
           ) : (
             <p className="m-auto text-center text-xl text-muted">This screen has no slides yet. Add some under Screens in the app.</p>
@@ -245,14 +297,14 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
         )}
       </main>
       {hasSide && (
-        <aside className={`flex shrink-0 flex-col justify-center overflow-hidden rounded-3xl border border-line p-5 sm:p-6 ${rotate ? "w-full" : "w-[27%] min-w-56"} ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
+        <aside className={`flex shrink-0 flex-col justify-center overflow-hidden rounded-3xl border border-line p-5 @2xl:p-6 ${portrait ? "w-full" : "w-[27%] min-w-56"} ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`}>
           <SideView kind={stage.side} data={data} tz={tz} />
         </aside>
       )}
       </div>
       {tickerItems.length > 0 && (
         <div className={`overflow-hidden rounded-2xl border border-line py-2.5 ${backdrop ? "bg-surface/80 backdrop-blur-sm" : "bg-surface"}`} aria-hidden="true">
-          <div className="cv-ticker flex w-max whitespace-nowrap text-xl sm:text-2xl" style={{ animationDuration: `${Math.max(24, tickerItems.join("").length * 0.3)}s` }}>
+          <div className="cv-ticker flex w-max whitespace-nowrap text-xl @2xl:text-2xl" style={{ animationDuration: `${Math.max(24, tickerItems.join("").length * 0.3)}s` }}>
             {[...tickerItems, ...tickerItems].map((t, i) => (
               <span key={i} className="flex items-center">
                 <span className="px-8">{t}</span>
@@ -263,7 +315,7 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
         </div>
       )}
 
-      {settings.touch && slides.length > 1 ? (
+      {touchUi && slides.length > 1 ? (
         <nav aria-label={`${name} views`} className="flex flex-wrap items-center gap-2">
           {slides.map((s, i) => (
             <button key={s.id} onClick={() => go(i)} aria-current={i === index % slides.length} className={`rounded-full border px-4 py-2.5 text-base ${i === index % slides.length ? "border-accent bg-accent text-on-accent" : "border-line"}`}>
@@ -379,8 +431,8 @@ function pick<T>(list: T[], cycle: number, n: number): T[] {
 function Title({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) {
   return (
     <div className="mb-5">
-      <h2 className="font-display text-4xl leading-tight sm:text-5xl">{children}</h2>
-      {sub && <p className="mt-1 text-lg text-muted sm:text-xl">{sub}</p>}
+      <h2 className="font-display text-4xl leading-tight @2xl:text-5xl">{children}</h2>
+      {sub && <p className="mt-1 text-lg text-muted @2xl:text-xl">{sub}</p>}
     </div>
   );
 }
@@ -407,6 +459,7 @@ export function SlideFrame({ className = "", ...props }: SlideViewProps & { clas
 }
 
 function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMediaError }: SlideViewProps) {
+  const fit = useContext(FitContext);
   const tz = data.salon.tz;
   const firstName = (id?: string) => (id ? data.stylists.find((s) => s.id === id)?.name.split(" ")[0] : undefined);
   switch (slide.type) {
@@ -414,13 +467,13 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       const h = data.hours;
       if (!h) return null;
       return (
-        <div className="grid items-center gap-8 lg:grid-cols-2">
-          <div className="text-center lg:text-left">
-            <p className={`inline-block rounded-2xl px-8 py-4 font-display text-7xl tracking-wide sm:text-8xl ${h.status.open ? "bg-accent text-on-accent" : "border-2 border-line"}`}>{h.status.open ? "OPEN" : "CLOSED"}</p>
-            <p className="mt-4 text-2xl sm:text-3xl">{h.status.line}</p>
+        <div className="grid items-center gap-8 @5xl:grid-cols-2">
+          <div className="text-center @5xl:text-left">
+            <p className={`inline-block rounded-2xl px-8 py-4 font-display text-7xl tracking-wide @2xl:text-8xl ${h.status.open ? "bg-accent text-on-accent" : "border-2 border-line"}`}>{h.status.open ? "OPEN" : "CLOSED"}</p>
+            <p className="mt-4 text-2xl @2xl:text-3xl">{h.status.line}</p>
             {h.status.reason && h.status.reason !== "Closed" && <p className="mt-1 text-xl text-muted">{h.status.reason}</p>}
           </div>
-          <ul className="space-y-2 text-xl sm:text-2xl">
+          <ul className="space-y-2 text-xl @2xl:text-2xl">
             {h.week.map((d) => (
               <li key={d.date} className={`flex justify-between gap-4 border-b border-line pb-2 ${d.label === "Today" ? "font-semibold" : ""} ${d.closed ? "text-muted" : ""}`}>
                 <span>{d.label}</span>
@@ -435,7 +488,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       return (
         <div className="text-center">
           <Title sub="Point your phone camera at the code.">Book your next visit</Title>
-          <div className="mx-auto w-fit rounded-2xl bg-white p-4"><QRCode text={data.salon.bookUrl} className="size-56 sm:size-72" label="Scan to book" /></div>
+          <div className="mx-auto w-fit rounded-2xl bg-white p-4"><QRCode text={data.salon.bookUrl} className="size-56 @2xl:size-72" label="Scan to book" /></div>
           <p className="mt-4 font-mono text-2xl">{data.salon.shortUrl}</p>
         </div>
       );
@@ -446,7 +499,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       return (
         <div>
           <Title>Specials</Title>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 @3xl:grid-cols-3">
             {list.map((s) => (
               <div key={s.code} className="rounded-2xl border border-line p-5">
                 <p className="font-display text-3xl leading-tight">{s.text}</p>
@@ -470,7 +523,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       return (
         <figure className="mx-auto max-w-4xl text-center">
           <p className="text-4xl text-amber-400" aria-label="5 stars">★★★★★</p>
-          <blockquote className="mt-4 font-display text-4xl italic leading-snug sm:text-5xl">&ldquo;{r.text}&rdquo;</blockquote>
+          <blockquote className="mt-4 font-display text-4xl italic leading-snug @2xl:text-5xl">&ldquo;{r.text}&rdquo;</blockquote>
           <figcaption className="mt-4 text-2xl text-muted">{r.name}</figcaption>
         </figure>
       );
@@ -482,7 +535,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       return (
         <div>
           <Title>{slide.title ?? (firstName(slide.staffId) ? `${firstName(slide.staffId)}'s work` : "Our work")}</Title>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 @3xl:grid-cols-3">
             {list.map((p) => (
               <figure key={p.url} className="overflow-hidden rounded-2xl border border-line">
                 <img src={p.url} alt={p.caption ?? ""} className="cv-photo aspect-[4/5] w-full object-cover" />
@@ -499,7 +552,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       return (
         <div>
           <Title sub="Ask your stylist which is right for you.">{slide.title ?? "Take the salon home"}</Title>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3">
             {list.map((p) => (
               <li key={`${p.brand}${p.name}`} className="rounded-2xl border border-line p-4">
                 <p className="text-sm uppercase tracking-wide text-muted">{p.brand}</p>
@@ -539,7 +592,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
         <div>
           <Title sub={list.length ? "Ask at the front desk, or scan to book." : undefined}>Open today</Title>
           {list.length ? (
-            <ul className="space-y-3 text-2xl sm:text-3xl">
+            <ul className="space-y-3 text-2xl @2xl:text-3xl">
               {list.slice(0, 8).map((o) => (
                 <li key={`${o.stylist}${o.start}`} className="flex justify-between gap-4 border-b border-line pb-2">
                   <span>{o.stylist}</span>
@@ -557,7 +610,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       return (
         <div>
           <Title>Meet the team</Title>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
             {data.stylists.map((s) => (
               <li key={s.id} className="rounded-2xl border border-line p-5">
                 <p className="font-display text-3xl">{s.name}</p>
@@ -573,7 +626,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       const cols = slide.staffId ? b.columns.filter((c) => c.staffId === slide.staffId) : b.columns;
       if (!cols.length || cols.every((c) => c.rows.every((r) => r.state === "done"))) return <NextUp line={b.next} />;
       return (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 @3xl:grid-cols-2 @7xl:grid-cols-3">
           {cols.map((c) => (
             <article key={c.staffId} className="rounded-2xl border border-line p-4">
               <h2 className="font-display text-3xl">{c.stylist}</h2>
@@ -605,14 +658,14 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
           {live.length ? (
             <ul className="divide-y divide-line">
               {live.map((a) => (
-                <li key={a.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 sm:grid-cols-[8rem_1fr_auto]">
+                <li key={a.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 @2xl:grid-cols-[8rem_1fr_auto]">
                   <span className="font-mono text-xl">{time(a.start, tz)}</span>
                   <span>
                     <span className="block text-2xl">{a.name}{a.quiet && <span className="ml-2 align-middle text-base text-muted">☾ quiet</span>}</span>
                     <span className="block text-lg text-muted">{a.services.join(" + ")}{data.stylists.length > 1 && !slide.staffId ? ` · ${firstName(a.staffId)}` : ""}</span>
                     {a.notes && <span className="block text-base text-muted">Note: {a.notes}</span>}
                   </span>
-                  <span className="hidden text-sm font-semibold uppercase tracking-wide sm:block">{a.status === "in_service" ? "In the chair" : a.status === "checked_in" ? "Checked in" : a.status === "pending" ? "Deposit due" : ""}</span>
+                  <span className="hidden text-sm font-semibold uppercase tracking-wide @2xl:block">{a.status === "in_service" ? "In the chair" : a.status === "checked_in" ? "Checked in" : a.status === "pending" ? "Deposit due" : ""}</span>
                 </li>
               ))}
             </ul>
@@ -623,21 +676,23 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
       );
     }
     case "week":
-      return <WeekSlide data={data} staffId={slide.staffId} onBusy={onBusy} />;
+      return <WeekSlide data={data} staffId={slide.staffId} onBusy={onBusy} seconds={slide.seconds} />;
+    case "days":
+      return <DaysBreakdown data={data} staffId={slide.staffId} seconds={slide.seconds} elapsed={fit.elapsed} lap={fit.lap} title={slide.title ?? (firstName(slide.staffId) ? `${firstName(slide.staffId)}'s days` : "Day by day")} />;
     case "month":
-      return <MonthSlide data={data} staffId={slide.staffId} onBusy={onBusy} />;
+      return <MonthSlide data={data} staffId={slide.staffId} onBusy={onBusy} seconds={slide.seconds} />;
     case "walkins": {
       const w = data.walkins;
       if (!w) return null;
       if (!w.on) return <Empty text="Walk-ins are off. Turn them on in Walk-ins." />;
       return (
-        <div className="grid items-center gap-8 lg:grid-cols-[1fr_auto]">
+        <div className="grid items-center gap-8 @5xl:grid-cols-[1fr_auto]">
           <div>
             <Title sub={w.inLine ? `${w.inLine} ${w.inLine === 1 ? "person" : "people"} in line` : "No one in line"}>Walk-in wait</Title>
-            <p className="font-display text-6xl leading-tight sm:text-7xl">{w.anyone}</p>
+            <p className="font-display text-6xl leading-tight @2xl:text-7xl">{w.anyone}</p>
             <p className="mt-1 text-2xl text-muted">with the next stylist free</p>
             {w.stylists.length > 1 && (
-              <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="mt-6 grid gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3">
                 {w.stylists.map((s) => (
                   <li key={s.name} className="rounded-2xl border border-line p-4">
                     <p className="text-xl font-semibold">{s.name}</p>
@@ -649,7 +704,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
           </div>
           {w.joinUrl && (
             <div className="text-center">
-              <div className="rounded-3xl bg-white p-4"><QRCode text={w.joinUrl} className="size-48 sm:size-56" label="Join the line" /></div>
+              <div className="rounded-3xl bg-white p-4"><QRCode text={w.joinUrl} className="size-48 @2xl:size-56" label="Join the line" /></div>
               <p className="mt-2 text-xl">Scan to join the line</p>
             </div>
           )}
@@ -662,7 +717,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
         <div>
           <Title sub={list.length ? "Low or out of stock." : undefined}>Reorder</Title>
           {list.length ? (
-            <ul className="grid gap-x-6 sm:grid-cols-2">
+            <ul className="grid gap-x-6 @2xl:grid-cols-2">
               {list.slice(0, 18).map((p) => (
                 <li key={p.name} className="flex items-baseline justify-between gap-3 border-b border-line py-2 text-xl">
                   <span className="min-w-0 truncate">{p.name}</span>
@@ -679,6 +734,7 @@ function SlideView({ slide, data, cycle, now, clientCard, onBusy, failed, onMedi
     case "colorwheel":
       return <ColorWheel />;
     case "clientcard":
+      if (!fit.touch) return <Empty text="Client lookup needs a touch screen." />;
       return clientCard ? <ClientCard api={clientCard} onBusy={onBusy} /> : <Empty text="Client lookup works on signed-in staff screens." />;
   }
 }
@@ -693,8 +749,8 @@ const LOAD: Record<string, string> = {
 function MessageSlide({ slide }: { slide: Slide }) {
   return (
     <div className="mx-auto max-w-4xl text-center">
-      {slide.title && <h2 className="font-display text-5xl leading-tight break-words sm:text-7xl">{slide.title}</h2>}
-      {slide.body && <p className="mt-5 whitespace-pre-line break-words text-2xl leading-relaxed text-muted sm:text-3xl">{slide.body}</p>}
+      {slide.title && <h2 className="font-display text-5xl leading-tight break-words @2xl:text-7xl">{slide.title}</h2>}
+      {slide.body && <p className="mt-5 whitespace-pre-line break-words text-2xl leading-relaxed text-muted @2xl:text-3xl">{slide.body}</p>}
     </div>
   );
 }
@@ -745,15 +801,20 @@ function useOpenDay(onBusy: (b: boolean) => void) {
 /** Days with anything to show can be opened; closed days with nothing booked can't. */
 const canOpen = (data: ScreenData, d: { date: DateStr; load: string }) => !!data.days && (d.load !== "closed" || (data.days[d.date]?.length ?? 0) > 0);
 
-function WeekSlide({ data, staffId, onBusy }: { data: ScreenData; staffId?: string; onBusy: (b: boolean) => void }) {
+function WeekSlide({ data, staffId, onBusy, seconds }: { data: ScreenData; staffId?: string; onBusy: (b: boolean) => void; seconds: number }) {
+  const fit = useContext(FitContext);
   const [day, setDay] = useOpenDay(onBusy);
   const week = data.week ?? [];
   const open = week.find((d) => d.date === day);
+  // No touch to open a day: after the overview, step through each day's appointments.
+  const overview = Math.min(12, seconds * 0.4);
+  if (!fit.touch && data.days && fit.elapsed >= overview) return <DaysBreakdown data={data} staffId={staffId} seconds={seconds - overview} elapsed={fit.elapsed - overview} lap={fit.lap} title="The week ahead" />;
+  const tap = fit.touch && !!data.days;
   return (
     <div>
-      <Title sub={data.days ? "Days with open time stand out. Tap a day to see it." : "Days with open time stand out."}>The week ahead</Title>
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-        {week.map((d) => <DayTile key={d.date} d={d} label={d.label} onOpen={canOpen(data, d) ? () => setDay(d.date) : undefined} />)}
+      <Title sub={tap ? "Days with open time stand out. Tap a day to see it." : "Days with open time stand out."}>The week ahead</Title>
+      <ul className="grid grid-cols-2 gap-3 @2xl:grid-cols-4 @5xl:grid-cols-7">
+        {week.map((d) => <DayTile key={d.date} d={d} label={d.label} onOpen={tap && canOpen(data, d) ? () => setDay(d.date) : undefined} />)}
       </ul>
       <Legend />
       {open && <DayAppointments data={data} date={open.date} summary={open} staffId={staffId} onClose={() => setDay(null)} />}
@@ -761,14 +822,18 @@ function WeekSlide({ data, staffId, onBusy }: { data: ScreenData; staffId?: stri
   );
 }
 
-function MonthSlide({ data, staffId, onBusy }: { data: ScreenData; staffId?: string; onBusy: (b: boolean) => void }) {
+function MonthSlide({ data, staffId, onBusy, seconds }: { data: ScreenData; staffId?: string; onBusy: (b: boolean) => void; seconds: number }) {
+  const fit = useContext(FitContext);
   const [day, setDay] = useOpenDay(onBusy);
   const m = data.month;
   if (!m) return null;
   const open = m.days.find((d) => d.date === day);
+  const overview = Math.min(12, seconds * 0.4);
+  if (!fit.touch && data.days && fit.elapsed >= overview) return <DaysBreakdown data={data} staffId={staffId} seconds={seconds - overview} elapsed={fit.elapsed - overview} lap={fit.lap} title="The days ahead" />;
+  const tap = fit.touch && !!data.days;
   return (
     <div>
-      <Title sub={data.days ? "Tap a day to see it." : undefined}>{formatDay(m.first, { month: "long", year: "numeric" })}</Title>
+      <Title sub={tap ? "Tap a day to see it." : undefined}>{formatDay(m.first, { month: "long", year: "numeric" })}</Title>
       <div className="grid grid-cols-7 gap-1.5 text-center text-sm text-muted">{["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => <span key={d}>{d}</span>)}</div>
       <ul className="mt-1 grid grid-cols-7 gap-1.5">
         {m.days.map((d) => {
@@ -780,7 +845,7 @@ function MonthSlide({ data, staffId, onBusy }: { data: ScreenData; staffId?: str
           );
           return (
             <li key={d.date} className={`rounded-lg border text-left ${d.date.slice(0, 7) !== m.first.slice(0, 7) ? "opacity-30" : ""} ${LOAD[d.load]} ${d.date === data.salon.today ? "ring-2 ring-accent" : ""}`}>
-              {canOpen(data, d) ? (
+              {tap && canOpen(data, d) ? (
                 <button type="button" onClick={() => setDay(d.date)} className="w-full rounded-lg p-1.5 text-left hover:brightness-110" aria-label={`${formatDay(d.date, { weekday: "long", month: "long", day: "numeric" })}: see the appointments`}>
                   {inner}
                 </button>
@@ -793,6 +858,73 @@ function MonthSlide({ data, staffId, onBusy }: { data: ScreenData; staffId?: str
       </ul>
       <Legend />
       {open && <DayAppointments data={data} date={open.date} summary={open} staffId={staffId} onClose={() => setDay(null)} />}
+    </div>
+  );
+}
+
+const PAGE_SECONDS = 8;
+
+/**
+ * The next 7 days, a page at a time (one day on tall screens, two or three side
+ * by side on wide ones): each appointment's time, client and service. Pages
+ * follow the playlist clock, so every TV on the screen shows the same one; when
+ * the slide is too short for every page, the next lap carries on from there.
+ */
+function DaysBreakdown({ data, staffId, seconds, elapsed, lap, title }: { data: ScreenData; staffId?: string; seconds: number; elapsed: number; lap: number; title: string }) {
+  const fit = useContext(FitContext);
+  const tz = data.salon.tz;
+  const today = data.salon.today;
+  const source = data.week ?? data.month?.days.filter((d) => d.date >= today).slice(0, 7) ?? [];
+  const apptsFor = (date: DateStr) => {
+    const all = data.days?.[date] ?? [];
+    return staffId ? all.filter((a) => a.staffId === staffId) : all;
+  };
+  const days = source.filter((d) => d.load !== "closed" || apptsFor(d.date).length > 0);
+  if (!days.length) return <Empty text="Closed for the next 7 days." />;
+  const cols = Math.min(fit.cols, days.length);
+  const pages = Math.ceil(days.length / cols);
+  const perLap = Math.max(1, Math.min(pages, Math.floor(seconds / PAGE_SECONDS)));
+  const page = (lap * perLap + Math.min(perLap - 1, Math.floor(Math.max(0, elapsed) / (seconds / perLap)))) % pages;
+  const shown = days.slice(page * cols, page * cols + cols);
+  const many = data.stylists.length > 1 && !staffId;
+  const who = (id: string) => data.stylists.find((s) => s.id === id)?.name.split(" ")[0] ?? "";
+  const rows = cols === 1 ? 9 : 7;
+  return (
+    <div className="flex min-h-0 flex-col">
+      <div className="mb-4 flex items-baseline justify-between gap-4">
+        <h2 className="font-display text-4xl leading-tight @2xl:text-5xl @7xl:text-6xl">{title}</h2>
+        {pages > 1 && <p className="shrink-0 text-lg tabular-nums text-muted">{page + 1} of {pages}</p>}
+      </div>
+      <div key={page} className="cv-in-fade grid min-h-0 gap-4" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {shown.map((d) => {
+          const appts = apptsFor(d.date);
+          const list = appts.slice(0, rows);
+          return (
+            <section key={d.date} className="min-w-0 rounded-2xl border border-line p-4 @2xl:p-5">
+              <h3 className="text-2xl font-semibold @2xl:text-3xl @7xl:text-4xl">{d.date === today ? "Today" : formatDay(d.date, { weekday: "long", month: "short", day: "numeric" })}</h3>
+              <p className="text-lg text-muted @7xl:text-xl">
+                {d.load === "closed" ? (d.closedReason && d.closedReason !== "Closed" ? `Closed: ${d.closedReason}` : "Closed") : `${appts.length} booked${d.freeMinutes >= 30 ? ` · ${hm(d.freeMinutes)} open` : " · full"}`}
+              </p>
+              {list.length ? (
+                <ul className="mt-2 divide-y divide-line">
+                  {list.map((a) => (
+                    <li key={a.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 py-2">
+                      <span className="font-mono text-xl @7xl:text-2xl">{time(a.start, tz)}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-xl @7xl:text-3xl">{a.name}</span>
+                        <span className="block truncate text-base text-muted @7xl:text-xl">{a.services.join(" + ")}{many ? ` · ${who(a.staffId)}` : ""}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-xl text-muted">Nothing booked yet.</p>
+              )}
+              {appts.length > list.length && <p className="mt-1 text-base text-muted">+ {appts.length - list.length} more</p>}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -811,11 +943,11 @@ function DayAppointments({ data, date, summary, staffId, onClose }: { data: Scre
     return () => window.removeEventListener("keydown", key);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-8" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={`${heading}: appointments`} className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-line bg-background p-5 text-foreground shadow-2xl sm:p-8" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 p-3 @2xl:items-center @2xl:p-8" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={`${heading}: appointments`} className="max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-3xl border border-line bg-background p-5 text-foreground shadow-2xl @2xl:p-8" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="font-display text-3xl sm:text-4xl">{heading}</h2>
+            <h2 className="font-display text-3xl @2xl:text-4xl">{heading}</h2>
             <p className="mt-1 text-lg text-muted">
               {summary.load === "closed" ? (summary.closedReason && summary.closedReason !== "Closed" ? `Closed: ${summary.closedReason}` : "Closed") : `${appts.length} booked${summary.freeMinutes >= 30 ? ` · ${hm(summary.freeMinutes)} open` : " · full"}`}
             </p>
@@ -825,14 +957,14 @@ function DayAppointments({ data, date, summary, staffId, onClose }: { data: Scre
         {appts.length ? (
           <ul className="mt-4 divide-y divide-line">
             {appts.map((a) => (
-              <li key={a.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 sm:grid-cols-[8rem_1fr_auto]">
+              <li key={a.id} className="grid grid-cols-[6.5rem_1fr] gap-3 py-3 @2xl:grid-cols-[8rem_1fr_auto]">
                 <span className="font-mono text-xl">{time(a.start, tz)}</span>
                 <span>
                   <span className="block text-2xl">{a.name}{a.quiet && <span className="ml-2 align-middle text-base text-muted">☾ quiet</span>}</span>
                   <span className="block text-lg text-muted">{a.services.join(" + ")}{many ? ` · ${who(a.staffId)}` : ""} · until {time(a.end, tz)}</span>
                   {a.notes && <span className="block text-base text-muted">Note: {a.notes}</span>}
                 </span>
-                <span className="hidden text-sm font-semibold uppercase tracking-wide sm:block">{a.status === "completed" ? "Done" : a.status === "in_service" ? "In the chair" : a.status === "checked_in" ? "Checked in" : a.status === "pending" ? "Deposit due" : ""}</span>
+                <span className="hidden text-sm font-semibold uppercase tracking-wide @2xl:block">{a.status === "completed" ? "Done" : a.status === "in_service" ? "In the chair" : a.status === "checked_in" ? "Checked in" : a.status === "pending" ? "Deposit due" : ""}</span>
               </li>
             ))}
           </ul>
@@ -855,7 +987,7 @@ function Legend() {
 }
 
 function NextUp({ line }: { line: string | null }) {
-  return <p className="mx-auto max-w-3xl text-center font-display text-3xl leading-snug sm:text-4xl">{line ?? "No more appointments today."}</p>;
+  return <p className="mx-auto max-w-3xl text-center font-display text-3xl leading-snug @2xl:text-4xl">{line ?? "No more appointments today."}</p>;
 }
 
 function Empty({ text }: { text: string }) {

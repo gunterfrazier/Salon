@@ -65,7 +65,7 @@ export interface ScreenData {
   walkins?: { on: boolean; anyone: string; stylists: { name: string; wait: string }[]; inLine: number; joinUrl: string | null };
 }
 
-const STAFF_ONLY: SlideType[] = ["today", "week", "month", "inventory", "colorwheel", "clientcard"];
+const STAFF_ONLY: SlideType[] = ["today", "week", "days", "month", "inventory", "colorwheel", "clientcard"];
 
 /**
  * onlyStaffId: a team member who can't see everyone's book gets only their own
@@ -185,11 +185,11 @@ export async function loadScreenData(db: SupabaseClient, businessId: string, sli
 
   // Appointments: today (board, today, openings), the week, or the month.
   const wantsDay = need.has("board") || need.has("today") || need.has("openings");
-  const wantsRange = need.has("week") || need.has("month");
+  const wantsRange = need.has("week") || need.has("days") || need.has("month");
   if (wantsDay || wantsRange) {
     tasks.push((async () => {
       const first: DateStr = need.has("month") ? `${today.slice(0, 8)}01` : today;
-      const last: DateStr = need.has("month") ? addDays(first, 42) : need.has("week") ? addDays(today, 7) : addDays(today, 1);
+      const last: DateStr = need.has("month") ? addDays(first, 42) : need.has("week") || need.has("days") ? addDays(today, 7) : addDays(today, 1);
       const { data } = await db
         .from("appointments")
         .select("id,staff_id,start_at,end_at,status,notes,quiet,clients(first_name,last_name,quiet),appointment_services(sort,services(name))")
@@ -275,7 +275,7 @@ export async function loadScreenData(db: SupabaseClient, businessId: string, sli
         const byDay: Record<DateStr, ScreenAppt[]> = {};
         for (const a of appts) (byDay[dayOf(a.start)] ??= []).push(a);
         out.days = byDay;
-        if (need.has("week")) out.week = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d, i) => summarize(d, i === 0 ? "Today" : formatDay(d, { weekday: "short", month: "short", day: "numeric" })));
+        if (need.has("week") || need.has("days")) out.week = Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((d, i) => summarize(d, i === 0 ? "Today" : formatDay(d, { weekday: "short", month: "short", day: "numeric" })));
         if (need.has("month")) {
           const first: DateStr = `${today.slice(0, 8)}01`;
           const gridStart = addDays(first, -weekday(first));

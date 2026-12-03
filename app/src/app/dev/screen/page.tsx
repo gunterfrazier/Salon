@@ -8,7 +8,7 @@ import { addDays, parseHHMM, weekday, zonedToUtc } from "@/lib/time/zone";
 import type { Hours } from "@/lib/booking/availability";
 import menuJson from "../../../../seed/service-menu.json";
 
-/** Development-only preview of the screen player with sample data (404 in production). ?t=window|lobby|station|desk|colorbar&s=slide index */
+/** Development-only preview of the screen player with sample data (404 in production). ?t=window|lobby|station|desk|colorbar|days&s=slide index */
 export const dynamic = "force-dynamic";
 
 export default async function DevScreen({ searchParams }: { searchParams: Promise<{ t?: string; s?: string; theme?: string; r?: string; bg?: string; look?: string; accent?: string; back?: string; dim?: string; layout?: string; side?: string; tick?: string; tr?: string; broken?: string }> }) {
@@ -48,7 +48,7 @@ export default async function DevScreen({ searchParams }: { searchParams: Promis
   if (sp.t === "empty") {
     data.board = { columns: [], next: nextAppointmentLine({ start: at("07:15", "2026-12-05"), clientName: "Gunter Frazier", services: ["Women's Cut"] }, "2026-12-04", TZ, { anyToday: false }) };
   }
-  const all: Slide[] = sp.t === "empty" ? [{ id: "b", type: "board", seconds: 30 }] : fromTemplate(tpl);
+  const all: Slide[] = sp.t === "empty" ? [{ id: "b", type: "board", seconds: 30 }] : sp.t === "days" ? [{ id: "d", type: "days", seconds: 40 }, { id: "w", type: "week", seconds: 30 }] : fromTemplate(tpl);
   if (sp.broken) {
     data.media = { broken: { url: "/brand/fixture-missing-photo.png", title: null, kind: "image" } };
     return <ScreenPlayer name="Recovery fixture" slides={[
@@ -65,5 +65,5 @@ export default async function DevScreen({ searchParams }: { searchParams: Promis
   if (look.background === "media") data.media = { ...data.media, [look.mediaId!]: data.media!.back };
   // ?layout=side|ticker|side-ticker&side=walkins|book|openings|hours&tick=Line one|Line two&tr=fade|slide|zoom|cut
   const stage = cleanStage({ layout: sp.layout, side: sp.side, ticker: sp.tick ? sp.tick.split("|") : [], transition: sp.tr });
-  return <ScreenPlayer name={tpl.name} slides={slides} settings={{ touch: tpl.touch, header: true, theme, look, stage, rotate }} data={data} />;
+  return <ScreenPlayer name={tpl.name} slides={slides} settings={{ touch: sp.t === "days" || tpl.touch, header: true, theme, look, stage, rotate }} data={data} />;
 }
