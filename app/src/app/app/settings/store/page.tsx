@@ -1,6 +1,7 @@
 import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { shopifyAvailable, supplierProgramAvailable } from "@/lib/platform/features";
+import { cleanMerchandising } from "@/lib/store/merchandising";
 import { cleanLinks } from "@/lib/store/links";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { addDays, todayIn, zonedToUtc } from "@/lib/time/zone";
@@ -21,11 +22,11 @@ export default async function StoreSettingsPage({ searchParams }: { searchParams
   const db = createAdminClient();
   const tz = ctx.business.timezone;
   const since = zonedToUtc(addDays(todayIn(tz), -30), 0, tz).toISOString();
-  const [{ data: b }, { data: shop }, { data: clicks }, { count: listed }] = await Promise.all([
+  const [{ data: b }, { data: shop }, { data: clicks }, { data: catalog }] = await Promise.all([
     db.from("businesses").select("slug,store_settings").eq("id", ctx.business.id).single(),
     db.from("shopify_connections").select("shop_domain,status,status_detail,connected_at,last_sync_at").eq("business_id", ctx.business.id).maybeSingle(),
     db.from("link_clicks").select("link_key").eq("business_id", ctx.business.id).gte("clicked_at", since).limit(10000),
-    db.from("products").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).eq("storefront_listed", true).eq("archived", false),
+    db.from("products").select("id,name,catalog_group,variant_label").eq("business_id", ctx.business.id).eq("storefront_listed", true).eq("archived", false).not("price_cents", "is", null).or("catalog_type.is.null,catalog_type.neq.professional").order("name").limit(300),
   ]);
   const settings = (b?.store_settings ?? {}) as Record<string, unknown>;
   const counts: Record<string, number> = {};
@@ -38,7 +39,8 @@ export default async function StoreSettingsPage({ searchParams }: { searchParams
     <StaffShell current="/app/settings/store">
       <StoreSettingsView
         slug={(b?.slug as string | null) ?? null}
-        listed={listed ?? 0}
+        catalog={(catalog ?? []).map((p) => ({ id: p.id as string, name: [p.name, p.variant_label].filter(Boolean).join(" · "), group: p.catalog_group as string | null }))}
+        merchandising={cleanMerchandising(settings.merchandising)}
         links={cleanLinks(settings.links).map((l) => ({ ...l, clicks: counts[l.key] ?? 0 }))}
         shopify={{ available: shopifyAvailable(), isOwner: ctx.staff.role === "owner", connection: shop ? { domain: shop.shop_domain as string, status: shop.status as string, detail: shop.status_detail as string | null } : null }}
         program={program ? (items ?? []).map((i) => ({ id: i.id as string, name: [i.brand, i.name].filter(Boolean).join(" "), min: i.min_price_cents as number, advertised: i.advertised_price_cents as number | null, consumer: !!i.consumer_ok })) : null}
