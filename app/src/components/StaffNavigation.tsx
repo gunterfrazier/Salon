@@ -2,53 +2,36 @@ import Link from "next/link";
 import { BrandMark, Wordmark } from "./Brand";
 import { Icon, TabBar, type Tab } from "./TabBar";
 
-type StaffLink = { href: string; label: string };
+import { pinnedStaffLinks, staffLinkGroups, type StaffLink } from "@/lib/staff/navigation";
 
-const primary = {
-  "/app/today": "today",
-  "/app/calendar": "calendar",
-  "/app/clients": "clients",
-  "/app/settings/services": "services",
-  "/app/inventory": "inventory",
-  "/app/settings/salon": "settings",
-} as const;
+const icons: Record<string, Tab["icon"]> = {
+  "/app/today": "today", "/app/calendar": "calendar", "/app/clients": "clients",
+  "/app/sell": "sell", "/app/waitlist": "waitlist", "/app/clock": "waitlist",
+  "/app/front-desk": "book", "/app/inbox": "inbox", "/app/reports": "reports",
+  "/app/team": "clients", "/app/approvals": "book",
+};
 
-const mobileIcons: Record<string, Tab["icon"]> = { ...primary, "/app/sell": "sell", "/app/waitlist": "waitlist" };
-
-function groupLinks(links: readonly StaffLink[]) {
-  const groups = [
-    { label: "Appointments and clients", paths: ["/app/inbox", "/app/waitlist", "/app/front-desk", "/app/walkins", "/app/clients", "/app/legend"] },
-    { label: "Business", paths: ["/app/inventory", "/app/sell", "/app/ai", "/app/reports", "/app/marketing", "/app/reviews", "/app/screens", "/app/devices", "/app/print-station"] },
-    { label: "Team", paths: ["/app/team", "/app/locations", "/app/approvals", "/app/activity", "/app/shifts", "/app/clock", "/app/pay", "/app/licenses", "/app/out-sick", "/app/join-salon"] },
-    { label: "Settings", paths: [] },
-  ];
-  return groups.map(({ label, paths }) => ({
-    label,
-    links: links.filter(({ href }) => paths.includes(href) || (label === "Settings" && !groups.some((group) => group.paths.includes(href)))),
-  })).filter((group) => group.links.length > 0);
-}
-
-export function StaffFrame({ links, current, salon, name, canSwitch, accountInContent = false, children }: {
+export function StaffFrame({ links, current, salon, name, canSwitch, role, accountInContent = false, children }: {
   links: readonly StaffLink[];
   current: string;
   salon: string;
   name: string;
   canSwitch: boolean;
+  role?: string;
   accountInContent?: boolean;
   children: React.ReactNode;
 }) {
-  const primaryLinks = Object.entries(primary).flatMap(([href, icon]) => {
-    const link = links.find((candidate) => candidate.href === href);
-    return link ? [{ ...link, icon, label: href === "/app/settings/salon" ? "Settings" : link.label }] : [];
-  });
-  const tabs = ["/app/today", "/app/calendar", "/app/clients", links.some((link) => link.href === "/app/sell") ? "/app/sell" : "/app/waitlist"]
-    .flatMap((href) => {
-      const link = links.find((candidate) => candidate.href === href);
-      return link ? [{ ...link, icon: mobileIcons[href] }] : [];
-    });
-  const account = { href: "/app/account", label: "Account" };
-  const moreGroups = groupLinks([...links.filter(({ href }) => !tabs.some((tab) => tab.href === href)), account]);
-  const extraGroups = groupLinks(links.filter(({ href }) => !(href in primary)));
+  const pinned = pinnedStaffLinks(links, role);
+  const primaryLinks = pinned.slice(0, 6);
+  const tabs = pinned.slice(0, 4).map((link) => ({ ...link, icon: icons[link.href] ?? "more" as const }));
+  const moreGroups = staffLinkGroups([
+    ...links.filter(({ href }) => !tabs.some((tab) => tab.href === href)),
+    { href: "/app/account", label: "Account" },
+  ]);
+  const extraGroups = staffLinkGroups(links.filter(({ href }) => !primaryLinks.some((link) => link.href === href)));
+  const active = (href: string) => current === href || current.startsWith(`${href}/`);
+
+  const shortcuts = pinned.filter(({ href }) => ["/app/front-desk", "/app/inbox", "/app/reports", "/app/approvals", "/app/clock", "/app/sell"].includes(href)).slice(0, 4);
 
   return (
     <div className="staff-shell min-h-dvh md:grid md:grid-cols-[10rem_minmax(0,1fr)] lg:grid-cols-[12rem_minmax(0,1fr)]">
@@ -60,21 +43,18 @@ export function StaffFrame({ links, current, salon, name, canSwitch, accountInCo
             <Wordmark className="text-xl" />
           </Link>
           <nav aria-label="Staff navigation" className="space-y-1">
-            {primaryLinks.map(({ href, icon, label }) => (
-              <RailLink key={href} href={href} active={current === href}>
-                <Icon name={icon} className={`size-5 shrink-0 ${current === href ? "text-water" : ""}`} />
+            {primaryLinks.map(({ href, label }) => (
+              <RailLink key={href} href={href} active={active(href)}>
+                <Icon name={icons[href] ?? "more"} className={`size-5 shrink-0 ${current === href ? "text-water" : ""}`} />
                 {label}
               </RailLink>
             ))}
-            {extraGroups.length > 0 && <details open={extraGroups.some(({ links }) => links.some(({ href }) => current === href))}>
-              <summary className="cursor-pointer rounded-xl px-3 py-3 text-sm font-semibold hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-water">More</summary>
-              {extraGroups.map(({ label, links: group }) => (
-                <div key={label} className="mt-2 border-t border-white/15 py-1">
-                  <p className="px-3 pt-2 text-xs font-semibold text-white/70">{label}</p>
-                  {group.map(({ href, label }) => <RailLink key={href} href={href} active={current === href}>{label}</RailLink>)}
-                </div>
-              ))}
-            </details>}
+            {extraGroups.map(({ label, links: group }) => (
+              <details key={label} className="border-t border-white/15" open={group.some(({ href }) => active(href))}>
+                <summary className="cursor-pointer rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-water">{label}</summary>
+                {group.map(({ href, label }) => <RailLink key={href} href={href} active={active(href)}>{label}</RailLink>)}
+              </details>
+            ))}
           </nav>
         </div>
       </aside>
@@ -90,7 +70,12 @@ export function StaffFrame({ links, current, salon, name, canSwitch, accountInCo
         {!accountInContent && <div className="hidden px-6 pt-4 md:flex md:justify-end lg:px-8">
           <StaffAccount salon={salon} name={name} canSwitch={canSwitch} current={current} />
         </div>}
-        <div id="staff-content" tabIndex={-1}>{children}</div>
+        <div id="staff-content" tabIndex={-1}>
+          {current === "/app/today" && shortcuts.length > 0 && <nav aria-label="Daily shortcuts" className="mx-auto flex max-w-7xl flex-wrap gap-2 px-4 pt-3 sm:px-6">
+            {shortcuts.map(({ href, label }) => <Link key={href} href={href} className="staff-control">{label}</Link>)}
+          </nav>}
+          {children}
+        </div>
       </div>
     </div>
   );

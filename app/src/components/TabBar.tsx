@@ -1,12 +1,15 @@
 import { ChairvanaBadge } from "./ChairvanaBadge";
 import Link from "next/link";
+import MoreLinks from "./MoreLinks";
 import { MoreMenu } from "./MoreMenu";
 
 /** Simple line icons (24×24, currentColor). */
-export function Icon({ name, className = "size-6" }: { name: "today" | "calendar" | "clients" | "sell" | "more" | "home" | "search" | "account" | "waitlist" | "book" | "services" | "inventory" | "settings" | "formula" | "chevron"; className?: string }) {
+export function Icon({ name, className = "size-6" }: { name: "today" | "calendar" | "clients" | "sell" | "more" | "home" | "search" | "account" | "waitlist" | "book" | "services" | "inventory" | "settings" | "formula" | "chevron" | "inbox" | "reports"; className?: string }) {
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      {name === "inbox" && <path {...p} d="M4 5h16v11H9l-5 4zM8 9h8m-8 3h5" />}
+      {name === "reports" && <path {...p} d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6" />}
       {name === "formula" && <path {...p} d="M9 3h6M10 3v6l-5.4 9a2 2 0 0 0 1.7 3h11.4a2 2 0 0 0 1.7-3L14 9V3M7.4 14h9.2" />}
       {name === "chevron" && <path {...p} d="m9 6 6 6-6 6" />}
       {name === "services" && <path {...p} d="M8 8l12 12M8 16L20 4M9 6a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />}
@@ -119,16 +122,7 @@ export function TabBar({ tabs, current, more = [], moreGroups = [], label = "Mai
               }
             >
               <div className="absolute bottom-full right-0 mb-2 max-h-[calc(100dvh-8rem)] w-56 max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface shadow-xl">
-                {groups.map(({ label, links }) => (
-                  <div key={label} className="border-line [&+div]:border-t">
-                    {label && <p className="px-4 pt-3 text-xs font-semibold text-muted">{label}</p>}
-                    {links.map((link) => (
-                      <Link key={link.href} href={link.href} aria-current={active(link.href) ? "page" : undefined} className={`block px-4 py-3 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 ${active(link.href) ? "bg-background font-semibold" : "hover:bg-background"}`}>
-                        {link.label}
-                      </Link>
-                    ))}
-                  </div>
-                ))}
+                <MoreLinks groups={groups} current={current} searchable={staff} />
               </div>
             </MoreMenu>
           )}

@@ -38,7 +38,7 @@ export async function StaffShell({ current, feature, canSwitch, accountInContent
   if (ctx.business.kind === "solo" || ctx.staff.role !== "owner") links.push({ href: "/app/join-salon", label: "Join a salon" });
 
   return (
-    <StaffFrame links={links} current={current} salon={ctx.business.name} name={ctx.staff.display_name} canSwitch={several} accountInContent={accountInContent}>
+    <StaffFrame role={ctx.staff.role} links={links} current={current} salon={ctx.business.name} name={ctx.staff.display_name} canSwitch={several} accountInContent={accountInContent}>
       {turnedOff && (
         <p role="status" className="mx-auto mt-4 max-w-5xl rounded-xl border border-line bg-surface px-4 py-3 text-sm">
           <strong>{featureInfo(turnedOff).label} is turned off.</strong> Your team doesn&apos;t see it. You can still finish anything under way here.{" "}
