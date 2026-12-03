@@ -222,33 +222,35 @@ export async function submitOnlineBooking(req: OnlineBookingRequest): Promise<On
   if (consentErr) return { ok: false, error: "Couldn't save your booking. Please try again." };
 
   // Promo code: one more discount on the services it covers.
-  let promo: { id: string; total: number } | null = null;
+  let promo: { snapshot: Extract<Awaited<ReturnType<typeof checkPromo>>, { ok: true }>["snapshot"]; total: number } | null = null;
   if (req.promoCode && req.promoCode.trim()) {
     const chk = await checkPromo(admin, b.id, req.promoCode, { clientId, date: req.date, lines: result.payload.services.map((l) => ({ serviceId: l.service_id, cents: l.price_quoted_cents })) });
     if (!chk.ok) return { ok: false, error: chk.error };
     result = buildBooking({ ...booking, promo: { code: chk.promo.code, perLine: chk.perLine } });
-    promo = { id: chk.promo.id, total: chk.total };
+    if (result.errors.length) return { ok: false, error: result.errors[0] };
+    promo = { snapshot: chk.snapshot, total: chk.total };
   }
 
   const deposit = result.depositCents;
   const status = deposit > 0 ? "pending" : "booked";
-  const { data: newId, error } = await admin.rpc("book_appointment", {
-    p: {
-      ...result.payload,
-      business_id: b.id,
-      client_id: clientId,
-      staff_id: stylist.id,
-      booked_via: "online",
-      status,
-      notes: clean(req.notes, 1000),
-      policy_consent_id: consent.id,
-    },
-  });
+  const payload = {
+    ...result.payload,
+    business_id: b.id,
+    client_id: clientId,
+    staff_id: stylist.id,
+    booked_via: "online",
+    status,
+    notes: clean(req.notes, 1000),
+    policy_consent_id: consent.id,
+  };
+  const { data: newId, error } = promo
+    ? await admin.rpc("book_appointment_with_promo", { p: payload, expected: promo.snapshot, discount: promo.total })
+    : await admin.rpc("book_appointment", { p: payload });
   if (error) {
+    if (error.code === "P0740") return { ok: false, error: error.message };
     if (error.code === "23P01") return { ok: false, error: "That time was just taken. Please pick another." };
     return { ok: false, error: "Couldn't save your booking. Please try again." };
   }
-  if (promo) await admin.from("promo_redemptions").insert({ business_id: b.id, promo_id: promo.id, client_id: clientId, appointment_id: newId as string, discount_cents: promo.total });
   if (req.quiet === true) await admin.from("appointments").update({ quiet: true }).eq("id", newId as string);
   await notifyAppointment(b.id, newId as string, "booked_online");
 

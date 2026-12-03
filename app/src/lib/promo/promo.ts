@@ -16,6 +16,7 @@ export interface Promo {
   maxUses: number | null;
   perClient: number;
   active: boolean;
+  publicBooking?: boolean;
 }
 
 export const normalizeCode = (s: unknown) => (typeof s === "string" ? s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20) : "");
@@ -80,6 +81,7 @@ export function cleanPromo(raw: Partial<Record<string, unknown>>): { ok: true; r
   const startsOn = date(raw.startsOn);
   const endsOn = date(raw.endsOn);
   if (startsOn && endsOn && endsOn < startsOn) return { ok: false, error: "The end date is before the start date." };
+  if (raw.publicBooking === true && !endsOn) return { ok: false, error: "Set an end date to feature an offer on the booking page." };
   const ids = Array.isArray(raw.serviceIds) ? raw.serviceIds.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x)) : [];
   const maxUses = raw.maxUses === "" || raw.maxUses === null || raw.maxUses === undefined ? null : Math.round(Number(raw.maxUses));
   if (maxUses !== null && !(maxUses > 0)) return { ok: false, error: "Total uses should be a number, or empty for unlimited." };
@@ -100,6 +102,7 @@ export function cleanPromo(raw: Partial<Record<string, unknown>>): { ok: true; r
       max_uses: maxUses,
       per_client: perClient,
       active: raw.active !== false,
+      public_booking: raw.publicBooking === true,
     },
   };
 }

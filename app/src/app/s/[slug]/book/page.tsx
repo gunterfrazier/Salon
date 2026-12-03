@@ -9,6 +9,7 @@ import { loadClosedChecker, loadPublicBusiness, loadPublicServices } from "@/lib
 import { policyText } from "@/lib/policy/text";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIn } from "@/lib/time/zone";
+import { featuredBookingOffer } from "@/lib/promo/server";
 import { loadLoyalty } from "@/lib/promo/rewards";
 import { rewardLabel } from "@/lib/promo/loyalty";
 import { accentStyle, branding } from "@/lib/branding";
@@ -52,7 +53,15 @@ export default async function SalonBookPage({ params, searchParams }: Props) {
       if (r) referral = { code: ref, from: r.first_name, reward: rewardLabel(s.referral.friend) };
     }
   }
-  const { data: look } = await createAdminClient().from("businesses").select("branding").eq("id", b.id).single();
+  const db = createAdminClient();
+  const [brandResult, offer, shop] = await Promise.all([
+    db.from("businesses").select("branding").eq("id", b.id).single(),
+    b.marketingEnabled ? featuredBookingOffer(db, b.id, todayIn(b.timezone)) : null,
+    b.storefrontEnabled ? db.from("products").select("id", { count: "exact", head: true })
+      .eq("business_id", b.id).eq("archived", false).eq("storefront_listed", true).not("price_cents", "is", null)
+      .or("catalog_type.is.null,catalog_type.neq.professional") : null,
+  ]);
+  const look = brandResult.data;
   const salonBrand = branding(look?.branding);
   return (
     <div style={accentStyle(salonBrand)} data-booking-accent={salonBrand.accent ? "" : undefined}>
@@ -61,6 +70,8 @@ export default async function SalonBookPage({ params, searchParams }: Props) {
       coverFocus={salonBrand.coverFocus}
       layout={(await rolloutFor("guest_booking_layout", b.id)) ? "photo" : "classic"}
       referral={referral}
+      offer={offer}
+      shopHref={shop?.count ? `/s/${b.slug}/shop?from=booking-confirmation` : undefined}
       salon={b.slug}
       business={{ name: b.name, timezone: b.timezone, hours: b.hours, policy: b.policy, rules: b.rules }}
       services={services}

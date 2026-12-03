@@ -2,9 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { normalizeCode, promoDiscounts, promoProblem, type Promo } from "./promo";
 
-type Row = { id: string; code: string; description: string | null; kind: "percent" | "amount"; value: number; service_ids: string[] | null; new_clients_only: boolean; min_spend_cents: number; starts_on: string | null; ends_on: string | null; max_uses: number | null; per_client: number; active: boolean };
+type Row = { id: string; code: string; description: string | null; kind: "percent" | "amount"; value: number; service_ids: string[] | null; new_clients_only: boolean; min_spend_cents: number; starts_on: string | null; ends_on: string | null; max_uses: number | null; per_client: number; active: boolean; public_booking: boolean };
 
-export const PROMO_COLS = "id,code,description,kind,value,service_ids,new_clients_only,min_spend_cents,starts_on,ends_on,max_uses,per_client,active";
+export const PROMO_COLS = "id,code,description,kind,value,service_ids,new_clients_only,min_spend_cents,starts_on,ends_on,max_uses,per_client,active,public_booking";
 
 export const toPromo = (r: Row): Promo => ({
   id: r.id,
@@ -20,6 +20,7 @@ export const toPromo = (r: Row): Promo => ({
   maxUses: r.max_uses,
   perClient: r.per_client,
   active: r.active,
+  publicBooking: r.public_booking,
 });
 
 /** Has this client finished a visit at the salon (here or before Chairvana)? */
@@ -41,7 +42,7 @@ export async function checkPromo(
   businessId: string,
   code: string,
   o: { clientId: string | null; date: string; lines: { serviceId: string; cents: number }[]; ignoreAppointment?: string },
-): Promise<{ ok: true; promo: Promo; perLine: number[]; total: number } | { ok: false; error: string }> {
+): Promise<{ ok: true; promo: Promo; snapshot: Row; perLine: number[]; total: number } | { ok: false; error: string }> {
   const c = normalizeCode(code);
   if (!c) return { ok: false, error: "Enter a code." };
   const { data } = await db.from("promo_codes").select(PROMO_COLS).eq("business_id", businessId).eq("code", c).maybeSingle();
@@ -61,5 +62,23 @@ export async function checkPromo(
   if (problem) return { ok: false, error: problem };
   const d = promoDiscounts(promo, o.lines);
   if (d.problem) return { ok: false, error: d.problem };
-  return { ok: true, promo, perLine: d.perLine, total: d.total };
+  return { ok: true, promo, snapshot: data as Row, perLine: d.perLine, total: d.total };
+}
+
+/** Choose one current offer explicitly published for online booking. */
+export async function featuredBookingOffer(db: SupabaseClient, businessId: string, today: string) {
+  const { data } = await db.from("promo_codes").select(PROMO_COLS)
+    .eq("business_id", businessId).eq("active", true).eq("public_booking", true)
+    .gte("ends_on", today).or(`starts_on.is.null,starts_on.lte.${today}`)
+    .order("created_at", { ascending: false }).order("id").limit(10);
+  for (const row of (data ?? []) as Row[]) {
+    if (row.max_uses !== null) {
+      const { count, error } = await db.from("promo_redemptions")
+        .select("id,appointments!inner(status)", { head: true, count: "exact" })
+        .eq("promo_id", row.id).neq("appointments.status", "cancelled");
+      if (error || (count ?? 0) >= row.max_uses) continue;
+    }
+    return toPromo(row);
+  }
+  return null;
 }

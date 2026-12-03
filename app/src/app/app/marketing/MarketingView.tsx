@@ -161,7 +161,7 @@ function Promos({ promos, services, bookUrl }: { promos: PromoRow[]; services: {
         <h2 className="font-semibold">Promo codes</h2>
         {!editing && <button className={btn} onClick={() => setEditing("new")}>+ New code</button>}
       </div>
-      <p className="text-sm text-muted">Clients type the code when booking online, or you apply it at checkout.</p>
+      <p className="text-sm text-muted">Clients can enter a code when booking online, or you can apply it at checkout. Feature a code to advertise it during booking.</p>
       {editing && <PromoForm p={editing === "new" ? null : editing} services={services} onClose={() => setEditing(null)} />}
       {!promos.length && !editing && <p className="text-sm text-muted">No codes yet. Try NEWCLIENT15 for first visits, or a holiday special.</p>}
       <ul className="divide-y divide-line">
@@ -170,7 +170,7 @@ function Promos({ promos, services, bookUrl }: { promos: PromoRow[]; services: {
             <span className="min-w-0 flex-1">
               <span className="font-mono font-semibold">{p.code}</span> <span className="text-sm">{promoLabel(p)}{p.serviceIds ? " select services" : ""}</span>
               <span className="block text-xs text-muted">
-                {[p.newClientsOnly ? "new clients" : null, p.endsOn ? `until ${p.endsOn}` : null, p.maxUses ? `${p.uses} of ${p.maxUses} used` : `${p.uses} used`, p.saved ? `${money(p.saved)} saved` : null].filter(Boolean).join(" · ")}
+                {[p.newClientsOnly ? "new clients" : null, p.publicBooking ? "featured in booking" : null, p.endsOn ? `until ${p.endsOn}` : null, p.maxUses ? `${p.uses} of ${p.maxUses} used` : `${p.uses} used`, p.saved ? `${money(p.saved)} saved` : null].filter(Boolean).join(" · ")}
                 {!p.active ? " · off" : ""}
               </span>
             </span>
@@ -192,6 +192,7 @@ function PromoForm({ p, services, onClose }: { p: PromoRow | null; services: { i
     value: p ? (p.kind === "percent" ? String(p.value) : (p.value / 100).toFixed(2)) : "15",
     serviceIds: p?.serviceIds ?? ([] as string[]),
     newClientsOnly: p?.newClientsOnly ?? false,
+    publicBooking: p?.publicBooking ?? false,
     minSpend: p ? (p.minSpendCents / 100).toFixed(0) : "0",
     startsOn: p?.startsOn ?? "",
     endsOn: p?.endsOn ?? "",
@@ -222,6 +223,7 @@ function PromoForm({ p, services, onClose }: { p: PromoRow | null; services: { i
         <label className={l}>Uses per client<input className={`${input} mt-1`} inputMode="numeric" value={f.perClient} onChange={(e) => setF({ ...f, perClient: e.target.value })} /></label>
         <label className={l}>Minimum total ($)<input className={`${input} mt-1`} inputMode="decimal" value={f.minSpend} onChange={(e) => setF({ ...f, minSpend: e.target.value })} /></label>
         <label className="flex items-center gap-2 self-end pb-2 text-sm"><input type="checkbox" className="size-5" checked={f.newClientsOnly} onChange={(e) => setF({ ...f, newClientsOnly: e.target.checked })} /> New clients only</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-5" checked={f.publicBooking} onChange={(e) => setF({ ...f, publicBooking: e.target.checked })} /> Feature on the booking page</label>
       </div>
       <details>
         <summary className="cursor-pointer text-sm font-medium">Only for some services {f.serviceIds.length ? `(${f.serviceIds.length})` : "(all services)"}</summary>
