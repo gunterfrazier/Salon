@@ -4,6 +4,7 @@ import { PhonePreview } from "@/components/PhonePreview";
 /* eslint-disable @next/next/no-img-element -- user photos from storage */
 import { useRef, useState, useTransition } from "react";
 import { SalonLogo } from "@/components/SalonLogo";
+import { StaffDialog } from "@/components/StaffDialog";
 import { ACCENT_PRESETS, onAccent } from "@/lib/branding";
 import { shrinkImage, shrinkLogo } from "@/lib/ui/resize";
 import { deletePhoto, removeBrandImage, setAccent, setLogoLook, uploadSalonImage, setCoverFocus } from "./branding-actions";
@@ -13,6 +14,8 @@ const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-backgr
 
 export default function BrandingForm({ name, accent, logoUrl, coverUrl, photos, stylists, logoStyle = "badge", logoTint = "original", coverFocus = { x: 50, y: 40 } }: { name: string; accent: string | null; logoUrl: string | null; coverUrl: string | null; photos: Photo[]; stylists: { id: string; name: string }[]; logoStyle?: "badge" | "free"; logoTint?: "original" | "white"; coverFocus?: { x: number; y: number } }) {
   const [focus, setFocus] = useState(coverFocus);
+  const [savedFocus, setSavedFocus] = useState(coverFocus);
+  const [editingCover, setEditingCover] = useState(false);
   const [color, setColor] = useState(accent ?? "#3f6a84");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -77,42 +80,62 @@ export default function BrandingForm({ name, accent, logoUrl, coverUrl, photos, 
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Picker label="Logo" hint="Use a PNG with a transparent background: it shows on its own over your cover and beside your name on your salon page (otherwise the Chairvana logo shows there). Square works best for a tile." has={!!logoUrl} pending={pending} onPick={(f) => upload("logo", f)} onRemove={() => start(async () => void (await removeBrandImage("logo")))} />
-        <Picker label="Cover photo" hint="Wide photo of your space or your work." has={!!coverUrl} pending={pending} onPick={(f) => upload("cover", f)} onRemove={() => start(async () => void (await removeBrandImage("cover")))} />
+        <Picker label="Logo" preview={logoUrl} hint="Use a PNG with a transparent background: it shows on its own over your cover and beside your name on your salon page (otherwise the Chairvana logo shows there). Square works best for a tile." has={!!logoUrl} pending={pending} onPick={(f) => upload("logo", f)} onRemove={() => start(async () => void (await removeBrandImage("logo")))} />
+        <Picker label="Cover photo" hint="Wide photo of your space or your work. Use Edit to choose the part that stays in view." has={!!coverUrl} preview={coverUrl} previewPosition={`${savedFocus.x}% ${savedFocus.y}%`} pending={pending} onPick={(f) => upload("cover", f)} onEdit={() => { setFocus(savedFocus); setEditingCover(true); }} onRemove={() => start(async () => void (await removeBrandImage("cover")))} />
       </div>
 
-      {coverUrl && (
-        <fieldset className="space-y-3 rounded-2xl border border-line bg-surface p-4">
-          <legend className="sr-only">Phone crop</legend>
-          <p className="font-semibold">Phone crop</p>
-          <p className="text-sm text-muted">On phones the cover fills the whole booking screen. Tap the part to keep in view, like a face or your work, or use the sliders.</p>
-          <div className="flex flex-wrap items-start gap-4">
-            <button type="button" aria-label="Set the focal point" className="relative w-56 max-w-full cursor-crosshair overflow-hidden rounded-xl border border-line"
+      {coverUrl && editingCover && (
+        <StaffDialog title="Edit cover photo" onClose={() => { setFocus(savedFocus); setEditingCover(false); }}>
+          <div className="space-y-4">
+            <p className="text-sm text-muted">
+              Your cover is cropped to fit each screen. Tap the part that should always stay in view, like a face or your work, or use the sliders.
+            </p>
+            <button type="button" aria-label="Your cover photo: tap to set the part to keep in view" className="relative block w-full cursor-crosshair overflow-hidden rounded-xl border border-line"
               onClick={(e) => {
                 const r = e.currentTarget.getBoundingClientRect();
                 setFocus({ x: Math.round(((e.clientX - r.left) / r.width) * 100), y: Math.round(((e.clientY - r.top) / r.height) * 100) });
               }}>
               <img src={coverUrl} alt="" className="block w-full" />
-              <span aria-hidden="true" className="absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-black/30" style={{ left: `${focus.x}%`, top: `${focus.y}%` }} />
+              <span aria-hidden="true" className="absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-black/30 shadow" style={{ left: `${focus.x}%`, top: `${focus.y}%` }} />
             </button>
-            <div className="relative h-52 w-24 overflow-hidden rounded-[1.25rem] border-4 border-[#0f0f11] bg-[#2c182d]" aria-hidden="true">
-              <img src={coverUrl} alt="" className="absolute inset-0 size-full object-cover" style={{ objectPosition: `${focus.x}% ${focus.y}%` }} />
-              <span className="absolute inset-x-2 bottom-2 h-14 rounded-xl bg-[#2d2330]/90" />
+            <div className="flex flex-wrap items-end gap-4" aria-hidden="true">
+              <figure className="space-y-1">
+                <div className="relative h-48 w-24 overflow-hidden rounded-[1.25rem] border-4 border-[#0f0f11] bg-[#2c182d]">
+                  <img src={coverUrl} alt="" className="absolute inset-0 size-full object-cover" style={{ objectPosition: `${focus.x}% ${focus.y}%` }} />
+                  <span className="absolute inset-x-2 bottom-2 h-12 rounded-xl bg-[#2d2330]/90" />
+                </div>
+                <figcaption className="text-center text-xs text-muted">Phone</figcaption>
+              </figure>
+              <figure className="min-w-48 flex-1 space-y-1">
+                <div className="relative h-20 overflow-hidden rounded-lg border-4 border-[#0f0f11] bg-[#2c182d]">
+                  <img src={coverUrl} alt="" className="absolute inset-0 size-full object-cover" style={{ objectPosition: `${focus.x}% ${focus.y}%` }} />
+                </div>
+                <figcaption className="text-center text-xs text-muted">Computer</figcaption>
+              </figure>
+            </div>
+            <label className="block text-sm font-medium">
+              Left to right
+              <span className="block text-xs font-normal text-muted">Moves what phones show (they see a tall slice).</span>
+              <input type="range" min={0} max={100} value={focus.x} onChange={(e) => setFocus({ ...focus, x: Number(e.target.value) })} className="mt-1 block w-full" />
+            </label>
+            <label className="block text-sm font-medium">
+              Top to bottom
+              <span className="block text-xs font-normal text-muted">Moves what computers and tablets show (they see a wide strip).</span>
+              <input type="range" min={0} max={100} value={focus.y} onChange={(e) => setFocus({ ...focus, y: Number(e.target.value) })} className="mt-1 block w-full" />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="staff-primary" disabled={pending} onClick={() => start(async () => {
+                const r = await setCoverFocus(focus.x, focus.y);
+                if (r.ok) {
+                  setSavedFocus(focus);
+                  setEditingCover(false);
+                }
+                setMsg(r.ok ? { ok: true, text: "Cover photo saved." } : { ok: false, text: r.error });
+              })}>{pending ? "Saving…" : "Save"}</button>
+              <button type="button" className={btn} onClick={() => { setFocus(savedFocus); setEditingCover(false); }}>Cancel</button>
             </div>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label className="text-sm">Left to right
-              <input type="range" min={0} max={100} value={focus.x} onChange={(e) => setFocus({ ...focus, x: Number(e.target.value) })} className="block w-full" />
-            </label>
-            <label className="text-sm">Top to bottom
-              <input type="range" min={0} max={100} value={focus.y} onChange={(e) => setFocus({ ...focus, y: Number(e.target.value) })} className="block w-full" />
-            </label>
-          </div>
-          <button type="button" className={btn} disabled={pending} onClick={() => start(async () => {
-            const r = await setCoverFocus(focus.x, focus.y);
-            setMsg(r.ok ? { ok: true, text: "Phone crop saved." } : { ok: false, text: r.error });
-          })}>Save phone crop</button>
-        </fieldset>
+        </StaffDialog>
       )}
 
       {logoUrl && (
@@ -160,15 +183,21 @@ export default function BrandingForm({ name, accent, logoUrl, coverUrl, photos, 
   );
 }
 
-function Picker({ label, hint, has, pending, onPick, onRemove }: { label: string; hint: string; has: boolean; pending: boolean; onPick: (f: File) => void; onRemove: () => void }) {
+function Picker({ label, hint, has, preview, previewPosition, pending, onPick, onEdit, onRemove }: { label: string; hint: string; has: boolean; preview?: string | null; previewPosition?: string; pending: boolean; onPick: (f: File) => void; onEdit?: () => void; onRemove: () => void }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <div className="rounded-2xl border border-line bg-surface p-4">
       <p className="font-semibold">{label}</p>
       <p className="text-xs text-muted">{hint}</p>
+      {has && preview && (
+        <div className="mt-2 h-24 overflow-hidden rounded-xl border border-line bg-[#2c182d]">
+          <img src={preview} alt={`Your ${label.toLowerCase()}`} className={`size-full ${onEdit ? "object-cover" : "object-contain p-2"}`} style={previewPosition ? { objectPosition: previewPosition } : undefined} />
+        </div>
+      )}
       <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ""; }} />
       <div className="mt-2 flex gap-2">
         <button className={btn} disabled={pending} onClick={() => ref.current?.click()}>{has ? "Change" : "Upload"}</button>
+        {has && onEdit && <button className={btn} disabled={pending} onClick={onEdit}>Edit</button>}
         {has && <button className={btn} disabled={pending} onClick={onRemove}>Remove</button>}
       </div>
     </div>
