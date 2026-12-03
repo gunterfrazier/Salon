@@ -403,3 +403,13 @@ body:has(.public-salon) .cv-badge {
   border-radius: 9999px;
   background: var(--heading-highlight);
 }
+
+/* Intensity Salon storefront only; do not change the shared platform theme. */
+.intensity-luxe-store .booking-continue {
+  background: #e8b2b5;
+  color: #191717;
+  border-color: #c6a36b;
+}
+.intensity-luxe-store .booking-continue:hover { background: #f1c8ca; }
+.intensity-luxe-store .font-display { font-family: Georgia, serif; }
+.intensity-luxe-store :is(a,button,input,select,textarea):focus-visible { outline: 2px solid #e8b2b5; outline-offset: 3px; }
