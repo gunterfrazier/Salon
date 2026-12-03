@@ -13,6 +13,7 @@ import { stockLabel } from "@/lib/store/rules";
 import { shopProducts } from "@/lib/store/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import ShopView from "./ShopView";
+import { intensityDemoProducts, intensityDemoDescriptions } from "@/lib/store/intensity-demo-catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -41,11 +42,12 @@ export default async function ShopPage({ params, searchParams }: Props) {
   const pickupAddress = cleanShippingAddress({ line1: s.street, city: s.city, state: s.state, postal_code: s.zip });
   const pickupPayments = pickupPaymentChoices(checkout, demo || (!!paymentAccount && !!pickupAddress));
   const shipping = checkout.shippingEnabled && (demo || !!paymentAccount);
-  const merchandising = s.merchandising ?? cleanMerchandising(null);
+  const baseMerchandising = s.merchandising ?? cleanMerchandising(null);
+  const merchandising = demo ? { ...baseMerchandising, descriptions: { ...baseMerchandising.descriptions, ...intensityDemoDescriptions } } : baseMerchandising;
   const today = todayIn(s.timezone);
   const offer = merchandising.retailOffer;
   const active = offer && offer.startsOn <= today && offer.endsOn >= today ? offer : null;
-  const catalog = products.map((p) => {
+  const catalog = (demo ? [...intensityDemoProducts(), ...products] : products).map((p) => {
     const stock = stockLabel(p.available);
     const discount = active && pickupPayments.length && supports(p.delivery, "pickup") && p.group === active.group ? Math.round(p.priceCents * active.percent / 100) : 0;
     const availableDelivery = (pickupPayments.length > 0 && supports(p.delivery, "pickup")) || (shipping && supports(p.delivery, "shipping"));
