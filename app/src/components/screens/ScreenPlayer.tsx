@@ -40,7 +40,7 @@ export interface SyncInfo {
  * the same screen shows the same slide; the remote's next/back/pause apply to
  * all of them. Data refreshes every minute.
  */
-export default function ScreenPlayer({ name, slides, settings, data, clientCard, device, sync }: { name: string; slides: Slide[]; settings: ScreenSettings; data: ScreenData; clientCard?: ClientCardApi; device?: DeviceApi; sync?: SyncInfo }) {
+export default function ScreenPlayer({ name, slides, settings, data, clientCard, device, sync, off = false }: { name: string; slides: Slide[]; settings: ScreenSettings; data: ScreenData; clientCard?: ClientCardApi; device?: DeviceApi; sync?: SyncInfo; off?: boolean }) {
   const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
   const [offset, setOffset] = useState(0);
@@ -234,7 +234,14 @@ export default function ScreenPlayer({ name, slides, settings, data, clientCard,
         {current ? (
           <SlideFrame key={`${current.id}-${cycle}`} slide={current} data={data} cycle={cycle} now={now} clientCard={clientCard} onBusy={setBusy} failed={failedMedia} onMediaError={mediaFailed} className={`cv-in-${stage.transition}`} />
         ) : (
-          <p className="m-auto text-center text-xl text-muted">This screen has no slides yet. Add some under Screens in the app.</p>
+          off ? (
+            <div className="m-auto text-center">
+              <p className="text-3xl font-semibold sm:text-4xl">{name} is turned off</p>
+              <p className="mt-3 text-lg text-muted sm:text-xl">Turn it on under Screens in the app. This TV stays connected and starts showing it again.</p>
+            </div>
+          ) : (
+            <p className="m-auto text-center text-xl text-muted">This screen has no slides yet. Add some under Screens in the app.</p>
+          )
         )}
       </main>
       {hasSide && (

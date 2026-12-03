@@ -30,7 +30,7 @@ export default async function TvPage() {
       data={r.data}
       clientCard={lookup}
       device={{ hasPin: !!r.settings.exitPin, unpair: unpairThisTv }}
-      sync={{ screenId: r.screenId, rev: r.rev, control: r.control, serverNow: r.serverNow }}
+      sync={{ screenId: r.screenId, rev: r.rev, control: r.control, serverNow: r.serverNow }} off={r.off}
     />
   );
 }

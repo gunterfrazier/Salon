@@ -68,8 +68,10 @@ const STAFF_ONLY: SlideType[] = ["today", "week", "month", "inventory", "colorwh
 /**
  * onlyStaffId: a team member who can't see everyone's book gets only their own
  * appointments on staff screens.
+ * stationStaffId: a stylist's own station shows only their calendar: their
+ * appointments, open time, week and month, and walk-in wait.
  */
-export async function loadScreenData(db: SupabaseClient, businessId: string, slides: Slide[], audience: Audience, opts: { now?: Date; onlyStaffId?: string | null; extraMedia?: (string | undefined)[]; extraTypes?: Slide["type"][] } = {}): Promise<ScreenData> {
+export async function loadScreenData(db: SupabaseClient, businessId: string, slides: Slide[], audience: Audience, opts: { now?: Date; onlyStaffId?: string | null; stationStaffId?: string | null; extraMedia?: (string | undefined)[]; extraTypes?: Slide["type"][] } = {}): Promise<ScreenData> {
   const now = opts.now ?? new Date();
   const need = new Set([...slides.map((s) => s.type), ...(opts.extraTypes ?? [])].filter((t) => audience === "staff" || !STAFF_ONLY.includes(t)));
   const { data: b, error } = await db.from("businesses").select("id,name,slug,timezone,business_hours,holidays,branding,booking_settings").eq("id", businessId).single();
@@ -83,8 +85,12 @@ export async function loadScreenData(db: SupabaseClient, businessId: string, sli
 
   // Booth renters who keep their book to themselves aren't shown on the salon's screens.
   const { data: allStaff } = await db.from("staff").select(STAFF_COLS).eq("business_id", businessId);
-  const staffRows = ((allStaff ?? []) as StaffRow[]).filter((r) => sharingFor(r).see !== "me");
+  const station = opts.stationStaffId ?? null;
+  // A station is its stylist's own: only them, even when they keep their book to themselves.
+  const staffRows = ((allStaff ?? []) as StaffRow[]).filter((r) => (station ? r.id === station : sharingFor(r).see !== "me"));
   const stylists = toStylists(staffRows);
+  // Whose appointments to load: the viewer's own when they can only see theirs, else the station's stylist.
+  if (station && !opts.onlyStaffId) opts = { ...opts, onlyStaffId: station };
 
   const out: ScreenData = {
     salon: { name: b.name, logoUrl: mediaUrl(look.logoPath), logoLook: { logoStyle: look.logoStyle, logoTint: look.logoTint }, accent: look.accent ?? null, bookUrl: `${site}/s/${b.slug}/book`, shortUrl: `${site.replace(/^https?:\/\//, "")}/${b.slug}`, tz, today },
@@ -97,7 +103,7 @@ export async function loadScreenData(db: SupabaseClient, businessId: string, sli
     if (!(await walkinsOpen(db, businessId, w?.walkin_settings))) out.walkins = { on: false, anyone: "", stylists: [], inLine: 0, joinUrl: null };
     else {
       const line = await loadLine(db, { id: businessId, name: b.name, timezone: tz, business_hours: salonHours, holidays: b.holidays, walkin_settings: w?.walkin_settings }, now);
-      out.walkins = { on: true, anyone: line.anyone.wait, stylists: line.stylists.map((x) => ({ name: x.name.split(" ")[0], wait: x.wait })), inLine: line.waiting.length, joinUrl: settings.joinOnline ? `${site}/s/${b.slug}/line` : null };
+      out.walkins = { on: true, anyone: line.anyone.wait, stylists: line.stylists.filter((x) => !station || x.id === station).map((x) => ({ name: x.name.split(" ")[0], wait: x.wait })), inLine: line.waiting.length, joinUrl: settings.joinOnline ? `${site}/s/${b.slug}/line` : null };
     }
   }
 

@@ -19,7 +19,7 @@ const input = "w-full rounded-xl border border-line bg-background px-3 py-2 text
 const btn = "rounded-full border border-line px-3 py-1.5 text-sm hover:bg-background disabled:opacity-50";
 
 /** Name, who can see it, touch, and the playlist of a screen. */
-export default function ScreenEditor({ screen, media, stylists, devices = [], otherScreens = [], brandAccent = null, fonts = "", uploadPhotoAction }: { screen: { id: string; name: string; audience: "public" | "staff"; playlist: Slide[]; settings: ScreenSettings; link: string | null }; media: Media[]; stylists: { id: string; name: string }[]; devices?: Device[]; otherScreens?: { id: string; name: string }[]; brandAccent?: string | null; fonts?: string; uploadPhotoAction?: typeof uploadScreenImage }) {
+export default function ScreenEditor({ screen, media, stylists, devices = [], otherScreens = [], brandAccent = null, fonts = "", uploadPhotoAction }: { screen: { id: string; name: string; audience: "public" | "staff"; playlist: Slide[]; settings: ScreenSettings; link: string | null; owner?: string | null }; media: Media[]; stylists: { id: string; name: string }[]; devices?: Device[]; otherScreens?: { id: string; name: string }[]; brandAccent?: string | null; fonts?: string; uploadPhotoAction?: typeof uploadScreenImage }) {
   const router = useRouter();
   const [name, setName] = useState(screen.name);
   const [audience, setAudience] = useState(screen.audience);
@@ -156,6 +156,12 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
         <div className="mt-2 space-y-3">
           <section className="space-y-3 rounded-2xl border border-line bg-surface p-4">
             <label className="block text-sm font-medium">Name<input className={`${input} mt-1`} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Front window" /></label>
+            {screen.owner ? (
+              <p className="rounded-xl border border-line p-3 text-sm">
+                <span className="block font-semibold">{screen.owner}&rsquo;s station</span>
+                <span className="block text-muted">Staff only. Shows only {screen.owner.split(" ")[0]}&rsquo;s calendar, whatever slides you add.</span>
+              </p>
+            ) : (
             <fieldset>
               <legend className="text-sm font-medium">Who can see it</legend>
               <div className="mt-1 grid gap-2 sm:grid-cols-2">
@@ -168,6 +174,7 @@ export default function ScreenEditor({ screen, media, stylists, devices = [], ot
                 ))}
               </div>
             </fieldset>
+            )}
             <label className="flex items-start justify-between gap-3 text-sm">
               <span><span className="font-medium">Touch screen</span><span className="block text-muted">Buttons to switch views and pause. Needed for Client card.</span></span>
               <input type="checkbox" className="mt-0.5 h-5 w-5" checked={settings.touch} onChange={(e) => setSettings({ ...settings, touch: e.target.checked })} />

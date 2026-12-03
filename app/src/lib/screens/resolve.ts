@@ -9,6 +9,9 @@ import { cleanControl, playlistSource, type Control, type Source } from "./playb
 import { openStatus } from "./schedule";
 import { cleanPlaylist, cleanSettings, liveSlides, stageNeeds, type Audience, type ScreenSettings, type Slide } from "./slides";
 
+/** Slides that show one stylist's calendar or work when they have a staffId. */
+const STATION_TYPES: Slide["type"][] = ["today", "week", "month", "board", "portfolio"];
+
 export interface Resolved {
   screenId: string;
   name: string;
@@ -22,6 +25,10 @@ export interface Resolved {
   rev: string;
   /** Server clock (ms) when this was worked out. */
   serverNow: number;
+  /** A stylist's own station: only their calendar shows. */
+  staffId: string | null;
+  /** Turned off: TVs show "turned off" instead of slides. */
+  off: boolean;
 }
 
 /**
@@ -35,13 +42,13 @@ export async function resolveScreen(db: SupabaseClient, businessId: string, scre
   const p = await resolvePlaylist(db, businessId, screenId, now);
   if (!p) return null;
   // The screen's own background picture or video too.
-  const data = await loadScreenData(db, businessId, p.slides, p.audience, { now, onlyStaffId: opts.onlyStaffId, extraMedia: [p.settings.look?.mediaId], extraTypes: p.settings.stage ? stageNeeds(p.settings.stage) : [] });
+  const data = await loadScreenData(db, businessId, p.slides, p.audience, { now, onlyStaffId: opts.onlyStaffId, stationStaffId: p.staffId, extraMedia: [p.settings.look?.mediaId], extraTypes: p.settings.stage ? stageNeeds(p.settings.stage) : [] });
   return { ...p, data };
 }
 
 /** Whose playlist plays and its slides, without loading the slides' data (for the remote). */
 export async function resolvePlaylist(db: SupabaseClient, businessId: string, screenId: string, now = new Date()): Promise<Omit<Resolved, "data"> | null> {
-  const { data: s } = await db.from("screens").select("id,name,audience,playlist,settings,control,updated_at").eq("id", screenId).eq("business_id", businessId).maybeSingle();
+  const { data: s } = await db.from("screens").select("id,name,audience,playlist,settings,control,updated_at,staff_id,enabled").eq("id", screenId).eq("business_id", businessId).maybeSingle();
   if (!s) return null;
   const { data: b } = await db.from("businesses").select("timezone,business_hours,holidays").eq("id", businessId).single();
   const tz = (b?.timezone as string) ?? "America/Chicago";
@@ -78,7 +85,10 @@ export async function resolvePlaylist(db: SupabaseClient, businessId: string, sc
       source.why = "own";
     }
   }
-  const slides = liveSlides(cleanPlaylist(playlist, audience), todayIn(tz, now));
+  const staffId = (s.staff_id as string | null) ?? null;
+  const off = s.enabled === false;
+  // A station's calendar slides are always its stylist's, whatever was added to the playlist.
+  const slides = off ? [] : liveSlides(cleanPlaylist(playlist, audience), todayIn(tz, now)).map((x) => (staffId && STATION_TYPES.includes(x.type) ? { ...x, staffId } : x));
   return {
     screenId: s.id,
     name: s.name,
@@ -89,5 +99,7 @@ export async function resolvePlaylist(db: SupabaseClient, businessId: string, sc
     source: { ...source, name: sourceName },
     rev: `${s.updated_at}|${source.screenId}|${sourceRev}`,
     serverNow: now.getTime(),
+    staffId,
+    off,
   };
 }
