@@ -50,14 +50,17 @@ export default async function ShopPage({ params, searchParams }: Props) {
     const availableDelivery = (pickupPayments.length > 0 && supports(p.delivery, "pickup")) || (shipping && supports(p.delivery, "shipping"));
     return { ...p, stock: availableDelivery ? stock : { canBuy: false, label: "Delivery unavailable" }, priceCents: p.priceCents - discount, regularCents: discount > 0 ? p.priceCents : null };
   });
+  const luxe = s.slug === "intensity-salon";
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 pb-28 sm:px-6" style={accentStyle(s.branding)}>
+    <main className={`mx-auto max-w-6xl space-y-6 px-4 py-6 pb-28 sm:px-6${luxe ? " intensity-luxe-store rounded-2xl bg-background text-foreground" : ""}`} style={luxe ? { "--background": "#191717", "--surface": "#292525", "--foreground": "#f8efe3", "--muted": "#d8c6ba", "--line": "#776043", "--accent": "#e8b2b5", "--on-accent": "#191717", colorScheme: "dark" } as React.CSSProperties : accentStyle(s.branding)}>
       <nav aria-label="Salon" className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <Link href={`/s/${s.slug}`} className="inline-flex min-h-11 items-center font-semibold underline">← {s.name}</Link>
         {s.bookingOpen && <Link href={`/s/${s.slug}/book`} className="staff-control">Book an appointment</Link>}
       </nav>
       <ShopView
         slug={s.slug}
+        logoUrl={s.logoUrl}
+        coverUrl={s.coverUrl}
         salon={s.name}
         timezone={s.timezone}
         checkout={checkout}
