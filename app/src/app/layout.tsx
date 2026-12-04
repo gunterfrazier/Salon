@@ -16,7 +16,8 @@ export const metadata: Metadata = {
   description: BOOKING_COPY.description,
   applicationName: "Chairvana",
   icons: { apple: "/apple-touch-icon.png?v=2" },
-  openGraph: { type: "website", siteName: "Chairvana", title: `Chairvana Booking · ${BOOKING_COPY.headline}`, description: BOOKING_COPY.description, images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Chairvana" }] },
+  twitter: { card: "summary_large_image", title: `Chairvana Booking · ${BOOKING_COPY.headline}`, description: BOOKING_COPY.description, images: ["/brand/og.png?v=3"] },
+  openGraph: { type: "website", siteName: "Chairvana", title: `Chairvana Booking · ${BOOKING_COPY.headline}`, description: BOOKING_COPY.description, images: [{ url: "/brand/og.png?v=3", width: 1200, height: 630, alt: "Chairvana" }] },
 };
 
 export const viewport: Viewport = {
