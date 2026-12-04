@@ -29,6 +29,7 @@ import {
 import { addFromCatalog, archiveProduct, changeStock, saveProduct, type ProductFields } from "./actions";
 import type { Markup } from "@/lib/inventory/markup";
 import CatalogPricing from "./CatalogPricing";
+import VariantBuilder from "./VariantBuilder";
 import BarcodeScanner from "./BarcodeScanner";
 import { useHardwareScanner } from "@/components/useHardwareScanner";
 
@@ -524,6 +525,7 @@ function ProductForm({ product, barcode, onClose }: { product: Product | null; b
           <label className={`${label} col-span-2`}>Barcode<input className={`${input} mt-1`} value={f.barcode} onChange={set("barcode")} inputMode="numeric" /></label>
         </div>
       </details>
+      {!product && <VariantBuilder fields={f} onClose={onClose} />}
       {error && <p role="alert" className="staff-error text-sm font-semibold">{error}</p>}
       <div className="flex gap-2">
         {product && (
