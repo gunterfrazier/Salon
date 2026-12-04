@@ -7,7 +7,7 @@ export const INTENSITY_PRODUCT_ARTWORK_READY = true;
 export const INTENSITY_PRODUCT_ARTWORK_ROOT = "/demo/shop";
 
 export function intensityProductArtworkKey(key: string) {
-  return key.replace(/^(hoodie|tee)-[smlx]+$/, "$1");
+  return key.replace(/--(?:xs|s|m|l|xl|2xl)$/, "").replace(/^(hoodie|tee)-(?:xs|s|m|l|xl|2xl)$/, "$1");
 }
 
 type Sample = { key: string; name: string; brand: string; group: string; cents: number; size?: string; variant?: string; delivery?: ProductDelivery; description: string };
@@ -23,8 +23,8 @@ const samples: Sample[] = [
   { key: "flat-iron", name: "Champagne Styling Iron", brand: "Intensity", group: "Tools", cents: 9900, variant: "Champagne gold", description: "A sleek styling iron concept for a boutique collection." },
   { key: "curling-iron", name: "Hollywood Wave Iron", brand: "Intensity", group: "Tools", cents: 8900, variant: "Rose gold", description: "A curling tool concept inspired by classic Hollywood waves." },
   { key: "brush", name: "Signature Round Brush", brand: "Intensity", group: "Tools", cents: 2200, description: "A coordinating round brush for the sample styling collection." },
-  ...["S", "M", "L", "XL"].map(size => ({ key: "hoodie-" + size.toLowerCase(), name: "Messy Bun & Getting It Done Hoodie", brand: "Intensity", group: "Apparel", cents: 5800, variant: "Onyx / " + size, description: "A cozy salon-branded apparel concept." })),
-  ...["S", "M", "L", "XL"].map(size => ({ key: "tee-" + size.toLowerCase(), name: "Main Character Energy Tee", brand: "Intensity", group: "Apparel", cents: 3000, variant: "Ivory / " + size, description: "A classic boutique tee concept." })),
+  ...["XS", "S", "M", "L", "XL", "2XL"].map(size => ({ key: "hoodie-" + size.toLowerCase(), name: "Messy Bun & Getting It Done Hoodie", brand: "Intensity", group: "Apparel", cents: 5800, variant: "Onyx / " + size, description: "A cozy salon-branded apparel concept." })),
+  ...["XS", "S", "M", "L", "XL", "2XL"].map(size => ({ key: "tee-" + size.toLowerCase(), name: "Main Character Energy Tee", brand: "Intensity", group: "Apparel", cents: 3000, variant: "Ivory / " + size, description: "A classic boutique tee concept." })),
   { key: "cap", name: "Curls Just Wanna Have Fun Trucker Cap", brand: "Intensity", group: "Accessories", cents: 2800, variant: "Ivory", description: "An illustrated retro trucker cap concept." },
   { key: "tote", name: "Big Hair. Bigger Dreams. Tote", brand: "Intensity", group: "Accessories", cents: 2400, variant: "Blush / onyx", description: "A reusable graphic boutique tote concept." },
   { key: "gift-hydra", name: "Hydra Luxe Ritual Gift Set", brand: "Hollywood Luxe", group: "Gift Sets", cents: 7200, description: "A coordinated sample shampoo, conditioner and treatment gift set." },
@@ -59,13 +59,17 @@ const samples: Sample[] = [
   {"key":"charm-bracelet","name":"Retro Glam Charm Bracelet Stack","brand":"Retro Glam","group":"Accessories","cents":3200,"variant":"Onyx / pearl / gold","description":"Coordinated retro-inspired bracelet stack."},
 ];
 
+const apparelSamples = samples.flatMap(p => ["Retro Glam", "Retro Riviera"].includes(p.group)
+  ? ["XS", "S", "M", "L", "XL", "2XL"].map(size => ({ ...p, key: p.key + "--" + size.toLowerCase(), variant: [p.variant, size].filter(Boolean).join(" / ") }))
+  : [p]);
+
 /** Display-only products; never inserted into inventory or accepted by the order action. */
 export function intensityDemoProducts(): ShopProduct[] {
-  return samples.map(p => ({
+  return apparelSamples.map(p => ({
     id: "intensity-demo-" + p.key, name: p.name, brand: p.brand, group: p.group,
     variant: p.variant ?? null, size: p.size ?? null, priceCents: p.cents,
     available: 12, photo: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/${intensityProductArtworkKey(p.key)}.webp` : LUXE_ARTWORK[luxeCollection(p.group)?.id ?? "haircare"], delivery: p.delivery ?? "both",
   }));
 }
 
-export const intensityDemoDescriptions = Object.fromEntries(samples.map(p => ["intensity-demo-" + p.key, p.description]));
+export const intensityDemoDescriptions = Object.fromEntries(apparelSamples.map(p => ["intensity-demo-" + p.key, p.description]));
