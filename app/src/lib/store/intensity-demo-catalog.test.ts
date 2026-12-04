@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { intensityDemoProducts, intensityDemoDescriptions, intensityProductArtworkKey } from "./intensity-demo-catalog";
+import { variantOptions } from "./variants";
 import { clothingVariant, storefrontCards } from "./apparel";
 import { luxeCollection } from "./hollywood-luxe";
 
@@ -21,10 +22,13 @@ describe("Intensity demonstration catalog", () => {
     expect(intensityProductArtworkKey("riviera-teal")).toBe("riviera-teal");
     expect(new Set(intensityDemoProducts().map(p => intensityProductArtworkKey(p.id.replace("intensity-demo-", "")))).size).toBe(45);
   });
-  it("offers six sizes for all fifteen garment designs", () => {
-    const cards = storefrontCards(intensityDemoProducts()).filter(c => clothingVariant(c.variants[0]));
-    expect(cards).toHaveLength(15);
-    for (const card of cards) expect(card.variants.map(p => clothingVariant(p)?.size)).toEqual(["XS", "S", "M", "L", "XL", "2XL"]);
+  it("offers six sizes for each garment and color", () => {
+    const cards = storefrontCards(intensityDemoProducts()).filter(c => clothingVariant(c.variants[0]) || variantOptions(c.variants[0]));
+    expect(cards).toHaveLength(13);
+    for (const card of cards) expect(new Set(card.variants.map(p => variantOptions(p)?.Size ?? clothingVariant(p)?.size))).toEqual(new Set(["XS", "S", "M", "L", "XL", "2XL"]));
+    const crop = cards.find(c => c.variants[0].name === "Too Glam to Give a Damn Crop Tee")!;
+    expect(crop.variants).toHaveLength(12);
+    expect(crop.variants.find(p => variantOptions(p)?.Color === "Cherry red" && variantOptions(p)?.Size === "2XL")?.priceCents).toBe(4000);
     expect(intensityProductArtworkKey("riviera-teal--2xl")).toBe("riviera-teal");
   });
   it("populates every collection and demonstrates every delivery mode", () => {
