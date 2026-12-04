@@ -7,7 +7,7 @@ _Updated Dec 4, 2026. One list combining [CHECKLIST.md](CHECKLIST.md), [ROADMAP.
 - [ ] Cloudflare: delete the API token made for Claude (starts with `cfut_`). Dashboard → My Profile → API Tokens.
 - [ ] Supabase: delete the personal access token made for Claude (Account → Access Tokens).
 - [ ] Sign in once with the email link, then **Account → Set a password**. Have Karissa do the same.
-- [ ] Review and merge (or close) **PR 85: product variants and configurable pricing**.
+- [x] Review and merge (or close) **PR 85: product variants and configurable pricing** (merged Dec 4).
 - [ ] Check the shop logo on a phone after PR 82 (it sat over the model's face and touched the left edge).
 - [ ] If your confirmation message was customized, add `{calendar_link}` to it in **Settings → Notifications**.
 
