@@ -2,9 +2,9 @@ import type { ShopProduct } from "./rules";
 import type { ProductDelivery } from "./checkout";
 import { LUXE_ARTWORK, luxeCollection } from "./hollywood-luxe";
 
-/** Enable only when the matching WebP artwork is installed in public/demo/shop/products. */
-export const INTENSITY_PRODUCT_ARTWORK_READY = false;
-export const INTENSITY_PRODUCT_ARTWORK_ROOT = "/demo/shop/products";
+/** Each product has its own WebP photo in public/demo/shop (hoodie and tee sizes share one). */
+export const INTENSITY_PRODUCT_ARTWORK_READY = true;
+export const INTENSITY_PRODUCT_ARTWORK_ROOT = "/demo/shop";
 
 export function intensityProductArtworkKey(key: string) {
   return key.replace(/^(hoodie|tee)-[smlx]+$/, "$1");
