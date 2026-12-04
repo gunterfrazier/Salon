@@ -80,3 +80,11 @@ describe("stylists' own prices", () => {
     expect(withOwn(null, "y", null)).toEqual({});
   });
 });
+
+describe("materials cost", () => {
+  it("is optional dollars, stored in cents", () => {
+    expect(cleanService(base)).toMatchObject({ ok: true, value: { materials_cents: 0 } });
+    expect(cleanService({ ...base, materials: "6.50" })).toMatchObject({ ok: true, value: { materials_cents: 650 } });
+    expect(cleanService({ ...base, materials: "abc" })).toMatchObject({ ok: false });
+  });
+});

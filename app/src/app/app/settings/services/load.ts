@@ -9,7 +9,7 @@ export async function loadServicesEditor(ctx: Ctx): Promise<{ groups: EditorGrou
     ctx.supabase.from("service_categories").select("id,name,sort").eq("business_id", id).order("sort").order("name"),
     ctx.supabase
       .from("services")
-      .select("id,category_id,name,description,price_type,price_cents,active_min,processing_min,finish_min,allow_booking_in_processing,deposit_category,stage,bookable_online,is_add_on,archived,price_needs_review,sort")
+      .select("id,category_id,name,description,price_type,price_cents,active_min,processing_min,finish_min,allow_booking_in_processing,deposit_category,stage,bookable_online,is_add_on,archived,price_needs_review,sort,materials_cents")
       .eq("business_id", id)
       .order("sort")
       .order("name"),
@@ -34,6 +34,7 @@ export async function loadServicesEditor(ctx: Ctx): Promise<{ groups: EditorGrou
     isAddOn: s.is_add_on,
     archived: s.archived,
     needsReview: s.price_needs_review,
+    materialsCents: s.materials_cents ?? 0,
   }));
   const stylists: EditorStylist[] = (staff ?? []).map((s) => ({ id: s.id, name: s.display_name, serviceIds: (s.service_ids as string[] | null)?.length ? (s.service_ids as string[]) : null, own: cleanOwnPrices(s.service_prices) }));
   return { groups, services, stylists, stylistPricing: !!biz?.stylist_pricing };

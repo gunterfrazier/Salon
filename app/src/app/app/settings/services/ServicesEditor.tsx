@@ -27,6 +27,7 @@ export type EditorService = {
   isAddOn: boolean;
   archived: boolean;
   needsReview: boolean;
+  materialsCents?: number;
 };
 
 const input = "rounded-xl border border-line bg-background px-3 py-2.5 text-base";
@@ -244,6 +245,7 @@ function ServiceSheet({ service, groupId, groups, stylists, stylistPricing, onCl
   const [deposit, setDeposit] = useState<"standard" | "color">(s?.depositCategory ?? "standard");
   const [stage, setStage] = useState<Stage>((STAGES.find((x) => x.key === s?.stage)?.key ?? "cut") as Stage);
   const [online, setOnline] = useState(s?.bookableOnline ?? true);
+  const [materials, setMaterials] = useState(s?.materialsCents ? (s.materialsCents / 100).toFixed(2) : "");
   const [addOn, setAddOn] = useState(s?.isAddOn ?? false);
   const [who, setWho] = useState<Set<string>>(new Set(s ? offeredBy(stylists, s.id) : stylists.map((x) => x.id)));
   const [own, setOwn] = useState<Record<string, OwnInput>>(() =>
@@ -261,7 +263,7 @@ function ServiceSheet({ service, groupId, groups, stylists, stylistPricing, onCl
 
   const save = () =>
     start(async () => {
-      const body: ServiceInput = { name, categoryId, description, priceType, price, active: asMinutes(active), processing: asMinutes(processing), finish: asMinutes(finish), bookDuringProcessing: bookDuring, depositCategory: deposit, stage, bookableOnline: online, isAddOn: addOn };
+      const body: ServiceInput = { name, categoryId, description, priceType, price, active: asMinutes(active), processing: asMinutes(processing), finish: asMinutes(finish), bookDuringProcessing: bookDuring, depositCategory: deposit, stage, bookableOnline: online, isAddOn: addOn, materials };
       const r = await saveService({ id: s?.id ?? null, service: body, offeredBy: [...who], ...(stylistPricing ? { own } : {}) });
       if (r.ok) onDone(s ? `Saved ${name.trim()}.` : `Added ${name.trim()}.`);
       else setError(r.error);
@@ -340,6 +342,14 @@ function ServiceSheet({ service, groupId, groups, stylists, stylistPricing, onCl
             <select className={`${input} mt-1 w-full`} value={stage} onChange={(e) => setStage(e.target.value as Stage)}>
               {STAGES.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
             </select>
+          </label>
+          <label className="block text-sm">
+            Materials cost (optional)
+            <span className="mt-1 flex items-center gap-1">
+              <span className="text-muted">$</span>
+              <input className={`${input} w-full`} inputMode="decimal" placeholder="0.00" value={materials} onChange={(e) => setMaterials(e.target.value.replace(/[^\d.]/g, ""))} />
+            </span>
+            <span className="mt-1 block text-xs text-muted">Typical color, developer, foils or product used. The cost tracker uses it when nothing was logged for a visit.</span>
           </label>
           <label className="block text-sm">
             Deposit rule

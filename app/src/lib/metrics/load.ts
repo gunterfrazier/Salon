@@ -94,3 +94,53 @@ export function parseMetricFilters(sp: { staff?: string; svc?: string | string[]
   const svc = (Array.isArray(sp.svc) ? sp.svc : sp.svc ? [sp.svc] : []).filter((s) => services.includes(s)).slice(0, 6);
   return { staffId: staff.some((s) => s.id === sp.staff) ? sp.staff! : null, services: svc };
 }
+
+export interface VisitCostData {
+  /** Service revenue per visit (service, deposit and balance payments), when anything was paid. */
+  paid: Map<string, number>;
+  /** Color and product logged per visit, at cost. */
+  materials: Map<string, number>;
+  /** Standard materials cost per service. */
+  standard: Map<string, number>;
+  pay: Map<string, { payType: string; commissionPct: number | null; hourlyCents: number | null }>;
+}
+
+/** What the cost tracker needs on top of the visits: payments, logged materials, standard costs and pay setups. */
+export async function loadCostData(ctx: Ctx, locs: ReportLocation[], visitIds: string[]): Promise<VisitCostData> {
+  const ids = locs.map((l) => l.id);
+  const paid = new Map<string, number>();
+  const materials = new Map<string, number>();
+  const moves: { product_id: string; change: number; appointment_id: string }[] = [];
+  for (let i = 0; i < visitIds.length; i += 400) {
+    const chunk = visitIds.slice(i, i + 400);
+    const [p, m] = await Promise.all([
+      ctx.supabase.from("payments").select("appointment_id,kind,amount_cents").in("appointment_id", chunk).in("kind", ["service", "deposit", "balance", "refund"]).in("status", ["succeeded", "refunded"]),
+      ctx.supabase.from("stock_moves").select("product_id,change,appointment_id").in("appointment_id", chunk).eq("reason", "used"),
+    ]);
+    for (const r of p.data ?? []) {
+      const sign = r.kind === "refund" ? -Math.abs(r.amount_cents as number) : (r.amount_cents as number);
+      paid.set(r.appointment_id as string, (paid.get(r.appointment_id as string) ?? 0) + sign);
+    }
+    moves.push(...((m.data ?? []) as typeof moves));
+  }
+  const productIds = [...new Set(moves.map((m) => m.product_id))];
+  const cost = new Map<string, number>();
+  for (let i = 0; i < productIds.length; i += 400) {
+    const { data } = await ctx.supabase.from("products").select("id,cost_cents").in("id", productIds.slice(i, i + 400));
+    for (const p of data ?? []) cost.set(p.id as string, (p.cost_cents as number | null) ?? 0);
+  }
+  for (const m of moves) {
+    const used = Math.max(0, -Number(m.change)) * (cost.get(m.product_id) ?? 0);
+    materials.set(m.appointment_id, (materials.get(m.appointment_id) ?? 0) + used);
+  }
+  const [svc, staff] = await Promise.all([
+    ctx.supabase.from("services").select("id,materials_cents").in("business_id", ids),
+    ctx.supabase.from("staff").select("id,pay_type,service_commission_pct,hourly_rate_cents").in("business_id", ids),
+  ]);
+  return {
+    paid,
+    materials,
+    standard: new Map((svc.data ?? []).map((s) => [s.id as string, (s.materials_cents as number | null) ?? 0])),
+    pay: new Map((staff.data ?? []).map((s) => [s.id as string, { payType: (s.pay_type as string) ?? "none", commissionPct: s.service_commission_pct == null ? null : Number(s.service_commission_pct), hourlyCents: s.hourly_rate_cents as number | null }])),
+  };
+}
