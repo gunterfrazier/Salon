@@ -67,7 +67,7 @@ const apparelSamples = samples.flatMap(p => ["Retro Glam", "Retro Riviera"].incl
 export function intensityDemoProducts(): ShopProduct[] {
   return apparelSamples.map(p => ({
     id: "intensity-demo-" + p.key, name: p.name, brand: p.brand, group: p.group,
-    variant: p.variant ?? null, size: p.size ?? null, priceCents: p.cents + (["Apparel", "Retro Glam", "Retro Riviera"].includes(p.group) ? (/\b2XL$/.test(p.variant ?? "") ? 600 : /\bXL$/.test(p.variant ?? "") ? 300 : 0) : 0),
+    variant: ["glam-blush-tee", "glam-red-tee", "good-vibes-ivory", "good-vibes-onyx"].some(k => p.key.startsWith(k + "--")) ? `Color: ${p.variant?.split(" / ")[0]} | Size: ${p.variant?.split(" / ").at(-1)}` : p.variant ?? null, size: p.size ?? null, priceCents: p.cents + (p.key.startsWith("glam-red-tee--") ? 200 : 0) + (["Apparel", "Retro Glam", "Retro Riviera"].includes(p.group) ? (/\b2XL$/.test(p.variant ?? "") ? 600 : /\bXL$/.test(p.variant ?? "") ? 300 : 0) : 0),
     available: 12, photo: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/${intensityProductArtworkKey(p.key)}.webp` : LUXE_ARTWORK[luxeCollection(p.group)?.id ?? "haircare"], delivery: p.delivery ?? "both",
   }));
 }
