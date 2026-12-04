@@ -67,27 +67,27 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
   return (
     <div className="space-y-6">
       {luxe && <p role="note" className="rounded-xl border border-line px-4 py-2 text-center text-sm text-muted">Demo boutique · Sample products and prices · No real purchases</p>}
-      <header className={luxe ? "relative isolate grid min-h-[32rem] overflow-hidden rounded-3xl border border-[#c6a36b] bg-[#191717] text-[#f8efe3] sm:min-h-[30rem]" : "grid overflow-hidden rounded-3xl border border-line bg-surface sm:grid-cols-[1.5fr_1fr]"}>
+      <header className={luxe ? "relative isolate grid aspect-[9/16] min-h-[36rem] overflow-hidden rounded-3xl border border-[#c6a36b] bg-[#191717] text-[#f8efe3] sm:aspect-auto sm:min-h-[30rem]" : "grid overflow-hidden rounded-3xl border border-line bg-surface sm:grid-cols-[1.5fr_1fr]"}>
         {artwork ? (
           <picture className="absolute inset-0 -z-20">
             <source media="(min-width: 640px)" srcSet={LUXE_ARTWORK.desktop} />
             {/* eslint-disable-next-line @next/next/no-img-element -- responsive local campaign assets */}
-            <img src={LUXE_ARTWORK.mobile} alt="" fetchPriority="high" className="h-full w-full object-cover object-center sm:object-right" />
+            <img src={LUXE_ARTWORK.mobile} alt="" fetchPriority="high" className="h-full w-full object-cover object-top sm:object-right" />
           </picture>
         ) : luxe && (coverUrl || lead?.photo) && (
           // eslint-disable-next-line @next/next/no-img-element -- salon-managed image sources
           <img src={(coverUrl || lead?.photo)!} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-right" />
         )}
-        {luxe && <div aria-hidden="true" className={artwork ? "absolute inset-0 -z-10 bg-gradient-to-t from-black/95 via-black/30 to-black/35 sm:bg-gradient-to-r sm:from-black/85 sm:via-black/45 sm:to-transparent" : "absolute inset-0 -z-10 bg-gradient-to-r from-black/95 via-black/70 to-black/15"} />}
-        <div className={luxe ? "flex max-w-xl flex-col items-start justify-end space-y-4 p-6 sm:justify-center sm:p-12" : "space-y-4 p-6 sm:p-9"}>
+        {luxe && <div aria-hidden="true" className={artwork ? "absolute inset-0 -z-10 bg-gradient-to-t from-black/90 via-black/10 via-[38%] to-transparent sm:bg-gradient-to-r sm:from-black/85 sm:via-black/45 sm:via-50% sm:to-transparent" : "absolute inset-0 -z-10 bg-gradient-to-r from-black/95 via-black/70 to-black/15"} />}
+        <div className={luxe ? "flex max-w-xl flex-col items-start justify-end space-y-3 p-5 sm:space-y-4 sm:justify-center sm:p-12" : "space-y-4 p-6 sm:p-9"}>
           {luxe ? <>
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- salon-managed logo
-              <img src={logoUrl} alt={salon} className="-ml-[7%] max-h-24 w-auto max-w-[87%] self-start object-contain object-left" />
+              <img src={logoUrl} alt={salon} className="-ml-[7%] max-h-20 w-auto max-w-[75%] self-start object-contain object-left sm:max-h-24 sm:max-w-[87%]" />
             ) : <p className="font-serif text-2xl tracking-[0.18em] text-[#ddbd86]">{salon.toUpperCase()}</p>}
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#ddbd86]">The Beauty Boutique</p>
           </> : <p className="text-sm font-semibold text-muted">{salon} shop</p>}
-          <h1 className={luxe ? "max-w-lg font-serif text-4xl italic text-[#f4d7a7] sm:text-6xl" : "max-w-lg font-display text-3xl sm:text-5xl"}>{merchandising.headline || (luxe ? "Style with Intensity" : "Take salon care home")}</h1>
+          <h1 className={luxe ? "max-w-lg font-serif text-3xl italic text-[#f4d7a7] sm:text-6xl" : "max-w-lg font-display text-3xl sm:text-5xl"}>{merchandising.headline || (luxe ? "Style with Intensity" : "Take salon care home")}</h1>
           {(merchandising.intro || luxe) && <p className={luxe ? "max-w-md text-[#f8efe3]" : "max-w-md text-muted"}>{merchandising.intro || "Salon-quality products, styling essentials and more."}</p>}
           <div className="flex flex-wrap items-center gap-3">
             <a href="#shop-products" onClick={() => selectGroup(featuredGroup || null)} className={luxe ? "inline-flex min-h-11 items-center rounded-full bg-[#e8b2b5] px-6 font-semibold text-[#191717] hover:bg-[#f1c8ca]" : "booking-continue inline-flex min-h-11 items-center rounded-xl px-4 font-semibold"}>
