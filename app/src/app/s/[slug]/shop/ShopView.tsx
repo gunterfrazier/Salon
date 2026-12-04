@@ -48,7 +48,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
   const lead = featured.find((p) => p.photo);
   const featuredGroup = collection.length ? merchandising.featuredGroup : "";
   const categoryPhoto = (g: string) => products.find((p) => (p.group ?? "Products") === g && p.photo)?.photo;
-  const shown = category ? products.filter((p) => luxeCollection(p.group)?.id === category) : group ? products.filter((p) => (p.group ?? "Products") === group) : products;
+  const shown = category ? products.filter((p) => category === "hollywood-luxe" ? ["haircare", "styling", "gifts"].some(id => id === luxeCollection(p.group)?.id) : luxeCollection(p.group)?.id === category) : group ? products.filter((p) => (p.group ?? "Products") === group) : products;
   const lines = products.filter((p) => bag[p.id]);
   const count = lines.reduce((n, p) => n + bag[p.id], 0);
   const acceptPickup = pickupPayments.length > 0 && products.some((p) => supports(p.delivery, "pickup"));
@@ -147,7 +147,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
       {luxe && <section aria-labelledby="boutique-lines" className="space-y-3">
         <h2 id="boutique-lines" className="font-serif text-2xl text-[#ddbd86]">Explore our collections</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[{ title: "Hollywood Luxe", image: LUXE_ARTWORK.haircare, id: "haircare", group: null }, { title: "Retro Glam", image: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/campaign-retro-glam.webp` : LUXE_ARTWORK.apparel, id: null, group: "Retro Glam" }, { title: "Retro Riviera", image: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/campaign-riviera.webp` : LUXE_ARTWORK.apparel, id: null, group: "Retro Riviera" }, { title: "Accessories", image: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/campaign-accessories.webp` : LUXE_ARTWORK.apparel, id: null, group: "Accessories" }].map(line => <button key={line.title} type="button" className="overflow-hidden rounded-xl border border-[#c6a36b]/70 bg-surface text-left" aria-pressed={line.id ? category === line.id : group === line.group && !category} onClick={() => { selectGroup(line.group); if (line.id) setCategory(line.id); document.getElementById("shop-products")?.scrollIntoView({ block: "start" }); }}>
+          {[{ title: "Hollywood Luxe", image: LUXE_ARTWORK.haircare, id: "hollywood-luxe", group: null }, { title: "Retro Glam", image: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/campaign-retro-glam.webp` : LUXE_ARTWORK.apparel, id: null, group: "Retro Glam" }, { title: "Retro Riviera", image: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/campaign-riviera.webp` : LUXE_ARTWORK.apparel, id: null, group: "Retro Riviera" }, { title: "Accessories", image: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/campaign-accessories.webp` : LUXE_ARTWORK.apparel, id: null, group: "Accessories" }].map(line => <button key={line.title} type="button" className="overflow-hidden rounded-xl border border-[#c6a36b]/70 bg-surface text-left" aria-pressed={line.id ? category === line.id : group === line.group && !category} onClick={() => { selectGroup(line.group); if (line.id) setCategory(line.id); document.getElementById("shop-products")?.scrollIntoView({ block: "start" }); }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- local boutique campaign image */}
             <img src={line.image} alt="" className="aspect-[3/2] w-full object-cover" loading="lazy" />
             <span className="block p-3 font-serif text-base">{line.title}</span>
@@ -168,7 +168,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
       </section>}
 
       <section id="shop-products" aria-labelledby="products-heading" className="scroll-mt-4 space-y-3">
-        <h2 id="products-heading" className="font-display text-2xl">{LUXE_COLLECTIONS.find((entry) => entry.id === category)?.title || "Browse products"}</h2>
+        <h2 id="products-heading" className="font-display text-2xl">{category === "hollywood-luxe" ? "Hollywood Luxe" : LUXE_COLLECTIONS.find((entry) => entry.id === category)?.title || group || "Browse products"}</h2>
         {groups.length > 1 && <div role="group" aria-label="Product categories" className="flex flex-wrap gap-2">
           {[null, ...groups].map((g) => <button key={g ?? "all"} type="button" aria-pressed={!category && group === g} onClick={() => selectGroup(g)}
             className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${!category && group === g ? "booking-continue border-transparent" : "border-line bg-surface"}`}>{g ?? "All products"}</button>)}
