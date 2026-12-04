@@ -82,7 +82,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
           {luxe ? <>
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- salon-managed logo
-              <img src={logoUrl} alt={salon} className="max-h-24 w-auto max-w-[80%] object-contain" />
+              <img src={logoUrl} alt={salon} className="-ml-[7%] max-h-24 w-auto max-w-[87%] self-start object-contain object-left" />
             ) : <p className="font-serif text-2xl tracking-[0.18em] text-[#ddbd86]">{salon.toUpperCase()}</p>}
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#ddbd86]">The Beauty Boutique</p>
           </> : <p className="text-sm font-semibold text-muted">{salon} shop</p>}
