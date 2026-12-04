@@ -7,6 +7,7 @@ import { money } from "@/lib/format";
 import { formatDay } from "@/lib/time/zone";
 import { PRODUCT_DELIVERY, supports, type CheckoutSettings, type PaymentChoice } from "@/lib/store/checkout";
 import ShopCheckout from "./ShopCheckout";
+import { clothingVariant, storefrontCards, productDisplayName } from "@/lib/store/apparel";
 import { INTENSITY_PRODUCT_ARTWORK_READY, INTENSITY_PRODUCT_ARTWORK_ROOT } from "@/lib/store/intensity-demo-catalog";
 import { LUXE_ARTWORK_READY, LUXE_ARTWORK, LUXE_COLLECTIONS, luxeCollection } from "@/lib/store/hollywood-luxe";
 
@@ -19,6 +20,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
 }) {
   const luxe = slug === "intensity-salon";
   const key = `chairvana-shop-${slug}`;
+  const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const [bag, setBag] = useState<Record<string, number>>({});
   const [done, setDone] = useState<{ code: string; totalCents: number; expiresAt: string } | null>(null);
   const restored = useRef<string | null>(null);
@@ -49,6 +51,9 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
   const featuredGroup = collection.length ? merchandising.featuredGroup : "";
   const categoryPhoto = (g: string) => products.find((p) => (p.group ?? "Products") === g && p.photo)?.photo;
   const shown = category ? products.filter((p) => category === "hollywood-luxe" ? ["haircare", "styling", "gifts"].some(id => id === luxeCollection(p.group)?.id) : luxeCollection(p.group)?.id === category) : group ? products.filter((p) => (p.group ?? "Products") === group) : products;
+  const cards = storefrontCards(shown);
+  const featuredCards = storefrontCards(featured);
+  const allCards = storefrontCards(products);
   const lines = products.filter((p) => bag[p.id]);
   const count = lines.reduce((n, p) => n + bag[p.id], 0);
   const acceptPickup = pickupPayments.length > 0 && products.some((p) => supports(p.delivery, "pickup"));
@@ -157,13 +162,13 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
       {!group && !category && featured.length > 0 && <section aria-labelledby="featured-heading" className="space-y-3">
         <h2 id="featured-heading" className="font-display text-2xl">{featuredGroup || "Featured products"}</h2>
         <ul className="grid gap-3 sm:grid-cols-3">
-          {featured.slice(0, 3).map((p) => <li key={p.id}><a href={`#product-${p.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-sm font-semibold hover:underline">
+          {featuredCards.slice(0, 3).map(card => { const p = card.variants[0]; return <li key={card.id}><a href={`#product-${allCards.find(c => c.variants.some(v => v.id === p.id))?.id ?? card.id}`} className="flex min-h-16 items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-sm font-semibold hover:underline">
             {p.photo && (
               // eslint-disable-next-line @next/next/no-img-element -- salon-managed image sources
               <img src={p.photo} alt="" width={48} height={48} className="size-12 rounded-lg object-cover" loading="lazy" />
             )}
             <span>{p.name}<span className="mt-0.5 block font-normal text-muted">{money(p.priceCents)}</span></span>
-          </a></li>)}
+          </a></li>; })}
         </ul>
       </section>}
 
@@ -175,8 +180,13 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
         </div>}
         {shown.length === 0 ? <p className="rounded-2xl border border-line bg-surface p-4 text-muted">No products are available to browse right now.</p> :
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {shown.map((p) => (
-              <li key={p.id} id={`product-${p.id}`} className="flex scroll-mt-4 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
+            {cards.map(card => {
+              const selected = card.variants.find(v => v.id === selectedSizes[card.id]);
+              const p = selected ?? card.variants[0];
+              const clothing = clothingVariant(p);
+              const needsSize = !!clothing && !selected;
+              return (
+              <li key={card.id} id={`product-${card.id}`} className="flex scroll-mt-4 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
                 {p.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- salon's own product photos
                   <img src={p.photo} alt={p.id.startsWith("intensity-demo-") && !INTENSITY_PRODUCT_ARTWORK_READY ? "Illustrative collection photograph" : `${p.brand} ${p.name}`} className={luxe && INTENSITY_PRODUCT_ARTWORK_READY && p.id.startsWith("intensity-demo-") ? "aspect-square w-full bg-[#f8efe3] object-contain" : "aspect-[4/3] w-full bg-background object-cover"} loading="lazy" />
@@ -184,11 +194,12 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
                 <div className="flex flex-1 flex-col space-y-2 p-4">
                   <p className="text-xs font-semibold text-muted">{[p.brand, p.group].filter(Boolean).join(" · ")}</p>
                   {p.id.startsWith("intensity-demo-") && <p className="text-xs text-muted">{INTENSITY_PRODUCT_ARTWORK_READY ? "Concept product image" : "Illustrative collection photo"}</p>}
-                  <h3 className="font-semibold">{p.name}{p.variant ? ` · ${p.variant}` : ""}</h3>
+                  <h3 className="font-semibold">{clothing ? [p.name, clothing.color].filter(Boolean).join(" · ") : productDisplayName(p)}</h3>
+                  {clothing && <fieldset className="space-y-2"><legend className="text-sm font-semibold">Select size</legend><div className="flex flex-wrap gap-2">{card.variants.map(v => <button key={v.id} type="button" aria-pressed={selected?.id === v.id} aria-label={`${p.name}, size ${clothingVariant(v)?.size}${v.stock.canBuy ? "" : ", unavailable"}`} disabled={!v.stock.canBuy && !bag[v.id]} onClick={() => setSelectedSizes(s => ({ ...s, [card.id]: v.id }))} className={`min-h-11 min-w-11 rounded-lg border px-3 text-sm font-semibold disabled:line-through disabled:opacity-40 ${selected?.id === v.id ? "booking-continue border-transparent" : "border-line"}`}>{clothingVariant(v)?.size}</button>)}</div></fieldset>}
                   <p className="text-sm text-muted">{deliveryLabel(p)}</p>
                   {(merchandising.descriptions[p.id] || p.size) && <p className="text-sm text-muted">{[merchandising.descriptions[p.id], p.size].filter(Boolean).join(" · ")}</p>}
-                  <p className="mt-auto pt-1 text-sm">{p.regularCents !== null && <del className="mr-2 text-muted"><span className="sr-only">Regular price </span>{money(p.regularCents)}</del>}<span className="font-semibold tabular-nums">{money(p.priceCents)}</span> · <span className="text-muted">{p.regularCents !== null ? "Pickup special · " : ""}{p.stock.label}</span></p>
-                  {(p.stock.canBuy || bag[p.id]) && (bag[p.id] ? (
+                  <p className="mt-auto pt-1 text-sm">{p.regularCents !== null && <del className="mr-2 text-muted"><span className="sr-only">Regular price </span>{money(p.regularCents)}</del>}<span className="font-semibold tabular-nums">{money(p.priceCents)}</span> · <span className="text-muted">{p.regularCents !== null ? "Pickup special · " : ""}{needsSize ? "Choose a size" : p.stock.label}</span></p>
+                  {needsSize ? <button type="button" disabled className="min-h-11 self-start rounded-xl border border-line px-4 text-sm text-muted">Select a size first</button> : (p.stock.canBuy || bag[p.id]) && (bag[p.id] ? (
                     <div className="flex items-center gap-2">
                       <button type="button" onClick={() => set(p.id, bag[p.id] - 1, p.available)} aria-label={`One fewer ${p.name}`} className="size-11 rounded-lg border border-line">−</button>
                       <span aria-live="polite" className="w-6 text-center tabular-nums">{bag[p.id]}</span>
@@ -199,7 +210,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
                   ))}
                 </div>
               </li>
-            ))}
+            ); })}
           </ul>}
       </section>
 
@@ -213,8 +224,8 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
           <h2 className="font-display text-2xl">Your bag</h2>
           <ul className="divide-y divide-line text-sm">
             {lines.map((p) => <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span>{bag[p.id]} × {p.name}<span className="block text-muted">{deliveryLabel(p)}</span></span>
-              <button type="button" onClick={() => set(p.id, 0, p.available)} className="min-h-11 underline" aria-label={`Remove ${p.name}`}>Remove</button>
+              <span>{bag[p.id]} × {productDisplayName(p)}<span className="block text-muted">{deliveryLabel(p)}</span></span>
+              <button type="button" onClick={() => set(p.id, 0, p.available)} className="min-h-11 underline" aria-label={`Remove ${productDisplayName(p)}`}>Remove</button>
             </li>)}
           </ul>
           <a href="#shop-checkout" className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 font-semibold">Checkout</a>
