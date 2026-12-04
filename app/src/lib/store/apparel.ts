@@ -1,4 +1,5 @@
 import type { ShopProduct } from "./rules";
+import { variantOptions } from "./variants";
 
 /** Clothing sizes live in the SKU's variant label, not the numeric volume field. */
 export const CLOTHING_SIZES = ["XXS", "XS", "S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"] as const;
@@ -17,10 +18,11 @@ export function storefrontCards<T extends ShopProduct>(products: T[]): { id: str
   const groups = new Map<string, { id: string; variants: T[] }>();
   for (const p of products) {
     const v = clothingVariant(p);
-    const key = v ? JSON.stringify([p.brand, p.name, p.group, v.color]) : JSON.stringify([p.id]);
+    const options = variantOptions(p);
+    const key = options ? JSON.stringify([p.brand, p.name, p.group, Object.keys(options).sort()]) : v ? JSON.stringify([p.brand, p.name, p.group, v.color]) : JSON.stringify([p.id]);
     const existing = groups.get(key);
     // Duplicate size labels can describe distinct products. Never hide a SKU.
-    if (existing && v && !existing.variants.some(q => clothingVariant(q)?.size === v.size)) {
+    if (existing && ((options && !existing.variants.some(q => { const other = variantOptions(q); return other && Object.keys(options).every(k => other[k] === options[k]); })) || (v && !options && !existing.variants.some(q => clothingVariant(q)?.size === v.size)))) {
       existing.variants.push(p);
     } else {
       groups.set(existing ? JSON.stringify([p.id]) : key, { id: p.id, variants: [p] });
