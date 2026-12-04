@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: "Chairvana",
       images: s.coverUrl
         ? [{ url: s.coverUrl, alt: s.name }]
-        : [{ url: "/brand/og.png", width: 1200, height: 630, alt: "Chairvana" }],
+        : [{ url: "/brand/og.png?v=3", width: 1200, height: 630, alt: "Chairvana" }],
     },
   };
 }
