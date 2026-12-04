@@ -1,5 +1,6 @@
 import type { ShopProduct } from "./rules";
 import type { ProductDelivery } from "./checkout";
+import { LUXE_ARTWORK, luxeCollection } from "./hollywood-luxe";
 
 type Sample = { key: string; name: string; brand: string; group: string; cents: number; size?: string; variant?: string; delivery?: ProductDelivery; description: string };
 const samples: Sample[] = [
@@ -29,7 +30,7 @@ export function intensityDemoProducts(): ShopProduct[] {
   return samples.map(p => ({
     id: "intensity-demo-" + p.key, name: p.name, brand: p.brand, group: p.group,
     variant: p.variant ?? null, size: p.size ?? null, priceCents: p.cents,
-    available: 12, photo: null, delivery: p.delivery ?? "both",
+    available: 12, photo: LUXE_ARTWORK[luxeCollection(p.group)?.id ?? "haircare"], delivery: p.delivery ?? "both",
   }));
 }
 

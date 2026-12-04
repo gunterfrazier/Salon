@@ -82,7 +82,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
           {luxe ? <>
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- salon-managed logo
-              <img src={logoUrl} alt={salon} className="max-h-24 w-auto max-w-[80%] object-contain" />
+              <img src={logoUrl} alt={salon} className="-ml-[7%] max-h-24 w-auto max-w-[87%] self-start object-contain object-left" />
             ) : <p className="font-serif text-2xl tracking-[0.18em] text-[#ddbd86]">{salon.toUpperCase()}</p>}
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#ddbd86]">The Beauty Boutique</p>
           </> : <p className="text-sm font-semibold text-muted">{salon} shop</p>}
@@ -168,10 +168,11 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
               <li key={p.id} id={`product-${p.id}`} className="flex scroll-mt-4 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
                 {p.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- salon's own product photos
-                  <img src={p.photo} alt={`${p.brand} ${p.name}`} className="aspect-[4/3] w-full bg-background object-cover" loading="lazy" />
+                  <img src={p.photo} alt={p.id.startsWith("intensity-demo-") ? "Illustrative collection photograph" : `${p.brand} ${p.name}`} className="aspect-[4/3] w-full bg-background object-cover" loading="lazy" />
                 ) : <div className="grid min-h-24 place-items-center bg-background px-4 text-center text-sm text-muted">Photo unavailable</div>}
                 <div className="flex flex-1 flex-col space-y-2 p-4">
                   <p className="text-xs font-semibold text-muted">{[p.brand, p.group].filter(Boolean).join(" · ")}</p>
+                  {p.id.startsWith("intensity-demo-") && <p className="text-xs text-muted">Illustrative collection photo</p>}
                   <h3 className="font-semibold">{p.name}{p.variant ? ` · ${p.variant}` : ""}</h3>
                   <p className="text-sm text-muted">{deliveryLabel(p)}</p>
                   {(merchandising.descriptions[p.id] || p.size) && <p className="text-sm text-muted">{[merchandising.descriptions[p.id], p.size].filter(Boolean).join(" · ")}</p>}
