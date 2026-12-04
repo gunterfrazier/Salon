@@ -1,5 +1,7 @@
 "use client";
 
+import { productDisplayName } from "@/lib/store/apparel";
+
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { money } from "@/lib/format";
@@ -50,14 +52,14 @@ export default function ShopCheckout({ items, slug, source, settings, pickupPaym
       </fieldset>
       <ul className="divide-y divide-line text-sm">
         {lines.map((p) => <li key={p.id} className="flex justify-between gap-3 py-2">
-          <span>{p.qty} × {p.name}<span className="block text-muted">{fulfillment === "pickup" ? "Pickup at salon" : "Shipping"}</span></span>
+          <span>{p.qty} × {productDisplayName(p)}<span className="block text-muted">{fulfillment === "pickup" ? "Pickup at salon" : "Shipping"}</span></span>
           <span className="tabular-nums">{money(price(p) * p.qty)}</span>
         </li>)}
       </ul>
       {excluded.length > 0 && <aside className="space-y-1 rounded-xl border border-line p-3 text-sm">
         <p className="font-semibold">Staying in your bag</p>
         <p>These items can’t go in this order. Choose another delivery method to check them out separately when it’s available.</p>
-        <ul className="list-disc pl-5">{excluded.map((p) => <li key={p.id}>{p.name} · {p.stock.canBuy ? PRODUCT_DELIVERY.find(([value]) => value === p.delivery)?.[1] : "Unavailable"}</li>)}</ul>
+        <ul className="list-disc pl-5">{excluded.map((p) => <li key={p.id}>{productDisplayName(p)} · {p.stock.canBuy ? PRODUCT_DELIVERY.find(([value]) => value === p.delivery)?.[1] : "Unavailable"}</li>)}</ul>
       </aside>}
       <dl className="grid grid-cols-[1fr_auto] gap-1 border-y border-line py-3 text-sm tabular-nums">
         <dt>Items</dt><dd>{money(subtotal)}</dd>
