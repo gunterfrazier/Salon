@@ -7,6 +7,7 @@ import { money } from "@/lib/format";
 import { formatDay } from "@/lib/time/zone";
 import { PRODUCT_DELIVERY, supports, type CheckoutSettings, type PaymentChoice } from "@/lib/store/checkout";
 import ShopCheckout from "./ShopCheckout";
+import { INTENSITY_PRODUCT_ARTWORK_READY, INTENSITY_PRODUCT_ARTWORK_ROOT } from "@/lib/store/intensity-demo-catalog";
 import { LUXE_ARTWORK_READY, LUXE_ARTWORK, LUXE_COLLECTIONS, luxeCollection } from "@/lib/store/hollywood-luxe";
 
 type Product = ShopProduct & { regularCents: number | null; stock: { label: string; canBuy: boolean } };
@@ -47,7 +48,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
   const lead = featured.find((p) => p.photo);
   const featuredGroup = collection.length ? merchandising.featuredGroup : "";
   const categoryPhoto = (g: string) => products.find((p) => (p.group ?? "Products") === g && p.photo)?.photo;
-  const shown = category ? products.filter((p) => luxeCollection(p.group)?.id === category) : group ? products.filter((p) => (p.group ?? "Products") === group) : products;
+  const shown = category ? products.filter((p) => category === "hollywood-luxe" ? ["haircare", "styling", "gifts"].some(id => id === luxeCollection(p.group)?.id) : luxeCollection(p.group)?.id === category) : group ? products.filter((p) => (p.group ?? "Products") === group) : products;
   const lines = products.filter((p) => bag[p.id]);
   const count = lines.reduce((n, p) => n + bag[p.id], 0);
   const acceptPickup = pickupPayments.length > 0 && products.some((p) => supports(p.delivery, "pickup"));
@@ -143,6 +144,16 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
         <a href="#shop-products" onClick={() => selectGroup(offer.group)} className="booking-continue inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-semibold">Shop the special</a>
       </aside>}
 
+      {luxe && <section aria-labelledby="boutique-lines" className="space-y-3">
+        <h2 id="boutique-lines" className="font-serif text-2xl text-[#ddbd86]">Explore our collections</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {[{ title: "Hollywood Luxe", image: LUXE_ARTWORK.haircare, id: "hollywood-luxe", group: null }, { title: "Retro Glam", image: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/campaign-retro-glam.webp` : LUXE_ARTWORK.apparel, id: null, group: "Retro Glam" }, { title: "Retro Riviera", image: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/campaign-riviera.webp` : LUXE_ARTWORK.apparel, id: null, group: "Retro Riviera" }, { title: "Accessories", image: INTENSITY_PRODUCT_ARTWORK_READY ? `${INTENSITY_PRODUCT_ARTWORK_ROOT}/campaign-accessories.webp` : LUXE_ARTWORK.apparel, id: null, group: "Accessories" }].map(line => <button key={line.title} type="button" className="overflow-hidden rounded-xl border border-[#c6a36b]/70 bg-surface text-left" aria-pressed={line.id ? category === line.id : group === line.group && !category} onClick={() => { selectGroup(line.group); if (line.id) setCategory(line.id); document.getElementById("shop-products")?.scrollIntoView({ block: "start" }); }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- local boutique campaign image */}
+            <img src={line.image} alt="" className="aspect-[3/2] w-full object-cover" loading="lazy" />
+            <span className="block p-3 font-serif text-base">{line.title}</span>
+          </button>)}
+        </div>
+      </section>}
       {!group && !category && featured.length > 0 && <section aria-labelledby="featured-heading" className="space-y-3">
         <h2 id="featured-heading" className="font-display text-2xl">{featuredGroup || "Featured products"}</h2>
         <ul className="grid gap-3 sm:grid-cols-3">
@@ -157,7 +168,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
       </section>}
 
       <section id="shop-products" aria-labelledby="products-heading" className="scroll-mt-4 space-y-3">
-        <h2 id="products-heading" className="font-display text-2xl">{LUXE_COLLECTIONS.find((entry) => entry.id === category)?.title || "Browse products"}</h2>
+        <h2 id="products-heading" className="font-display text-2xl">{category === "hollywood-luxe" ? "Hollywood Luxe" : LUXE_COLLECTIONS.find((entry) => entry.id === category)?.title || group || "Browse products"}</h2>
         {groups.length > 1 && <div role="group" aria-label="Product categories" className="flex flex-wrap gap-2">
           {[null, ...groups].map((g) => <button key={g ?? "all"} type="button" aria-pressed={!category && group === g} onClick={() => selectGroup(g)}
             className={`min-h-11 rounded-full border px-4 text-sm font-semibold ${!category && group === g ? "booking-continue border-transparent" : "border-line bg-surface"}`}>{g ?? "All products"}</button>)}
@@ -168,11 +179,11 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
               <li key={p.id} id={`product-${p.id}`} className="flex scroll-mt-4 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
                 {p.photo ? (
                   // eslint-disable-next-line @next/next/no-img-element -- salon's own product photos
-                  <img src={p.photo} alt={p.id.startsWith("intensity-demo-") ? "Illustrative collection photograph" : `${p.brand} ${p.name}`} className="aspect-[4/3] w-full bg-background object-cover" loading="lazy" />
+                  <img src={p.photo} alt={p.id.startsWith("intensity-demo-") && !INTENSITY_PRODUCT_ARTWORK_READY ? "Illustrative collection photograph" : `${p.brand} ${p.name}`} className={luxe && INTENSITY_PRODUCT_ARTWORK_READY && p.id.startsWith("intensity-demo-") ? "aspect-square w-full bg-[#f8efe3] object-contain" : "aspect-[4/3] w-full bg-background object-cover"} loading="lazy" />
                 ) : <div className="grid min-h-24 place-items-center bg-background px-4 text-center text-sm text-muted">Photo unavailable</div>}
                 <div className="flex flex-1 flex-col space-y-2 p-4">
                   <p className="text-xs font-semibold text-muted">{[p.brand, p.group].filter(Boolean).join(" · ")}</p>
-                  {p.id.startsWith("intensity-demo-") && <p className="text-xs text-muted">Illustrative collection photo</p>}
+                  {p.id.startsWith("intensity-demo-") && <p className="text-xs text-muted">{INTENSITY_PRODUCT_ARTWORK_READY ? "Concept product image" : "Illustrative collection photo"}</p>}
                   <h3 className="font-semibold">{p.name}{p.variant ? ` · ${p.variant}` : ""}</h3>
                   <p className="text-sm text-muted">{deliveryLabel(p)}</p>
                   {(merchandising.descriptions[p.id] || p.size) && <p className="text-sm text-muted">{[merchandising.descriptions[p.id], p.size].filter(Boolean).join(" · ")}</p>}
