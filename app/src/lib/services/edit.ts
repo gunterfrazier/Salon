@@ -38,6 +38,8 @@ export interface ServiceInput {
   stage: Stage;
   bookableOnline: boolean;
   isAddOn: boolean;
+  /** Typical materials cost in dollars (color, developer, foils); blank is $0. */
+  materials?: string;
 }
 
 /** The columns it becomes. */
@@ -55,6 +57,7 @@ export interface ServiceFields {
   stage: Stage;
   bookable_online: boolean;
   is_add_on: boolean;
+  materials_cents: number;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -86,6 +89,8 @@ export function cleanService(raw: unknown): { ok: true; value: ServiceFields } |
   if (active + processing + finish === 0) return { ok: false, error: "How long does it take? Enter the working time in minutes." };
   if (active + processing + finish > MAX_MIN) return { ok: false, error: "That's longer than 12 hours. Check the times." };
   const stage = STAGES.some((s) => s.key === r.stage) ? (r.stage as Stage) : "cut";
+  const materials = String(r.materials ?? "").trim() ? dollarsToCents(String(r.materials)) : 0;
+  if (materials === null || materials > 100000) return { ok: false, error: "Enter the materials cost in dollars, like 12 or 12.50." };
   const description = String(r.description ?? "").trim().slice(0, 500);
   return {
     ok: true,
@@ -103,6 +108,7 @@ export function cleanService(raw: unknown): { ok: true; value: ServiceFields } |
       stage,
       bookable_online: r.bookableOnline !== false,
       is_add_on: r.isAddOn === true,
+      materials_cents: materials,
     },
   };
 }
