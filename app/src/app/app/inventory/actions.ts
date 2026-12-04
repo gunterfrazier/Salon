@@ -1,5 +1,6 @@
 "use server";
 
+import { generateVariants, type VariantOption } from "@/lib/store/variants";
 import { revalidatePath } from "next/cache";
 import { denied, getContext } from "@/lib/context";
 import { CATALOG_TYPES, catalogLines, productsFromCatalog, type Unit, type Vendor } from "@/lib/inventory/stock";
@@ -180,4 +181,28 @@ export async function findByBarcode(code: string): Promise<{ id: string; name: s
   const ctx = await getContext();
   const { data } = await ctx.supabase.from("products").select("id,name,brand").eq("business_id", ctx.business.id).eq("barcode", c).maybeSingle();
   return data ? { id: data.id, name: `${data.brand} ${data.name}` } : null;
+}
+
+
+/** Create new, independently priced SKUs in one insert; existing products are never overwritten. */
+export async function createProductVariants(f: ProductFields, prefix: string, axes: VariantOption[], overrides: Record<string, number>, listed: boolean): Promise<Result<{ added: number }>> {
+  const ctx = await getContext();
+  const no = denied(ctx, "inventory.manage");
+  if (no) return no;
+  if (!f.name.trim() || !f.brand.trim() || !f.catalogGroup?.trim() || f.price.trim() === "") return { ok: false, error: "Enter a product name, brand, group and base price." };
+  let variants;
+  try { variants = generateVariants(Math.round(Number(f.price) * 100), prefix, axes); }
+  catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Invalid variants." }; }
+  const rows: Record<string, unknown>[] = [];
+  for (const v of variants) {
+    const cents = Object.hasOwn(overrides, v.sku) ? overrides[v.sku] : v.priceCents;
+    if (!Number.isSafeInteger(cents) || cents < 0 || cents >= 10000000) return { ok: false, error: "Invalid variant price." };
+    const result = productRow({ ...f, variantLabel: v.label, sku: v.sku, barcode: "", price: String(cents / 100), priceOverride: "", saloncentricItem: "", cosmoprofItem: "" });
+    if ("error" in result) return { ok: false, error: result.error };
+    rows.push({ ...result.row, business_id: ctx.business.id, storefront_listed: listed === true && f.catalogType !== "professional" });
+  }
+  const { error } = await ctx.supabase.from("products").insert(rows);
+  if (error) return { ok: false, error: error.code === "23505" ? "A SKU or variant already exists. Nothing was added." : error.message };
+  done();
+  return { ok: true, added: rows.length };
 }
