@@ -483,7 +483,7 @@ function ProductForm({ product, barcode, onClose }: { product: Product | null; b
             </select>
           </label>
           <label className={label}>Product group<input className={`${input} mt-1`} value={f.catalogGroup ?? ""} onChange={set("catalogGroup")} maxLength={80} /></label>
-          <label className={label}>Variant option<input className={`${input} mt-1`} value={f.variantLabel ?? ""} onChange={set("variantLabel")} placeholder="Travel size, black, 250 ml" maxLength={80} /></label>
+          <label className={label}>Variant option<input className={`${input} mt-1`} value={f.variantLabel ?? ""} onChange={set("variantLabel")} placeholder="e.g. Onyx / XL" maxLength={80} /><span className="mt-1 block text-xs text-muted">For clothing, create one SKU per size with the same brand, name, category and color. Enter the variant as Color / Size (e.g. Onyx / XL) or just the size. Matching sizes appear together in the online store.</span></label>
           <label className={label}>SKU<input className={`${input} mt-1`} value={f.sku ?? ""} onChange={set("sku")} maxLength={64} /></label>
           <label className={label}>Pricing tags<input className={`${input} mt-1`} value={f.catalogTags ?? ""} onChange={set("catalogTags")} placeholder="Travel, seasonal" /></label>
           <label className={label}>Manual price override<input className={`${input} mt-1`} value={f.priceOverride ?? ""} onChange={set("priceOverride")} inputMode="decimal" /></label>
