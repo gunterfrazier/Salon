@@ -7,6 +7,7 @@ import { money } from "@/lib/format";
 import { formatDay } from "@/lib/time/zone";
 import { PRODUCT_DELIVERY, supports, type CheckoutSettings, type PaymentChoice } from "@/lib/store/checkout";
 import ShopCheckout from "./ShopCheckout";
+import { variantOptions } from "@/lib/store/variants";
 import { clothingVariant, storefrontCards, productDisplayName } from "@/lib/store/apparel";
 import { INTENSITY_PRODUCT_ARTWORK_READY, INTENSITY_PRODUCT_ARTWORK_ROOT } from "@/lib/store/intensity-demo-catalog";
 import { LUXE_ARTWORK_READY, LUXE_ARTWORK, LUXE_COLLECTIONS, luxeCollection } from "@/lib/store/hollywood-luxe";
@@ -20,6 +21,7 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
 }) {
   const luxe = slug === "intensity-salon";
   const key = `chairvana-shop-${slug}`;
+  const [optionChoices, setOptionChoices] = useState<Record<string, Record<string, string>>>({});
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const [bag, setBag] = useState<Record<string, number>>({});
   const [done, setDone] = useState<{ code: string; totalCents: number; expiresAt: string } | null>(null);
@@ -181,10 +183,15 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
         {shown.length === 0 ? <p className="rounded-2xl border border-line bg-surface p-4 text-muted">No products are available to browse right now.</p> :
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {cards.map(card => {
-              const selected = card.variants.find(v => v.id === selectedSizes[card.id]);
+              const structured = variantOptions(card.variants[0]);
+              const choices = optionChoices[card.id] ?? {};
+              const axes = Object.keys(structured ?? {});
+              const selected = structured ? card.variants.find(v => axes.every(k => variantOptions(v)?.[k] === choices[k])) : card.variants.find(v => v.id === selectedSizes[card.id]);
               const p = selected ?? card.variants[0];
               const clothing = clothingVariant(p);
-              const needsSize = !!clothing && !selected;
+              const needsSize = !!(clothing || structured) && !selected;
+              const low = Math.min(...card.variants.map(v => v.priceCents));
+              const high = Math.max(...card.variants.map(v => v.priceCents));
               return (
               <li key={card.id} id={`product-${card.id}`} className="flex scroll-mt-4 flex-col overflow-hidden rounded-2xl border border-line bg-surface">
                 {p.photo ? (
@@ -194,16 +201,18 @@ export default function ShopView({ slug, salon, timezone, source, products, merc
                 <div className="flex flex-1 flex-col space-y-2 p-4">
                   <p className="text-xs font-semibold text-muted">{[p.brand, p.group].filter(Boolean).join(" · ")}</p>
                   {p.id.startsWith("intensity-demo-") && <p className="text-xs text-muted">{INTENSITY_PRODUCT_ARTWORK_READY ? "Concept product image" : "Illustrative collection photo"}</p>}
-                  <h3 className="font-semibold">{clothing ? [p.name, clothing.color].filter(Boolean).join(" · ") : productDisplayName(p)}</h3>
-                  {clothing && <fieldset className="space-y-2"><legend className="text-sm font-semibold">Select size</legend><div className="flex flex-wrap gap-2">{card.variants.map(v => <button key={v.id} type="button" aria-pressed={selected?.id === v.id} aria-label={`${p.name}, size ${clothingVariant(v)?.size}${v.stock.canBuy ? "" : ", unavailable"}`} disabled={!v.stock.canBuy && !bag[v.id]} onClick={() => setSelectedSizes(s => ({ ...s, [card.id]: v.id }))} className={`min-h-11 min-w-11 rounded-lg border px-3 text-sm font-semibold disabled:line-through disabled:opacity-40 ${selected?.id === v.id ? "booking-continue border-transparent" : "border-line"}`}>{clothingVariant(v)?.size}</button>)}</div></fieldset>}
+                  <h3 className="font-semibold">{structured ? p.name : clothing ? [p.name, clothing.color].filter(Boolean).join(" · ") : productDisplayName(p)}</h3>
+                  {structured && axes.map(axis => <fieldset key={axis} className="space-y-2"><legend className="text-sm font-semibold">Select {axis.toLowerCase()}</legend><div className="flex flex-wrap gap-2">{[...new Set(card.variants.map(v => variantOptions(v)?.[axis]).filter((v): v is string => !!v))].map(value => <button key={value} type="button" aria-pressed={choices[axis] === value} onClick={() => setOptionChoices(old => ({ ...old, [card.id]: { ...choices, [axis]: value } }))} className={`min-h-11 rounded-lg border px-3 text-sm font-semibold ${choices[axis] === value ? "booking-continue border-transparent" : "border-line"}`}>{value}</button>)}</div></fieldset>)}
+                  {structured && !selected && axes.every(k => choices[k]) && <p role="status" className="text-sm text-muted">This combination is unavailable. Choose different options.</p>}
+                  {!structured && clothing && <fieldset className="space-y-2"><legend className="text-sm font-semibold">Select size</legend><div className="flex flex-wrap gap-2">{card.variants.map(v => <button key={v.id} type="button" aria-pressed={selected?.id === v.id} aria-label={`${p.name}, size ${clothingVariant(v)?.size}${v.stock.canBuy ? "" : ", unavailable"}`} disabled={!v.stock.canBuy && !bag[v.id]} onClick={() => setSelectedSizes(s => ({ ...s, [card.id]: v.id }))} className={`min-h-11 min-w-11 rounded-lg border px-3 text-sm font-semibold disabled:line-through disabled:opacity-40 ${selected?.id === v.id ? "booking-continue border-transparent" : "border-line"}`}>{clothingVariant(v)?.size}</button>)}</div></fieldset>}
                   <p className="text-sm text-muted">{deliveryLabel(p)}</p>
                   {(merchandising.descriptions[p.id] || p.size) && <p className="text-sm text-muted">{[merchandising.descriptions[p.id], p.size].filter(Boolean).join(" · ")}</p>}
-                  <p className="mt-auto pt-1 text-sm">{p.regularCents !== null && <del className="mr-2 text-muted"><span className="sr-only">Regular price </span>{money(p.regularCents)}</del>}<span className="font-semibold tabular-nums">{money(p.priceCents)}</span> · <span className="text-muted">{p.regularCents !== null ? "Pickup special · " : ""}{needsSize ? "Choose a size" : p.stock.label}</span></p>
-                  {needsSize ? <button type="button" disabled className="min-h-11 self-start rounded-xl border border-line px-4 text-sm text-muted">Select a size first</button> : (p.stock.canBuy || bag[p.id]) && (bag[p.id] ? (
+                  <p className="mt-auto pt-1 text-sm">{!needsSize && p.regularCents !== null && <del className="mr-2 text-muted"><span className="sr-only">Regular price </span>{money(p.regularCents)}</del>}<span className="font-semibold tabular-nums">{needsSize && low !== high ? `${money(low)} – ${money(high)}` : money(p.priceCents)}</span> · <span className="text-muted">{!needsSize && p.regularCents !== null ? "Pickup special · " : ""}{needsSize ? "Choose options" : p.stock.label}</span></p>
+                  {needsSize ? <button type="button" disabled className="min-h-11 self-start rounded-xl border border-line px-4 text-sm text-muted">Select options first</button> : (p.stock.canBuy || bag[p.id]) && (bag[p.id] ? (
                     <div className="flex items-center gap-2">
                       <button type="button" onClick={() => set(p.id, bag[p.id] - 1, p.available)} aria-label={`One fewer ${p.name}`} className="size-11 rounded-lg border border-line">−</button>
                       <span aria-live="polite" className="w-6 text-center tabular-nums">{bag[p.id]}</span>
-                      <button type="button" onClick={() => set(p.id, bag[p.id] + 1, p.available)} disabled={bag[p.id] >= Math.min(MAX_QTY, Math.floor(p.available))} aria-label={`One more ${p.name}`} className="size-11 rounded-lg border border-line disabled:opacity-50">+</button>
+                      <button type="button" onClick={() => set(p.id, bag[p.id] + 1, p.available)} disabled={!p.stock.canBuy || bag[p.id] >= Math.min(MAX_QTY, Math.floor(p.available))} aria-label={`One more ${p.name}`} className="size-11 rounded-lg border border-line disabled:opacity-50">+</button>
                     </div>
                   ) : (
                     <button type="button" onClick={() => set(p.id, 1, p.available)} aria-label={`Add ${p.name} to bag`} className="booking-continue min-h-11 self-start rounded-xl px-4 text-sm font-semibold">Add to bag</button>
