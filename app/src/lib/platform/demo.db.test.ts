@@ -47,6 +47,9 @@ describe.skipIf(!url)("demo salon", () => {
       expect(Number(mix.no_shows)).toBeGreaterThan(0);
       expect(Number(mix.online)).toBeGreaterThan(20);
       expect(Number(mix.owners)).toBeGreaterThan(10);
+      // Completed sample visits have arrival, start and checkout times, in order.
+      const [times] = await q(`select bool_and(arrived_at is not null and started_at >= arrived_at - interval '1 minute' and checked_out_at > started_at) ok, count(*) n from appointments where business_id = $1 and status = 'completed'`, [b.id]);
+      expect(times.ok).toBe(true);
       for (const t of ["payments", "sale_items", "reviews", "color_formulas", "client_flags", "client_packages", "client_rewards", "shifts", "balances"]) {
         expect(await count(t, b.id), t).toBeGreaterThan(0);
       }
