@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import HqShell from "@/components/hq/HqShell";
 import OpenSalonButton from "@/components/hq/OpenSalonButton";
+import SalonPricing from "@/components/hq/SalonPricing";
 import { audit, requireHq } from "@/lib/hq/auth";
 import { hasRole } from "@/lib/hq/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -36,6 +37,11 @@ export default async function HqSalon({ params }: { params: Promise<{ id: string
   ]);
   const { data: sessions } = await db.from("support_sessions").select("id,reason,started_at,expires_at,ended_at,hq_staff(name,email)").eq("business_id", id).order("started_at", { ascending: false }).limit(10);
   const canOpen = hasRole(staff.roles, ["support"]);
+  const [{ data: tiers }, { data: acct }, { data: special }] = await Promise.all([
+    db.from("hv_price_tiers").select("id,name,discount_bp,is_default").order("discount_bp"),
+    db.from("hv_accounts").select("tier_id").eq("business_id", id).maybeSingle(),
+    db.from("hv_salon_prices").select("price_cents,hv_variants(sku,size_label,hv_products(name))").eq("business_id", id),
+  ]);
   await audit(staff, "salon.view", { type: "business", id });
   const card = "rounded-2xl border border-line bg-surface p-4";
   const features = Array.isArray(b.features) ? (b.features as string[]) : Object.entries((b.features ?? {}) as Record<string, boolean>).filter(([, v]) => v).map(([k]) => k);
@@ -60,6 +66,14 @@ export default async function HqSalon({ params }: { params: Promise<{ id: string
           <div className={card}><p className="text-sm text-muted">Failed messages, 14 days</p><p className="mt-1 text-2xl font-semibold tabular-nums">{failed.count ?? 0}</p></div>
           <div className={card}><p className="text-sm text-muted">Setup</p><p className="mt-1 text-lg font-semibold">{onboarding.data?.launched_at ? "Launched" : onboarding.data?.completed_at ? "Finished, not launched" : onboarding.data ? `On step: ${onboarding.data.step}` : "No setup record"}</p><p className="text-xs text-muted">Joined {when(b.created_at)}</p></div>
         </section>
+
+        <SalonPricing
+          businessId={b.id}
+          canEdit={hasRole(staff.roles, ["catalog", "finance", "orders"])}
+          tiers={(tiers ?? []).map((t) => ({ id: t.id as string, name: t.name as string, pct: (t.discount_bp as number) / 100, isDefault: !!t.is_default }))}
+          tierId={(acct?.tier_id as string | null) ?? ""}
+          prices={(special ?? []).map((x) => { const v = x.hv_variants as unknown as { sku: string; size_label: string; hv_products: { name: string } | null } | null; return { sku: v?.sku ?? "", price: ((x.price_cents as number) / 100).toFixed(2), name: [v?.hv_products?.name, v?.size_label].filter(Boolean).join(" ") }; })}
+        />
 
         <section className="space-y-2">
           <h2 className="font-semibold">Support access</h2>
