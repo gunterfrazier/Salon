@@ -27,10 +27,10 @@ export interface QuestionStat {
 
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
 
-export function questionStats(resps: Resp[], vars: { salon?: string; stylist?: string } = {}): QuestionStat[] {
+export function questionStats(resps: Resp[], vars: { salon?: string; stylist?: string } = {}, sections: SectionKey[] = ["salon", "stylist", "overall"]): QuestionStat[] {
   const order: Question[] = [];
   const seen = new Set<string>();
-  for (const r of resps) for (const q of r.questions) if (!seen.has(q.key) && q.section !== "app") { seen.add(q.key); order.push(q); }
+  for (const r of resps) for (const q of r.questions) if (!seen.has(q.key) && sections.includes(q.section)) { seen.add(q.key); order.push(q); }
   const sectionRank = (s: SectionKey) => SECTIONS.findIndex((x) => x.key === s);
   order.sort((a, b) => sectionRank(a.section) - sectionRank(b.section));
   return order.map((q) => {

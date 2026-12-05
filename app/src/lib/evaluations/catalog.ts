@@ -4,7 +4,7 @@
  * or a benchmark, and cleaning what a manager types.
  */
 
-export type MetricUnit = "money" | "count" | "percent" | "minutes";
+export type MetricUnit = "money" | "count" | "percent" | "minutes" | "score";
 
 export interface MetricDef {
   key: string;
@@ -31,6 +31,9 @@ export const EVAL_METRICS = [
   { key: "on_time_start", label: "Started on time", unit: "percent", better: "higher", help: "Visits started within 5 minutes of the appointment" },
   { key: "materials_pct", label: "Materials cost", unit: "percent", better: "lower", help: "Color and product used, out of service revenue" },
   { key: "margin", label: "Margin after labor and materials", unit: "percent", better: "higher", help: "What's left of service revenue" },
+  { key: "client_survey_score", label: "Client survey score", unit: "score", better: "higher", help: "Clients' overall rating of their stylist, 1–5" },
+  { key: "client_book_again", label: "Clients who'd book again", unit: "percent", better: "higher", help: "Survey: would definitely or probably book with them again" },
+  { key: "client_surveys", label: "Client surveys finished", unit: "count", better: "higher", perStylist: true, help: "Surveys clients finished about their visits" },
 ] as const satisfies readonly MetricDef[];
 
 export type MetricKey = (typeof EVAL_METRICS)[number]["key"];
@@ -92,7 +95,7 @@ export const DEFAULT_TEMPLATES: TemplateInput[] = [
     kind: "new_hire",
     periodDays: 90,
     compare: { salon: true, goal: true, benchmark: false },
-    metrics: ["completed_visits", "average_ticket", "rebook_rate", "new_clients", "chair_vs_booked", "on_time_start"].map((k) => m(k as MetricKey)),
+    metrics: ["completed_visits", "average_ticket", "rebook_rate", "new_clients", "chair_vs_booked", "on_time_start", "client_survey_score"].map((k) => m(k as MetricKey)),
     ratings: [
       r("Technical skill", "Cuts, color and finishing to salon standard"),
       r("Client care", "Consultation, comfort and follow-through"),
@@ -108,7 +111,7 @@ export const DEFAULT_TEMPLATES: TemplateInput[] = [
     kind: "annual",
     periodDays: 365,
     compare: { salon: true, goal: true, benchmark: true },
-    metrics: ["service_sales", "completed_visits", "average_ticket", "retail_sales", "rebook_rate", "new_clients", "no_show_rate", "utilization", "chair_vs_booked"].map((k) => m(k as MetricKey)),
+    metrics: ["service_sales", "completed_visits", "average_ticket", "retail_sales", "rebook_rate", "new_clients", "no_show_rate", "utilization", "chair_vs_booked", "client_survey_score", "client_book_again"].map((k) => m(k as MetricKey)),
     ratings: [
       r("Technical skill", "Quality and consistency of the work"),
       r("Client care and consultation", "Understands what clients want and delivers it"),
@@ -124,7 +127,7 @@ export const DEFAULT_TEMPLATES: TemplateInput[] = [
     kind: "merit",
     periodDays: 365,
     compare: { salon: true, goal: true, benchmark: true },
-    metrics: ["service_sales", "average_ticket", "rebook_rate", "retail_sales", "utilization", "margin"].map((k) => m(k as MetricKey)),
+    metrics: ["service_sales", "average_ticket", "rebook_rate", "retail_sales", "utilization", "margin", "client_survey_score", "client_book_again"].map((k) => m(k as MetricKey)),
     ratings: [
       r("Overall performance", "Results across the year"),
       r("Client loyalty", "Keeps and grows a returning book"),
@@ -141,7 +144,7 @@ export type Verdict = "ahead" | "even" | "behind";
 /** How a stylist's number stands against another (honoring whether lower is better). */
 export function verdict(def: Pick<MetricDef, "better" | "unit">, mine: number | null | undefined, other: number | null | undefined): Verdict | null {
   if (mine === null || mine === undefined || other === null || other === undefined) return null;
-  const close = def.unit === "money" ? Math.max(100, Math.abs(other) * 0.02) : def.unit === "count" ? 0.5 : def.unit === "minutes" ? 1 : 1;
+  const close = def.unit === "money" ? Math.max(100, Math.abs(other) * 0.02) : def.unit === "count" ? 0.5 : def.unit === "score" ? 0.1 : 1;
   if (Math.abs(mine - other) < close) return "even";
   const better = def.better === "higher" ? mine > other : mine < other;
   return better ? "ahead" : "behind";
@@ -158,6 +161,7 @@ export function fmtMetric(unit: MetricUnit, v: number | null | undefined): strin
   if (unit === "money") return "$" + Math.round(v / 100).toLocaleString("en-US");
   if (unit === "percent") return `${Math.round(v * 10) / 10}%`;
   if (unit === "minutes") return `${v > 0 ? "+" : ""}${Math.round(v)} min`;
+  if (unit === "score") return `${Math.round(v * 10) / 10} / 5`;
   return Math.round(v * 10) / 10 + "";
 }
 
@@ -171,6 +175,7 @@ export function parseTarget(unit: MetricUnit, raw: string | number | null | unde
   if (unit === "money") return n < 0 ? "invalid" : Math.round(n * 100);
   if (unit === "percent") return n < 0 || n > 100 ? "invalid" : n;
   if (unit === "count") return n < 0 ? "invalid" : n;
+  if (unit === "score") return n < 1 || n > 5 ? "invalid" : n;
   return n;
 }
 
