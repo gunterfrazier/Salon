@@ -28,7 +28,7 @@ export default async function SurveyPage({ params }: { params: Promise<{ token: 
       <main className="mx-auto max-w-lg px-4 py-8">
         <p className="text-center text-sm text-muted">{biz?.name ?? v.salon}</p>
         {r.status === "completed" ? (
-          <Done reward={v.reward} reviewToken={v.reviewToken} />
+          <Done reward={(r.reward as { label?: string; code?: string } | null) ?? null} reviewToken={v.reviewToken} />
         ) : closed ? (
           <p className="mt-8 rounded-2xl border border-line bg-surface p-5 text-center">This survey has closed. Thank you for visiting!</p>
         ) : (
@@ -40,11 +40,12 @@ export default async function SurveyPage({ params }: { params: Promise<{ token: 
   );
 }
 
-function Done({ reward, reviewToken }: { reward: string; reviewToken: string | null }) {
+function Done({ reward, reviewToken }: { reward: { label?: string; code?: string } | null; reviewToken: string | null }) {
   return (
     <section className="mt-8 space-y-4 rounded-2xl border border-line bg-surface p-5 text-center">
       <h1 className="font-display text-3xl">Thank you!</h1>
-      <p>Your answers are in.{reward ? ` Your thank-you, ${reward}, is saved to your account at the salon.` : ""}</p>
+      <p>Your answers are in.{reward?.label ? ` Your thank-you, ${reward.label}, is saved to your account at the salon.` : ""}</p>
+      {reward?.code && <p>Gift card code: <span className="font-mono text-lg font-semibold tracking-wider">{reward.code}</span></p>}
       {reviewToken && <p className="text-sm text-muted">Want to share a public review too? <a className="font-semibold text-foreground underline" href={`/r/${reviewToken}`}>Rate your visit</a></p>}
     </section>
   );
