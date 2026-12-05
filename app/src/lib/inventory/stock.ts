@@ -1,7 +1,7 @@
 import catalog from "../../../seed/color-catalog.json";
 
 export type Unit = "oz" | "ml" | "g" | "each";
-export type Vendor = "saloncentric" | "cosmoprof" | "other";
+export type Vendor = "saloncentric" | "cosmoprof" | "hairvana" | "other";
 
 export const CATALOG_TYPES = { professional: "Professional stock", retail: "Retail", merchandise: "Merchandise" } as const;
 export type CatalogType = keyof typeof CATALOG_TYPES;
@@ -47,7 +47,7 @@ export function salesProductLabel(product: Product): string {
   return [`${lineTitle(product)} ${product.name}`, product.variantLabel].filter(Boolean).join(" · ");
 }
 
-export const VENDOR_LABEL: Record<Vendor, string> = { saloncentric: "SalonCentric", cosmoprof: "CosmoProf", other: "Other" };
+export const VENDOR_LABEL: Record<Vendor, string> = { saloncentric: "SalonCentric", cosmoprof: "CosmoProf", hairvana: "Hairvana", other: "Other" };
 
 /** Rounds container counts for display: 1.5, 0.25, 3. */
 export const qty = (n: number) => String(Math.round(n * 100) / 100);

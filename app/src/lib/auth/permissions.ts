@@ -150,6 +150,7 @@ export const NAV: { href: string; label: string; need?: Permission | Permission[
   { href: "/app/locations", label: "Locations", need: "team.manage" },
   { href: "/app/approvals", label: "Approvals", need: "approvals.decide" },
   { href: "/app/activity", label: "Activity log", need: "team.manage" },
+  { href: "/app/supplies", label: "Supplies", need: "inventory.order" },
   { href: "/app/pay", label: "Pay" },
   { href: "/app/evaluations", label: "Evaluations" },
   { href: "/app/feedback", label: "Client feedback" },

@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import HqShell from "@/components/hq/HqShell";
+import { requireHq } from "@/lib/hq/auth";
+import { hasRole } from "@/lib/hq/roles";
+import { fmt, margin } from "@/lib/hairvana/catalog";
+import { nextSteps, orderStatus } from "@/lib/hairvana/orders";
+import { createAdminClient } from "@/lib/supabase/admin";
+import HqOrderActions from "./HqOrderActions";
+
+export const metadata = { title: "Order" };
+export const dynamic = "force-dynamic";
+
+const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+export default async function HqOrder({ params }: { params: Promise<{ id: string }> }) {
+  const staff = await requireHq(["orders", "warehouse", "finance"]);
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const db = createAdminClient();
+  const { data: o } = await db.from("hv_orders").select("*,businesses(id,name,phone),hv_order_lines(sku,name,qty,unit_cents,line_cents,taxable,cost_cents,upc),hv_order_events(kind,note,by_name,at)").eq("id", id).maybeSingle();
+  if (!o) notFound();
+  const lines = o.hv_order_lines as { sku: string; name: string; qty: number; unit_cents: number; line_cents: number; taxable: boolean; cost_cents: number | null; upc: string | null }[];
+  const events = [...(o.hv_order_events as { kind: string; note: string; by_name: string; at: string }[])].sort((a, b) => a.at.localeCompare(b.at));
+  const b = o.businesses as { id: string; name: string; phone: string | null } | null;
+  const to = o.ship_to as Record<string, string> | null;
+  const seesCost = hasRole(staff.roles, ["finance", "catalog"], "view");
+  const cost = lines.reduce((a, l) => a + (l.cost_cents ?? 0) * l.qty, 0);
+  const canMove = hasRole(staff.roles, ["orders", "warehouse"]);
+  const canPay = hasRole(staff.roles, ["orders", "finance"]);
+  return (
+    <HqShell staff={staff} current="/hq/orders">
+      <main className="mx-auto grid max-w-6xl gap-5 px-4 py-6 lg:grid-cols-[1fr_20rem]">
+        <div className="min-w-0 space-y-4">
+          <nav className="print:hidden"><Link href="/hq/orders" className="text-sm font-semibold underline">Orders</Link></nav>
+          <header>
+            <h1 className="text-2xl font-semibold">Order #{o.number}</h1>
+            <p className="text-sm text-muted">{b?.name} · placed {when(o.created_at)} by {o.placed_by_name} · <strong className="text-foreground">{orderStatus(o.status).hq}</strong></p>
+          </header>
+          {o.salon_note && <p className="rounded-xl border border-line bg-surface p-3 text-sm"><strong>Salon note:</strong> {o.salon_note}</p>}
+          <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
+            <table className="w-full min-w-[32rem] text-sm">
+              <thead className="text-left text-xs text-muted"><tr className="border-b border-line"><th className="p-2.5 font-medium">Item</th><th className="p-2.5 text-right font-medium">Qty</th><th className="p-2.5 text-right font-medium">Each</th><th className="p-2.5 text-right font-medium">Total</th>{seesCost && <th className="p-2.5 text-right font-medium">Margin</th>}</tr></thead>
+              <tbody>{lines.map((l) => <tr key={l.sku} className="border-b border-line"><td className="p-2.5">{l.name}<span className="block font-mono text-xs text-muted">{l.sku}{l.upc ? ` · ${l.upc}` : ""}{l.taxable ? "" : " · resale, no tax"}</span></td><td className="p-2.5 text-right text-base font-semibold tabular-nums">{l.qty}</td><td className="p-2.5 text-right tabular-nums">{fmt(l.unit_cents)}</td><td className="p-2.5 text-right tabular-nums">{fmt(l.line_cents)}</td>{seesCost && <td className="p-2.5 text-right text-xs tabular-nums">{margin(l.cost_cents, l.unit_cents) ?? "—"}%</td>}</tr>)}</tbody>
+              <tfoot>
+                <tr><td colSpan={3} className="p-2.5 text-right">Subtotal</td><td className="p-2.5 text-right tabular-nums">{fmt(o.subtotal_cents)}</td>{seesCost && <td className="p-2.5 text-right text-xs tabular-nums">{margin(cost, o.subtotal_cents) ?? "—"}%</td>}</tr>
+                <tr><td colSpan={3} className="p-2.5 text-right">Shipping</td><td className="p-2.5 text-right tabular-nums">{fmt(o.shipping_cents)}</td></tr>
+                <tr><td colSpan={3} className="p-2.5 text-right">Tax</td><td className="p-2.5 text-right tabular-nums">{fmt(o.tax_cents)}</td></tr>
+                <tr className="font-semibold"><td colSpan={3} className="p-2.5 text-right">Total</td><td className="p-2.5 text-right tabular-nums">{fmt(o.total_cents)}</td></tr>
+              </tfoot>
+            </table>
+          </div>
+          <ol className="space-y-1 text-xs text-muted">{events.map((e, i) => <li key={i}>{when(e.at)} · {e.note || e.kind}{e.by_name ? ` · ${e.by_name}` : ""}</li>)}</ol>
+        </div>
+        <aside className="space-y-3 text-sm">
+          <HqOrderActions id={o.id} steps={canMove ? nextSteps(o.status, o.fulfillment) : []} fulfillment={o.fulfillment} canPay={canPay} paymentMethod={o.payment_method} paymentStatus={o.payment_status} note={o.hq_note} />
+          <section className="space-y-1 rounded-2xl border border-line bg-surface p-3">
+            <h2 className="font-semibold">{o.fulfillment === "pickup" ? "Pickup" : o.fulfillment === "delivery" ? "Local delivery to" : "Ship to"}</h2>
+            {to ? <p>{[to.name, to.line1, to.line2, `${to.city}, ${to.state} ${to.postal_code}`].filter(Boolean).map((x) => <span key={x} className="block">{x}</span>)}</p> : <p className="text-muted">Salon picks up.</p>}
+            {o.tracking && <p className="pt-1">Tracking: <strong>{o.carrier ? `${o.carrier.toUpperCase()} ` : ""}{o.tracking}</strong></p>}
+          </section>
+          <section className="space-y-1 rounded-2xl border border-line bg-surface p-3">
+            <h2 className="font-semibold">Payment</h2>
+            <p>{o.payment_method === "terms" ? `On account${o.due_on ? `, due ${o.due_on}` : ""}` : "Card or bank (Stripe)"} · {o.payment_status}</p>
+          </section>
+          <section className="space-y-1 rounded-2xl border border-line bg-surface p-3">
+            <h2 className="font-semibold">{b?.name}</h2>
+            <p className="text-muted">{o.placed_by_name}{o.placed_by_email ? <> · <a className="underline" href={`mailto:${o.placed_by_email}`}>{o.placed_by_email}</a></> : null}{b?.phone ? <> · <a className="underline" href={`tel:${b.phone}`}>{b.phone}</a></> : null}</p>
+            {b && <Link href={`/hq/salons/${b.id}`} className="font-semibold underline">Salon details</Link>}
+          </section>
+        </aside>
+      </main>
+    </HqShell>
+  );
+}
