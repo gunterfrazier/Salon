@@ -3,7 +3,7 @@
  * Words used by the site itself (or likely to be) can't be a salon's address.
  */
 export const RESERVED_SLUGS = new Set([
-  "admin", "api", "app", "apps", "auth", "book", "booking", "brand", "demo", "dev", "f", "o", "r", "s", "tv", "w",
+  "admin", "api", "app", "apps", "auth", "book", "booking", "brand", "demo", "dev", "f", "o", "q", "r", "s", "tv", "w", "survey", "surveys",
   "find", "join", "signup", "signin", "login", "logout", "me", "settings", "new",
   "privacy", "terms", "texting", "help", "support", "about", "pricing", "blog", "contact",
   "favicon", "manifest", "robots", "sitemap", "sw", "static", "assets", "public", "www", "mail",

@@ -33,6 +33,7 @@ export interface Business {
   /** This salon's own feature choices (null: never chosen). */
   features?: Record<string, boolean> | null;
   setup_profile?: "solo" | "team" | "multi" | null;
+  survey_settings?: unknown;
 }
 
 /**
@@ -54,7 +55,7 @@ export const getContext = cache(async function getContext() {
   }
 
   const [{ data: business, error }, { data: staff }] = await Promise.all([
-    supabase.from("businesses").select("id,name,timezone,business_hours,policy_settings,pricing_rules,payment_methods,booking_settings,holidays,notification_settings,role_permissions,kind,group_id,features,setup_profile").eq("id", businessId).single(),
+    supabase.from("businesses").select("id,name,timezone,business_hours,policy_settings,pricing_rules,payment_methods,booking_settings,holidays,notification_settings,role_permissions,kind,group_id,features,setup_profile,survey_settings").eq("id", businessId).single(),
     supabase.from("staff").select("id,display_name,role,permissions").eq("business_id", businessId).eq("auth_user_id", user.id).single(),
   ]);
   if (error || !business || !staff) throw new Error(`Couldn't load salon: ${error?.message ?? "missing staff record"}`);

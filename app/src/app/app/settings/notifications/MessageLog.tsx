@@ -23,6 +23,7 @@ const LABEL: Record<string, string> = {
   holdReleased: "Hold released",
   receipt: "Receipt",
   reviewRequest: "Review request",
+  surveyRequest: "Client survey",
   rebookNudge: "Time to rebook",
   stylistNewBooking: "New booking alert",
   stylistHoldReleased: "Hold released alert",

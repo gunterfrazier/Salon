@@ -24,6 +24,7 @@ export type TemplateKey =
   | "holdReleased"
   | "receipt"
   | "reviewRequest"
+  | "surveyRequest"
   | "rebookNudge"
   | "waitlistOffer"
   | "formRequest"
