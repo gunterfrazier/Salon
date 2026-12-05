@@ -1,6 +1,7 @@
 import type { Report } from "../reports/build";
 import type { CostSummary } from "../metrics/costs";
 import type { TimeSummary } from "../metrics/visit-times";
+import type { QuestionStat } from "../surveys/summary";
 import { EVAL_METRICS, type MetricKey } from "./catalog";
 
 export type MetricValues = Partial<Record<MetricKey, number | null>>;
@@ -8,7 +9,14 @@ export type MetricValues = Partial<Record<MetricKey, number | null>>;
 const pct = (x: number | null | undefined) => (x === null || x === undefined ? null : Math.round(x * 1000) / 10);
 
 /** Every evaluation number from the shared report, time-in-chair and cost summaries (percent as 0–100). */
-export function metricValues(r: Report, t: TimeSummary, c: CostSummary): MetricValues {
+/** The stylist-section survey numbers for a set of finished surveys. */
+export interface SurveyNumbers {
+  count: number;
+  score: number | null;
+  again: number | null;
+}
+
+export function metricValues(r: Report, t: TimeSummary, c: CostSummary, sv: SurveyNumbers = { count: 0, score: null, again: null }): MetricValues {
   const done = r.appointments.completed;
   return {
     service_sales: r.money.serviceSales,
@@ -25,6 +33,9 @@ export function metricValues(r: Report, t: TimeSummary, c: CostSummary): MetricV
     on_time_start: t.startedOnTime,
     materials_pct: c.materialsPct,
     margin: c.margin,
+    client_survey_score: sv.score,
+    client_book_again: sv.again,
+    client_surveys: sv.count,
   };
 }
 
@@ -39,9 +50,16 @@ export function salonAverage(salon: MetricValues, stylists: number): MetricValue
   return out;
 }
 
+/** What clients said about this stylist in the period (no client names). */
+export interface Feedback {
+  stats: QuestionStat[];
+  comments: string[];
+}
+
 export interface Results {
   mine: MetricValues;
   salon: MetricValues;
   stylists: number;
   at: string;
+  feedback?: Feedback;
 }

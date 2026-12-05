@@ -49,3 +49,15 @@ describe("filling one in", () => {
     expect(cleanEvaluation({ title: "x", periodFrom: "2026-01-01", periodTo: "2026-02-01", meritPct: "200" }, true)).toMatchObject({ ok: false });
   });
 });
+
+describe("client survey measures", () => {
+  it("are on the annual and merit templates and read 1–5 scores", () => {
+    expect(DEFAULT_TEMPLATES[1].metrics.map((m) => m.key)).toContain("client_survey_score");
+    expect(DEFAULT_TEMPLATES[2].metrics.map((m) => m.key)).toContain("client_book_again");
+    expect(parseTarget("score", "4.5")).toBe(4.5);
+    expect(parseTarget("score", "6")).toBe("invalid");
+    expect(fmtMetric("score", 4.36)).toBe("4.4 / 5");
+    expect(verdict(metricDef("client_survey_score")!, 4.6, 4.2)).toBe("ahead");
+    expect(salonAverage({ client_surveys: 30, client_survey_score: 4.5 }, 3)).toMatchObject({ client_surveys: 10, client_survey_score: 4.5 });
+  });
+});

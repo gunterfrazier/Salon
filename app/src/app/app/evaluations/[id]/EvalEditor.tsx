@@ -10,7 +10,7 @@ import Numbers from "./Numbers";
 const field = "mt-1 w-full rounded-xl border border-line bg-background px-3 py-2";
 
 /** The manager's draft: personal goals, ratings with notes, write-ups, merit, then sign. */
-export default function EvalEditor({ id, merit, initial, mine, salon }: { id: string; merit: boolean; initial: EvaluationInput & { meritPct: string }; mine: MetricValues; salon: MetricValues }) {
+export default function EvalEditor({ id, merit, initial, mine, salon, children }: { id: string; merit: boolean; initial: EvaluationInput & { meritPct: string }; mine: MetricValues; salon: MetricValues; children?: React.ReactNode }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const targets = useRef(new Map<string, string>());
@@ -67,6 +67,7 @@ export default function EvalEditor({ id, merit, initial, mine, salon }: { id: st
 
       <Numbers metrics={v.metrics} compare={v.compare} mine={mine} salon={salon} onGoal={(key, f, text) => targets.current.set(`${key}:${f}`, text)} />
       {v.metrics.length > 0 && <p className="-mt-3 text-xs text-muted">Goals start from the template; change them here to set personal goals for {initial.title.split(": ").pop()}.</p>}
+      {children}
 
       {v.ratings.length > 0 && (
         <section className="space-y-2">

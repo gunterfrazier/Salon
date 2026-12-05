@@ -8,6 +8,7 @@ import { evaluationResults } from "@/lib/evaluations/load";
 import type { Results } from "@/lib/evaluations/values";
 import EvalEditor from "./EvalEditor";
 import { ManagerActions, PrintButton, StylistSign } from "./EvalActions";
+import ClientFeedback from "./ClientFeedback";
 import Numbers from "./Numbers";
 
 export const metadata = { title: "Evaluation" };
@@ -53,10 +54,13 @@ export default async function EvaluationPage({ params }: { params: Promise<{ id:
             initial={{ title: e.title, periodFrom: e.period_from, periodTo: e.period_to, compare, metrics, ratings, strengths: e.strengths, improvements: e.improvements, nextGoals: e.next_goals, meritPct: e.merit_pct === null ? "" : String(Number(e.merit_pct)) }}
             mine={results.mine}
             salon={results.salon}
-          />
+          >
+            <ClientFeedback feedback={results.feedback} />
+          </EvalEditor>
         ) : (
           <>
             <Numbers metrics={metrics} compare={compare} mine={results.mine} salon={results.salon} />
+            <ClientFeedback feedback={results.feedback} />
             {e.results && <p className="text-xs text-muted">Numbers as of {fmtWhen((e.results as Results).at, tz)}, when the evaluation was signed.</p>}
 
             {ratings.length > 0 && (

@@ -94,7 +94,7 @@ function Editor({ t, close }: { t: T; close: () => void }) {
 
       <section className="space-y-2">
         <h2 className="font-semibold">Numbers</h2>
-        <p className="text-xs text-muted">Money in dollars, rates as percents (70 = 70%), time over booked in minutes.</p>
+        <p className="text-xs text-muted">Money in dollars, rates as percents (70 = 70%), time over booked in minutes, survey scores 1–5.</p>
         <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
           {EVAL_METRICS.map((d) => (
             <li key={d.key} className="flex flex-wrap items-center gap-3 p-2.5 text-sm">
