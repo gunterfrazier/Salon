@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { audit, hqActor } from "@/lib/hq/auth";
 import { money } from "@/lib/hairvana/catalog";
-import { nextSteps, orderStatus } from "@/lib/hairvana/orders";
+import { cleanAddress, nextSteps, orderStatus } from "@/lib/hairvana/orders";
 import { orderEvent } from "@/lib/hairvana/server";
 import { configuredSender } from "@/lib/notify/provider";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -34,8 +34,16 @@ export async function advanceOrder(id: string, to: string, extra: { carrier?: st
   if (to === "cancelled") patch.cancelled_at = now;
   const { data: moved } = await db.from("hv_orders").update(patch).eq("id", id).eq("status", o.status).select("id");
   if (!moved?.length) return { ok: false, error: "Someone else just changed this order. Reload it." };
+  // The stock leaves the warehouse when the order goes out (oldest-expiring lots first).
+  let shortNote = "";
+  if (["shipped", "ready_for_pickup", "delivered"].includes(to)) {
+    const { data: short } = await db.rpc("hv_take_order_stock", { p_order: id, p_by: me.name });
+    const list = (short ?? []) as { sku: string; short: number }[];
+    if (list.length) shortNote = ` Warehouse stock was short: ${list.map((x) => `${x.sku} by ${x.short}`).join(", ")}. Fix the counts under Warehouse.`;
+  }
   const label = orderStatus(to).hq;
   await orderEvent(db, id, to, extra.note?.trim() || (to === "shipped" && patch.tracking ? `Shipped${patch.carrier ? ` by ${String(patch.carrier).toUpperCase()}` : ""}, tracking ${patch.tracking}.` : `${label}.`), me.name);
+  if (shortNote) await orderEvent(db, id, "stock_short", shortNote.trim(), me.name);
   await audit(me, "order.status", { type: "hv_order", id }, { to });
   if (to === "shipped") await tellSalon(o, "on the way", `Your order shipped${patch.tracking ? `. Tracking: ${patch.carrier ? `${String(patch.carrier).toUpperCase()} ` : ""}${patch.tracking}` : "."}`);
   if (to === "ready_for_pickup") await tellSalon(o, "ready for pickup", "Your order is packed and ready to pick up.");
@@ -68,12 +76,15 @@ export async function saveOrderNote(id: string, note: string): Promise<Result> {
   return { ok: true };
 }
 
-export async function saveSupplySettings(v: { freeShipOver: string; flatShip: string; delivery: string; pickupAddress: string; pickupHours: string; orderEmail: string }): Promise<Result> {
+export async function saveSupplySettings(v: { freeShipOver: string; flatShip: string; delivery: string; pickupAddress: string; pickupHours: string; orderEmail: string; shipFrom?: Record<string, string>; boxOz?: string }): Promise<Result> {
   const me = await hqActor(["orders", "finance"]);
   if (!me) return NOPE;
   const a = money(v.freeShipOver), b = money(v.flatShip), c = money(v.delivery);
   if (a === "invalid" || b === "invalid" || c === "invalid") return { ok: false, error: "Check the dollar amounts." };
-  const row = { free_ship_over_cents: a ?? 0, flat_ship_cents: b ?? 0, delivery_cents: c ?? 0, pickup_address: v.pickupAddress.trim().slice(0, 300), pickup_hours: v.pickupHours.trim().slice(0, 200), order_email: v.orderEmail.trim().slice(0, 200), updated_at: new Date().toISOString() };
+  const from = v.shipFrom && v.shipFrom.line1 ? cleanAddress(v.shipFrom) : null;
+  if (v.shipFrom?.line1 && !from) return { ok: false, error: "Check the ship-from address (street, city, 2-letter state, ZIP)." };
+  const box = Math.round(Number(v.boxOz ?? 8));
+  const row = { ship_from: from ? { ...from, phone: (v.shipFrom?.phone ?? "").trim().slice(0, 20) } : null, box_oz: Number.isFinite(box) && box >= 0 ? box : 8, free_ship_over_cents: a ?? 0, flat_ship_cents: b ?? 0, delivery_cents: c ?? 0, pickup_address: v.pickupAddress.trim().slice(0, 300), pickup_hours: v.pickupHours.trim().slice(0, 200), order_email: v.orderEmail.trim().slice(0, 200), updated_at: new Date().toISOString() };
   await createAdminClient().from("hv_settings").upsert({ id: true, ...row });
   await audit(me, "orders.settings", null, row);
   revalidatePath("/hq/orders/settings");
