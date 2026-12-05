@@ -14,7 +14,7 @@ function ownerMessage(a: App, slug: string) {
   return `Hi ${a.owner_name.split(" ")[0]}, ${a.salon_name} is approved on Chairvana! Sign in at https://chairvana.app/app/login with ${a.email} (tap "Email me a sign-in link", then set a password in Account). Your booking page: https://chairvana.app/s/${slug}. Start with Salon (address, about), Services (prices) and Team.`;
 }
 
-export default function AdminView({ applications, salons, mySalon, children }: { applications: App[]; salons: Salon[]; mySalon: string; children?: React.ReactNode }) {
+export default function AdminView({ applications, salons, mySalon, children, title = "Platform", detailBase }: { applications: App[]; salons: Salon[]; mySalon: string; children?: React.ReactNode; title?: string; detailBase?: string }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string; share?: string } | null>(null);
   const [pending, start] = useTransition();
   const waiting = applications.filter((a) => a.status === "pending");
@@ -23,7 +23,7 @@ export default function AdminView({ applications, salons, mySalon, children }: {
   return (
     <main className="mx-auto max-w-4xl space-y-4 px-4 py-4">
       <div>
-        <h1 className="text-2xl font-semibold">Platform</h1>
+        <h1 className="text-2xl font-semibold">{title}</h1>
         <p className="text-sm text-muted">Salon requests and every salon on Chairvana. Public request form: <Link className="underline" href="/join">chairvana.app/join</Link></p>
       </div>
       {msg && (
@@ -87,7 +87,7 @@ export default function AdminView({ applications, salons, mySalon, children }: {
           {salons.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
               <span>
-                <Link href={`/s/${s.slug}`} className="font-medium underline">{s.name}</Link>
+                <Link href={detailBase ? `${detailBase}/${s.id}` : `/s/${s.slug}`} className="font-medium underline">{s.name}</Link>
                 <span className="text-muted"> · {s.place || "no address"}{!s.located ? " · not on the map" : ""}{!s.listed ? " · hidden from search" : ""}</span>
                 {s.demo && <span className="ml-2 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-semibold">Demo data</span>}
               </span>

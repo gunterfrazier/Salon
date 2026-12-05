@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { hqHost } from "@/lib/hq/roles";
 import { shortSlug } from "@/lib/short-links";
 import { supabasePublicKeyOrNull, supabaseUrlOrNull } from "@/lib/supabase/env";
 
@@ -13,10 +14,27 @@ const PUBLIC = [/^\/api\/stripe\/store$/, /^\/app\/login(\/|$)/, /^\/auth\//, /^
  * Keeps the Supabase session cookie fresh and sends signed-out visitors to
  * /app/login. Pages still check the user themselves; this is the first gate.
  */
+/** HQ pages anyone can open (sign-in, password setup, the app manifest). */
+const HQ_PUBLIC = [/^\/hq\/login$/, /^\/hq\/setup\//, /^\/hq\/manifest\.webmanifest$/];
+
 export async function middleware(request: NextRequest) {
   const url = supabaseUrlOrNull();
   const key = supabasePublicKeyOrNull();
-  const isPublic = PUBLIC.some((p) => p.test(request.nextUrl.pathname)) || shortSlug(request.nextUrl.pathname) !== null;
+  const path = request.nextUrl.pathname;
+  const where = hqHost(request.headers.get("x-forwarded-host") ?? request.headers.get("host"));
+  const isHq = path === "/hq" || path.startsWith("/hq/");
+
+  // Chairvana HQ lives only on hq.chairvana.app: the public site never serves it,
+  // and the HQ address serves nothing else.
+  if (isHq && where === "public") return new NextResponse("Not found", { status: 404 });
+  if (where === "hq" && !isHq && !path.startsWith("/auth/") && !path.startsWith("/api/") && !path.startsWith("/_next/")) {
+    const to = request.nextUrl.clone();
+    to.pathname = "/hq";
+    to.search = "";
+    return NextResponse.redirect(to);
+  }
+
+  const isPublic = isHq ? HQ_PUBLIC.some((p) => p.test(path)) : PUBLIC.some((p) => p.test(path)) || shortSlug(path) !== null;
 
   // Before Supabase is configured (local preview), leave pages open.
   if (!url || !key) return NextResponse.next();
@@ -36,7 +54,7 @@ export async function middleware(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims && !isPublic) {
     const to = request.nextUrl.clone();
-    to.pathname = "/app/login";
+    to.pathname = isHq ? "/hq/login" : "/app/login";
     to.search = "";
     return NextResponse.redirect(to);
   }
