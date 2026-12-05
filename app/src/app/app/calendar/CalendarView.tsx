@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ShareSurveyButton from "@/components/ShareSurveyButton";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
@@ -574,7 +575,12 @@ function AppointmentDetails({
         ) : (
           <div className="mt-4 flex items-center justify-between gap-2 rounded-lg bg-background px-3 py-2 text-sm">
             <span className="font-semibold">{STATUS_LABEL[a.status] ?? a.status}</span>
-            {a.status === "completed" && <Link href={`/app/receipt?appointment=${a.id}`} className="underline">Receipt</Link>}
+            {a.status === "completed" && (
+              <span className="flex gap-3">
+                {data.can.surveys && <ShareSurveyButton appointmentId={a.id} className="underline" />}
+                <Link href={`/app/receipt?appointment=${a.id}`} className="underline">Receipt</Link>
+              </span>
+            )}
           </div>
         )}
       </div>

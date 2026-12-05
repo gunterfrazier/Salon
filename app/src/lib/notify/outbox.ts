@@ -111,7 +111,7 @@ export function clientRows(o: {
       audience: "client",
       channel,
       template: o.template,
-      body: channel === "sms" && o.settings.footer && (o.template === "reviewRequest" || o.template === "rebookNudge") ? `${text} ${o.settings.footer}` : text,
+      body: channel === "sms" && o.settings.footer && (o.template === "reviewRequest" || o.template === "surveyRequest" || o.template === "rebookNudge") ? `${text} ${o.settings.footer}` : text,
       to_address: address,
       dedupe_key: o.key,
       send_after: o.sendAfter.toISOString(),

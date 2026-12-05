@@ -35,6 +35,7 @@
     "holdReleased": "Your unpaid hold at {salon} for {date} at {time} was released. Book again: {book_link}",
     "receipt": "Thank you, {first_name}! Your {salon} receipt for {date}:\n{details}",
     "reviewRequest": "Thanks for coming in, {first_name}! How was your visit at {salon}? Tap to rate it: {review_link}",
+    "surveyRequest": "Thanks for visiting {salon}, {first_name}! Would you take a 3-minute survey about your visit? {reward}{survey_link}",
     "rebookNudge": "Hi {first_name}, it's been {weeks} weeks since your last visit at {salon}. Ready for your next one? {book_link}",
     "waitlistOffer": "Hi {first_name}! New availability at {salon} for {services}: {openings}. See times and book: {waitlist_link}",
     "formRequest": "Hi {first_name}, before your {date} visit at {salon}, please fill out: {forms}. It takes a few minutes: {form_link}",

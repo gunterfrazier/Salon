@@ -1,4 +1,5 @@
 import "server-only";
+import { surveySettings } from "../surveys/settings";
 import type { getContext } from "../context";
 import { menu } from "../menu";
 import { cleanFavorites } from "../booking/search";
@@ -153,7 +154,7 @@ export async function loadCalendar(ctx: Ctx, opts: { from: string; view: "day" |
   }));
 
   return {
-    can: { book: ctx.can("booking.manage"), change: ctx.can("booking.change"), override: ctx.can("booking.override"), deposits: ctx.can("deposits.override"), pricing: ctx.can("pricing.adjust"), checkout: ctx.can("checkout"), all },
+    can: { book: ctx.can("booking.manage"), change: ctx.can("booking.change"), override: ctx.can("booking.override"), deposits: ctx.can("deposits.override"), pricing: ctx.can("pricing.adjust"), checkout: ctx.can("checkout"), all, surveys: surveySettings(ctx.business.survey_settings).enabled && (ctx.can("checkout") || ctx.can("booking.manage")) },
     stylists,
     staffNames: Object.fromEntries(staffRows.map((r) => [r.id, r.display_name])),
     viewStaff,

@@ -7,6 +7,7 @@ import { clientRows, receiptDetails, stylistRow, type MessageRow, type ReceiptIn
 import { configuredSender } from "./provider";
 import { contactFor, deliverQueued, loadBusinesses } from "./run";
 import { formsForBooking } from "../forms/server";
+import { rewardLine, surveyForVisit } from "../surveys/server";
 import { reviewTokenFor } from "../reviews/server";
 
 export type AppointmentEvent = "booked_online" | "booked_by_stylist" | "cancelled" | "moved" | "checked_out" | "checked_in" | "deposit_received";
@@ -50,7 +51,7 @@ export async function notifyAppointment(businessId: string, appointmentId: strin
     const when = `${formatDay(wallParts(appt.start, salon.timezone).date, { weekday: "short", month: "short", day: "numeric" })} ${formatTime(appt.start, salon.timezone)}`;
     const now = new Date();
     const rows: MessageRow[] = [];
-    const client = (template: "confirmation" | "depositRequest" | "cancel" | "change" | "receipt" | "reviewRequest" | "formRequest", channels: ("sms" | "email")[] | undefined, key: string, sendAfter = now, extra?: Record<string, string>) =>
+    const client = (template: "confirmation" | "depositRequest" | "cancel" | "change" | "receipt" | "reviewRequest" | "surveyRequest" | "formRequest", channels: ("sms" | "email")[] | undefined, key: string, sendAfter = now, extra?: Record<string, string>) =>
       rows.push(...clientRows({ salon, settings: s, to, appt, template, channels: channels ?? ["sms"], key, sendAfter, extra }));
 
     if (event === "booked_online" || event === "booked_by_stylist") {
@@ -98,7 +99,13 @@ export async function notifyAppointment(businessId: string, appointmentId: strin
 
     if (event === "checked_out") {
       if (receipt && s.client.receipt.enabled) client("receipt", s.client.receipt.channels, `receipt:${a.id}`, now, receiptDetails(receipt));
-      if (s.client.reviewRequest.enabled) {
+      // The salon's survey, when this visit gets one. It replaces the review request (its thank-you page offers the review link).
+      const survey = await surveyForVisit(db, businessId, a.id, "auto", now).catch(() => null);
+      if (survey) {
+        const at = new Date(now.getTime() + survey.settings.afterHours * 3_600_000);
+        const reward = await rewardLine(db, survey.settings).catch(() => "");
+        client("surveyRequest", survey.settings.channels, `survey:${a.id}`, afterQuiet(at, salon.timezone, s.quietHours), { survey_link: `${salon.siteUrl}/q/${survey.token}`, reward: reward ? `${reward} ` : "" });
+      } else if (s.client.reviewRequest.enabled) {
         // Our own review link: happy clients are then invited to post on Google too.
         const token = await reviewTokenFor(db, { id: a.id, business_id: businessId, client_id: a.client_id, staff_id: a.staff_id }, appt.services).catch(() => null);
         const at = new Date(now.getTime() + s.client.reviewRequest.afterHours * 3_600_000);
@@ -219,5 +226,35 @@ export async function notifyWalkinNext(businessId: string, clientId: string, wal
   } catch (e) {
     console.error(`[messages] walkinNext: ${(e as Error).message}`);
     return { sent: false, why: "Couldn't send" };
+  }
+}
+
+/** The front desk texts/emails a visit's survey link now. Sent once per visit. */
+export async function sendSurveyNow(businessId: string, appointmentId: string, token: string, channels: ("sms" | "email")[], reward: string): Promise<{ sent: boolean; why?: string }> {
+  try {
+    const db = createAdminClient();
+    const [b] = await loadBusinesses(db, siteUrl(), businessId);
+    if (!b) return { sent: false, why: "Salon not found." };
+    const { data: a } = await db.from("appointments").select("id,client_id,start_at,clients(first_name,phone,email,sms_opt_in,timezone)").eq("business_id", businessId).eq("id", appointmentId).single();
+    if (!a) return { sent: false, why: "Visit not found." };
+    const c = a.clients as unknown as { first_name: string; phone: string | null; email: string | null; sms_opt_in: boolean; timezone: string | null } | null;
+    const now = new Date();
+    const rows = clientRows({
+      salon: b.salon, settings: b.settings,
+      to: { clientId: a.client_id, firstName: c?.first_name ?? "", phone: c?.phone ?? null, email: c?.email ?? null, smsOptIn: !!c?.sms_opt_in, timezone: c?.timezone ?? null },
+      appt: null, template: "surveyRequest", channels, key: `survey-share:${a.id}`, sendAfter: now,
+      extra: { survey_link: `${b.salon.siteUrl}/q/${token}`, reward: reward ? `${reward} ` : "" },
+    });
+    const queued = rows.filter((r) => r.status === "queued");
+    if (!queued.length) return { sent: false, why: rows.map((r) => r.error).filter(Boolean).join("; ") || "No way to reach this client." };
+    const { data: inserted, error } = await db.from("messages").upsert(rows, { onConflict: "business_id,dedupe_key,channel", ignoreDuplicates: true }).select("id");
+    if (error) throw new Error(error.message);
+    const ids = (inserted ?? []).map((r) => r.id as string);
+    if (!ids.length) return { sent: false, why: "Already sent for this visit." };
+    await deliverQueued(db, configuredSender(), now, new Map([[b.salon.id, b.salon.name]]), ids);
+    return { sent: true };
+  } catch (e) {
+    console.error(`[messages] survey share ${appointmentId}: ${(e as Error).message}`);
+    return { sent: false, why: "Couldn't send it. Try again." };
   }
 }

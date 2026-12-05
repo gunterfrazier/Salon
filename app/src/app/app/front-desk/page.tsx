@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { StaffPageHeader } from "@/components/StaffPageHeader";
+import ShareSurveyButton from "@/components/ShareSurveyButton";
 import { StaffShell } from "@/components/StaffShell";
+import { surveySettings } from "@/lib/surveys/settings";
 import { requirePermission } from "@/lib/context";
 import { calendarStaff } from "@/lib/data/calendar";
 import { unreadCount } from "@/lib/inbox/server";
@@ -37,6 +39,7 @@ export default async function FrontDeskPage({ searchParams }: { searchParams: Pr
   const admin = createAdminClient();
   const canSell = ctx.can("sell");
   const canCheckout = ctx.can("checkout");
+  const surveysOn = surveySettings(ctx.business.survey_settings).enabled;
   const [appts, pos, approvalsWaiting, unread, timeOff, pickups] = await Promise.all([
     staff.length
       ? ctx.supabase.from("appointments").select("id,start_at,end_at,status,staff_id,clients(first_name,last_name),appointment_services(services(name))")
@@ -133,6 +136,7 @@ export default async function FrontDeskPage({ searchParams }: { searchParams: Pr
                         {arrived && <Link href={open(r)} className="staff-primary">{canCheckout ? "Check out" : "Open"}</Link>}
                         {r.status === "pending" && <Link href={open(r)} className={btn}>Review deposit</Link>}
                         {r.status === "completed" && <Link href={`/app/receipt?appointment=${r.id}`} className={btn}>Receipt</Link>}
+                        {r.status === "completed" && surveysOn && <ShareSurveyButton appointmentId={r.id} className={btn} />}
                         {!["completed", "no_show"].includes(r.status) && <Link href={`/app/print/appointment-card?appointment=${r.id}`} className={btn} aria-label={`Appointment card for ${who(r)}`}>Card</Link>}
                         {!arrived && r.status !== "pending" && <Link href={open(r)} className={btn}>Open</Link>}
                       </div>

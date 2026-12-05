@@ -143,6 +143,8 @@ export const PLACEHOLDERS: Record<string, string> = {
   calendar_link: "Link to add the appointment to the client's phone or computer calendar",
   book_link: "Online booking link",
   review_link: "Review page link",
+  survey_link: "Survey: link to the client's survey",
+  reward: "Survey: the thank-you reward, if any (e.g. Get 10% off your next visit.)",
   weeks: "Weeks since last visit",
   openings: "Waitlist: the open times (e.g. Fri, Dec 4 at 10 AM)",
   waitlist_link: "Waitlist: link to all matching times",

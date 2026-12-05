@@ -334,6 +334,7 @@ const SUBJECT: Record<string, string> = {
   holdReleased: "Your hold was released",
   receipt: "Your receipt",
   reviewRequest: "Thanks for coming in",
+  surveyRequest: "A quick survey",
   rebookNudge: "Time for your next visit?",
   waitlistOffer: "Matching appointment times",
   formRequest: "Please fill out before your visit",

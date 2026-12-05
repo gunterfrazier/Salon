@@ -19,6 +19,7 @@ const TEMPLATE_LABEL: Record<TemplateKey, string> = {
   holdReleased: "Unpaid hold released",
   receipt: "Receipt",
   reviewRequest: "Review request",
+  surveyRequest: "Client survey",
   rebookNudge: "Time to rebook",
   waitlistOffer: "Waitlist: a time opened",
   formRequest: "Forms to fill in",

@@ -140,6 +140,7 @@ export const NAV: { href: string; label: string; need?: Permission | Permission[
   { href: "/app/settings/policies", label: "Policies", need: "settings.payments" },
   { href: "/app/settings/notifications", label: "Messages", need: "settings.messages" },
   { href: "/app/settings/forms", label: "Forms", need: "settings.messages" },
+  { href: "/app/settings/surveys", label: "Surveys", need: "settings.messages" },
   { href: "/app/reviews", label: "Reviews", need: "settings.messages" },
   { href: "/app/marketing", label: "Marketing", need: "settings.salon" },
   { href: "/app/screens", label: "Screens", need: "settings.salon" },

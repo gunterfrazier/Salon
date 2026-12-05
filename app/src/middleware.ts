@@ -4,7 +4,7 @@ import { shortSlug } from "@/lib/short-links";
 import { supabasePublicKeyOrNull, supabaseUrlOrNull } from "@/lib/supabase/env";
 
 /** Pages anyone can open without signing in. */
-const PUBLIC = [/^\/api\/stripe\/store$/, /^\/app\/login(\/|$)/, /^\/auth\//, /^\/api\/health$/, /^\/api\/cron\//, /^\/book(\/|$)/, /^\/s\//, /^\/find(\/|$)/, /^\/join(\/|$)/, /^\/demo(\/|$)/, /^\/signup(\/|$)/, /^\/$/, /^\/(privacy|terms|texting)$/, /^\/f\//, /^\/c\//, /^\/o\//, /^\/w\//, /^\/r\//, /^\/tv(\/|$)/, /^\/k$/, /^\/api\/screens\//, /^\/api\/twilio\//, /^\/api\/shopify\/(callback|webhooks)$/];
+const PUBLIC = [/^\/api\/stripe\/store$/, /^\/app\/login(\/|$)/, /^\/auth\//, /^\/api\/health$/, /^\/api\/cron\//, /^\/book(\/|$)/, /^\/s\//, /^\/find(\/|$)/, /^\/join(\/|$)/, /^\/demo(\/|$)/, /^\/signup(\/|$)/, /^\/$/, /^\/(privacy|terms|texting)$/, /^\/f\//, /^\/c\//, /^\/o\//, /^\/w\//, /^\/r\//, /^\/q\//, /^\/q\//, /^\/tv(\/|$)/, /^\/k$/, /^\/api\/screens\//, /^\/api\/twilio\//, /^\/api\/shopify\/(callback|webhooks)$/];
 
 /**
  * Edge middleware (not proxy.ts): the Cloudflare/OpenNext build supports Edge
