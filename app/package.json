@@ -3,17 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "node scripts/migrate.mjs && next build",
+    "dev": "node scripts/prepare-riviera-artwork.mjs && next dev",
+    "build": "node scripts/prepare-riviera-artwork.mjs && node scripts/migrate.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "migrate": "node scripts/migrate.mjs",
-    "build:cf": "opennextjs-cloudflare build",
+    "build:cf": "node scripts/prepare-riviera-artwork.mjs && opennextjs-cloudflare build",
     "deploy:cf": "opennextjs-cloudflare deploy",
     "upload:cf": "opennextjs-cloudflare upload",
-    "preview:cf": "opennextjs-cloudflare build && opennextjs-cloudflare preview"
+    "preview:cf": "node scripts/prepare-riviera-artwork.mjs && opennextjs-cloudflare build && opennextjs-cloudflare preview"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.19",
