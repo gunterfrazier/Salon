@@ -5,6 +5,7 @@ import { getContext } from "@/lib/context";
 import { featureForPath, featureInfo, type Feature } from "@/lib/features/catalog";
 import { isPlatformAdmin } from "@/lib/platform/salons";
 import { membershipsOf } from "@/lib/setup/bootstrap";
+import AnnouncementBanner from "./AnnouncementBanner";
 import { StaffFrame } from "./StaffNavigation";
 
 /**
@@ -36,9 +37,19 @@ export async function StaffShell({ current, feature, canSwitch, accountInContent
   }
   if (isPlatformAdmin(ctx.user.email)) links.push({ href: "/app/admin", label: "Platform" });
   if (ctx.business.kind === "solo" || ctx.staff.role !== "owner") links.push({ href: "/app/join-salon", label: "Join a salon" });
+  links.push({ href: "/app/help", label: "Help" });
+
+  // Notices from Chairvana HQ this person hasn't dismissed.
+  const [{ data: notes }, { data: dismissed }] = await Promise.all([
+    ctx.supabase.from("announcements").select("id,title,body,level").order("starts_at", { ascending: false }).limit(5),
+    ctx.supabase.from("announcement_dismissals").select("announcement_id").eq("user_id", ctx.user.id),
+  ]);
+  const hidden = new Set((dismissed ?? []).map((d) => d.announcement_id as string));
+  const showing = (notes ?? []).filter((n) => !hidden.has(n.id as string)).slice(0, 2);
 
   return (
     <StaffFrame role={ctx.staff.role} links={links} current={current} salon={ctx.business.name} name={ctx.staff.display_name} canSwitch={several} accountInContent={accountInContent}>
+      {showing.map((n) => <AnnouncementBanner key={n.id} id={n.id} title={n.title} body={n.body} level={n.level} />)}
       {turnedOff && (
         <p role="status" className="mx-auto mt-4 max-w-5xl rounded-xl border border-line bg-surface px-4 py-3 text-sm">
           <strong>{featureInfo(turnedOff).label} is turned off.</strong> Your team doesn&apos;t see it. You can still finish anything under way here.{" "}
