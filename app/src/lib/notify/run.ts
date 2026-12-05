@@ -322,6 +322,7 @@ const PUSH_TITLE: Record<string, string> = {
   stylistTest: "Chairvana alerts are on",
   stylistWaitlist: "New on the waitlist",
   stylistReview: "New review",
+  surveyAlert: "Low survey score",
 };
 
 const SUBJECT: Record<string, string> = {

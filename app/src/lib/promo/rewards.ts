@@ -4,7 +4,7 @@ import { earnsCardReward, expiresOn, loyaltySettings, punchCard, referralCode, r
 
 export interface Reward {
   id: string;
-  kind: "loyalty" | "referral" | "welcome";
+  kind: "loyalty" | "referral" | "welcome" | "survey";
   label: string;
   discountKind: "percent" | "amount";
   value: number;

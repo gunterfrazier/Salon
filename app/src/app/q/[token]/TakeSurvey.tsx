@@ -19,6 +19,7 @@ export default function TakeSurvey(p: {
   const [a, setA] = useState<Answers>(p.saved);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [given, setGiven] = useState<{ label: string; code?: string; expiresOn?: string } | null>(null);
   const [busy, start] = useTransition();
   const sec = p.sections[step];
   const qs = p.questions.filter((q) => q.section === sec.key);
@@ -47,6 +48,7 @@ export default function TakeSurvey(p: {
       } else if (last) {
         const r = await submitSurvey(p.token, a);
         if (!r.ok) return setError(r.error);
+        setGiven(r.reward);
         setDone(true);
       } else {
         await saveProgress(p.token, a);
@@ -61,7 +63,13 @@ export default function TakeSurvey(p: {
       <section className="mt-8 space-y-4 rounded-2xl border border-line bg-surface p-5 text-center">
         <h1 className="font-display text-3xl">Thank you{p.firstName ? `, ${p.firstName}` : ""}!</h1>
         <p>Your answers are in. They help {p.stylist || "the team"} and the salon get better.</p>
-        {p.reward && <p className="rounded-xl bg-background p-3 font-semibold">Your thank-you: {p.reward}. It&rsquo;s saved to your account at the salon.</p>}
+        {(given || (p.preview && p.reward)) && (
+          <div className="rounded-xl bg-background p-3">
+            <p className="font-semibold">Your thank-you: {given?.label ?? p.reward}</p>
+            {given?.code && <p className="mt-1">Gift card code: <span className="font-mono text-lg font-semibold tracking-wider">{given.code}</span></p>}
+            <p className="mt-1 text-sm text-muted">It&rsquo;s saved to your account at the salon{given?.expiresOn ? `, good through ${new Date(`${given.expiresOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}` : ""}. Just mention it at checkout.</p>
+          </div>
+        )}
         {p.reviewToken && <p className="text-sm text-muted">Want to share a public review too? <a className="font-semibold text-foreground underline" href={`/r/${p.reviewToken}`}>Rate your visit</a></p>}
       </section>
     );
