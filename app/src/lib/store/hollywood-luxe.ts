@@ -11,10 +11,10 @@ export const LUXE_ARTWORK = {
 } as const;
 
 export const LUXE_COLLECTIONS = [
-  { id: "haircare", title: "Haircare", groups: ["haircare", "shampoo", "conditioner", "treatment", "mask"] },
+  { id: "haircare", title: "Haircare", groups: ["haircare", "shampoo", "conditioner", "treatment", "mask", "riviera hairvana"] },
   { id: "styling", title: "Styling Essentials", groups: ["styling", "tools", "styling essentials"] },
-  { id: "apparel", title: "Apparel & Accessories", groups: ["merchandise", "apparel", "accessories", "apparel & accessories", "retro glam", "retro riviera"] },
-  { id: "gifts", title: "Gifts & Collections", groups: ["gifts", "gift sets", "gift cards", "gifts & collections", "bundles"] },
+  { id: "apparel", title: "Apparel & Accessories", groups: ["merchandise", "apparel", "accessories", "apparel & accessories", "retro glam", "retro riviera", "riviera swimwear", "riviera resortwear", "riviera graphic apparel", "riviera accessories"] },
+  { id: "gifts", title: "Gifts & Collections", groups: ["gifts", "gift sets", "gift cards", "gifts & collections", "bundles", "riviera gift sets"] },
 ] as const;
 
 export function luxeCollection(group: string | null) {

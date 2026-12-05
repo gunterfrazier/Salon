@@ -15,6 +15,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import ShopView from "./ShopView";
 import { intensityDemoProducts, intensityDemoDescriptions } from "@/lib/store/intensity-demo-catalog";
 
+import { retroRivieraDemoProducts, retroRivieraDemoDescriptions } from "@/lib/store/retro-riviera-demo-catalog";
+
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string; ordered?: string }> };
@@ -43,11 +45,11 @@ export default async function ShopPage({ params, searchParams }: Props) {
   const pickupPayments = pickupPaymentChoices(checkout, demo || (!!paymentAccount && !!pickupAddress));
   const shipping = checkout.shippingEnabled && (demo || !!paymentAccount);
   const baseMerchandising = s.merchandising ?? cleanMerchandising(null);
-  const merchandising = demo ? { ...baseMerchandising, descriptions: { ...baseMerchandising.descriptions, ...intensityDemoDescriptions } } : baseMerchandising;
+  const merchandising = demo ? { ...baseMerchandising, descriptions: { ...baseMerchandising.descriptions, ...intensityDemoDescriptions, ...retroRivieraDemoDescriptions } } : baseMerchandising;
   const today = todayIn(s.timezone);
   const offer = merchandising.retailOffer;
   const active = offer && offer.startsOn <= today && offer.endsOn >= today ? offer : null;
-  const catalog = (demo ? [...intensityDemoProducts(), ...products] : products).map((p) => {
+  const catalog = (demo ? [...intensityDemoProducts(), ...retroRivieraDemoProducts(), ...products] : products).map((p) => {
     const stock = stockLabel(p.available);
     const discount = active && pickupPayments.length && supports(p.delivery, "pickup") && p.group === active.group ? Math.round(p.priceCents * active.percent / 100) : 0;
     const availableDelivery = (pickupPayments.length > 0 && supports(p.delivery, "pickup")) || (shipping && supports(p.delivery, "shipping"));
