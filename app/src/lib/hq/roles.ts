@@ -30,7 +30,10 @@ export function hasRole(roles: readonly string[], need: readonly HqRole[] | "any
 /** HQ sections, who sees each in the menu. */
 export const HQ_NAV: { href: string; label: string; need: readonly HqRole[] | "any" }[] = [
   { href: "/hq", label: "Home", need: "any" },
+  { href: "/hq/support", label: "Support", need: ["support"] },
   { href: "/hq/salons", label: "Salons", need: ["support", "finance", "orders"] },
+  { href: "/hq/announcements", label: "Announcements", need: ["support"] },
+  { href: "/hq/help-center", label: "Help center", need: ["support"] },
   { href: "/hq/rollouts", label: "Rollouts", need: ["support"] },
   { href: "/hq/app-feedback", label: "App feedback", need: ["support"] },
   { href: "/hq/team", label: "Employees", need: ["owner"] },
