@@ -33,6 +33,7 @@ export default async function AdminPage() {
   const pilotIds = new Set(rollouts.guest_booking_layout.pilot);
   return (
     <StaffShell current="/app/admin">
+      <p className="mx-auto mt-4 max-w-4xl rounded-xl border border-line bg-surface px-4 py-3 text-sm">Platform is moving to <strong>Chairvana HQ</strong> at hq.chairvana.app, with employee accounts and two-step sign-in. This page keeps working until then.</p>
       <nav className="mx-auto flex max-w-5xl justify-end px-4 pt-4"><Link href="/app/admin/app-feedback" className="rounded-full border border-line px-4 py-2 text-sm font-semibold">App feedback from client surveys</Link></nav>
       <AdminView
         mySalon={ctx.business.id}
