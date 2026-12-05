@@ -47,7 +47,8 @@ export const getContext = cache(async function getContext() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/app/login");
 
-  const businessId = await ensureBusinessFor(user);
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  const businessId = await ensureBusinessFor(user, { support: aal?.currentLevel === "aal2" });
   if (!businessId) {
     // Not on the salon team: clients go to their own page.
     const customer = await linkedCustomer(user);
@@ -56,7 +57,7 @@ export const getContext = cache(async function getContext() {
 
   const [{ data: business, error }, { data: staff }] = await Promise.all([
     supabase.from("businesses").select("id,name,timezone,business_hours,policy_settings,pricing_rules,payment_methods,booking_settings,holidays,notification_settings,role_permissions,kind,group_id,features,setup_profile,survey_settings").eq("id", businessId).single(),
-    supabase.from("staff").select("id,display_name,role,permissions").eq("business_id", businessId).eq("auth_user_id", user.id).single(),
+    supabase.from("staff").select("id,display_name,role,permissions,support_until").eq("business_id", businessId).eq("auth_user_id", user.id).single(),
   ]);
   if (error || !business || !staff) throw new Error(`Couldn't load salon: ${error?.message ?? "missing staff record"}`);
 
@@ -75,7 +76,7 @@ export const getContext = cache(async function getContext() {
     supabase,
     user,
     business: b,
-    staff: { id: staff.id, display_name: staff.display_name, role: staff.role } as { id: string; display_name: string; role: Role },
+    staff: { id: staff.id, display_name: staff.display_name, role: staff.role, supportUntil: (staff.support_until as string | null) ?? null } as { id: string; display_name: string; role: Role; supportUntil: string | null },
     perms,
     can: (p: Permission) => perms.has(p),
     features,

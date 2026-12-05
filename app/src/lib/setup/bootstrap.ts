@@ -25,6 +25,7 @@ export async function membershipsOf(userId: string): Promise<{ businessId: strin
     .eq("auth_user_id", userId)
     .eq("active", true)
     .is("suspended_at", null)
+    .is("support_until", null)
     .order("created_at");
   type Row = { business_id: string; role: string; businesses: { name: string; kind: string; status: string; salon_groups: { name: string } | null } | null };
   return ((data ?? []) as unknown as Row[]).map((r) => ({ businessId: r.business_id, name: r.businesses?.name ?? "Salon", kind: r.businesses?.kind === "solo" ? "solo" : "salon", role: r.role, status: r.businesses?.status ?? "approved", group: r.businesses?.salon_groups?.name ?? null }));
@@ -38,7 +39,7 @@ const DEFAULT_NAME = process.env.BUSINESS_NAME ?? "Intensity Salon";
  * owners join that same business. Returns the business id, or null if the
  * user isn't an owner.
  */
-export async function ensureBusinessFor(user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> | null }): Promise<string | null> {
+export async function ensureBusinessFor(user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> | null }, opts: { support?: boolean } = {}): Promise<string | null> {
   const admin = createAdminClient();
 
   // Invited team member (any salon) signing in for the first time: link their login by email.
@@ -47,7 +48,10 @@ export async function ensureBusinessFor(user: { id: string; email?: string | nul
     for (const row of invited ?? []) await admin.from("staff").update({ auth_user_id: user.id }).eq("id", row.id);
   }
 
-  const { data: existing, error: lookupErr } = await admin.from("staff").select("business_id").eq("auth_user_id", user.id).eq("active", true).is("suspended_at", null).order("created_at");
+  // Chairvana support sessions count only while they last, and only with two-step sign-in (opts.support).
+  let lookup = admin.from("staff").select("business_id,support_until").eq("auth_user_id", user.id).eq("active", true).is("suspended_at", null);
+  lookup = opts.support ? lookup.or(`support_until.is.null,support_until.gt.${new Date().toISOString()}`) : lookup.is("support_until", null);
+  const { data: existing, error: lookupErr } = await lookup.order("created_at");
   if (lookupErr) throw new Error(`staff lookup failed: ${lookupErr.message}`);
   if (existing?.length) {
     // Several salons (or a salon and their own business): the one they last picked.

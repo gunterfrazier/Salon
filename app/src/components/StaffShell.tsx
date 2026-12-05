@@ -5,6 +5,7 @@ import { getContext } from "@/lib/context";
 import { featureForPath, featureInfo, type Feature } from "@/lib/features/catalog";
 import { isPlatformAdmin } from "@/lib/platform/salons";
 import { membershipsOf } from "@/lib/setup/bootstrap";
+import { endSupport } from "@/app/hq/access/actions";
 import AnnouncementBanner from "./AnnouncementBanner";
 import { StaffFrame } from "./StaffNavigation";
 
@@ -49,6 +50,12 @@ export async function StaffShell({ current, feature, canSwitch, accountInContent
 
   return (
     <StaffFrame role={ctx.staff.role} links={links} current={current} salon={ctx.business.name} name={ctx.staff.display_name} canSwitch={several} accountInContent={accountInContent}>
+      {ctx.staff.supportUntil && (
+        <div role="status" className="sticky top-0 z-40 flex flex-wrap items-center justify-center gap-3 bg-amber-500 px-4 py-2 text-sm font-semibold text-black">
+          <span>Chairvana support access to {ctx.business.name} · ends {new Date(ctx.staff.supportUntil).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: ctx.business.timezone })}. Everything you do is logged.</span>
+          <form action={endSupport}><button className="rounded-full bg-black px-3 py-1 text-white">End now</button></form>
+        </div>
+      )}
       {showing.map((n) => <AnnouncementBanner key={n.id} id={n.id} title={n.title} body={n.body} level={n.level} />)}
       {turnedOff && (
         <p role="status" className="mx-auto mt-4 max-w-5xl rounded-xl border border-line bg-surface px-4 py-3 text-sm">

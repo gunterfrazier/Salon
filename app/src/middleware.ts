@@ -27,9 +27,11 @@ export async function middleware(request: NextRequest) {
   // Chairvana HQ lives only on hq.chairvana.app: the public site never serves it,
   // and the HQ address serves nothing else.
   if (isHq && where === "public") return new NextResponse("Not found", { status: 404 });
-  if (where === "hq" && !isHq && !path.startsWith("/auth/") && !path.startsWith("/api/") && !path.startsWith("/_next/")) {
+  // On the HQ address, the salon app opens only for support access (checked by the page itself).
+  const supportPath = path.startsWith("/app/") && !path.startsWith("/app/login");
+  if (where === "hq" && !isHq && !supportPath && !path.startsWith("/auth/") && !path.startsWith("/api/") && !path.startsWith("/_next/")) {
     const to = request.nextUrl.clone();
-    to.pathname = "/hq";
+    to.pathname = path.startsWith("/app/login") ? "/hq/login" : "/hq";
     to.search = "";
     return NextResponse.redirect(to);
   }
@@ -54,7 +56,7 @@ export async function middleware(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   if (!data?.claims && !isPublic) {
     const to = request.nextUrl.clone();
-    to.pathname = isHq ? "/hq/login" : "/app/login";
+    to.pathname = isHq || where === "hq" ? "/hq/login" : "/app/login";
     to.search = "";
     return NextResponse.redirect(to);
   }
