@@ -27,6 +27,8 @@ export default async function HqHome({ searchParams }: { searchParams: Promise<{
   const card = "rounded-2xl border border-line bg-surface p-4";
   const support = hasRole(staff.roles, ["support"], "view");
   const { data: openTickets } = support ? await db.from("support_tickets").select("priority,created_at,first_response_at").in("status", ["new", "open"]) : { data: [] };
+  const sees2 = hasRole(staff.roles, ["orders", "warehouse"], "view");
+  const [{ count: newOrders }, { count: packing }] = sees2 ? await Promise.all([db.from("hv_orders").select("id", { count: "exact", head: true }).eq("status", "placed"), db.from("hv_orders").select("id", { count: "exact", head: true }).eq("status", "processing")]) : [{ count: 0 }, { count: 0 }];
   const late = (openTickets ?? []).filter((t) => firstReplyDue(t as { priority: string; created_at: string; first_response_at: string | null }).late).length;
   return (
     <HqShell staff={staff} current="/hq">
@@ -36,6 +38,12 @@ export default async function HqHome({ searchParams }: { searchParams: Promise<{
           <p className="text-sm text-muted">Chairvana and Hairvana operations.</p>
         </header>
         {sp.denied && <p role="alert" className="rounded-xl border border-line bg-surface p-3 text-sm">Your role doesn&rsquo;t include that page. An owner can change your roles under Employees.</p>}
+        {hasRole(staff.roles, ["orders", "warehouse"], "view") && (
+          <section className="grid gap-3 sm:grid-cols-2">
+            <Link href="/hq/orders?view=new" className={card}><p className="text-sm text-muted">New supply orders</p><p className="mt-1 text-3xl font-semibold tabular-nums">{newOrders ?? 0}</p></Link>
+            <Link href="/hq/orders?view=packing" className={card}><p className="text-sm text-muted">Being packed</p><p className="mt-1 text-3xl font-semibold tabular-nums">{packing ?? 0}</p></Link>
+          </section>
+        )}
         {support && (
           <section className="grid gap-3 sm:grid-cols-2">
             <Link href="/hq/support" className={card}><p className="text-sm text-muted">Tickets needing us</p><p className="mt-1 text-3xl font-semibold tabular-nums">{(openTickets ?? []).length}</p></Link>
@@ -53,9 +61,8 @@ export default async function HqHome({ searchParams }: { searchParams: Promise<{
         <section className={card}>
           <h2 className="font-semibold">Coming next</h2>
           <ul className="mt-2 space-y-1 text-sm text-muted">
-            <li><strong className="text-foreground">Support access:</strong> open a salon&rsquo;s view of the app to help, time-limited and logged.</li>
-            <li><strong className="text-foreground">Catalog:</strong> Hairvana and brand products, prices and safety data sheets.</li>
-            <li><strong className="text-foreground">Supply portal, warehouse, delivery and finance</strong> after that.</li>
+            <li><strong className="text-foreground">Warehouse:</strong> stock by bin and lot, purchase orders, pick and pack, shipping labels.</li>
+            <li><strong className="text-foreground">Drop-ship, local delivery and finance</strong> after that.</li>
           </ul>
         </section>
       </main>
