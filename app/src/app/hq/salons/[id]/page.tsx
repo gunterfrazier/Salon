@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import HqShell from "@/components/hq/HqShell";
+import OpenSalonButton from "@/components/hq/OpenSalonButton";
 import { audit, requireHq } from "@/lib/hq/auth";
+import { hasRole } from "@/lib/hq/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Salon" };
@@ -22,7 +24,7 @@ export default async function HqSalon({ params }: { params: Promise<{ id: string
   const { data: b } = await db.from("businesses").select("id,name,slug,status,listed,kind,street,city,state,zip,phone,timezone,created_at,features,stripe_store_account_id,survey_settings").eq("id", id).maybeSingle();
   if (!b) notFound();
   const [team, clients, appts, failed, failedList, kiosks, stations, onboarding, log] = await Promise.all([
-    db.from("staff").select("id,display_name,role,email,phone,active,auth_user_id").eq("business_id", id).order("role").order("display_name"),
+    db.from("staff").select("id,display_name,role,email,phone,active,auth_user_id").eq("business_id", id).is("support_until", null).order("role").order("display_name"),
     db.from("clients").select("id", { count: "exact", head: true }).eq("business_id", id),
     db.from("appointments").select("id", { count: "exact", head: true }).eq("business_id", id).gte("start_at", since(30)),
     db.from("messages").select("id", { count: "exact", head: true }).eq("business_id", id).eq("status", "failed").gte("created_at", since(14)),
@@ -32,6 +34,8 @@ export default async function HqSalon({ params }: { params: Promise<{ id: string
     db.from("salon_onboarding").select("step,completed_at,launched_at").eq("business_id", id).maybeSingle(),
     db.from("hq_audit").select("action,email,at,detail").eq("target_id", id).neq("action", "salon.view").order("at", { ascending: false }).limit(15),
   ]);
+  const { data: sessions } = await db.from("support_sessions").select("id,reason,started_at,expires_at,ended_at,hq_staff(name,email)").eq("business_id", id).order("started_at", { ascending: false }).limit(10);
+  const canOpen = hasRole(staff.roles, ["support"]);
   await audit(staff, "salon.view", { type: "business", id });
   const card = "rounded-2xl border border-line bg-surface p-4";
   const features = Array.isArray(b.features) ? (b.features as string[]) : Object.entries((b.features ?? {}) as Record<string, boolean>).filter(([, v]) => v).map(([k]) => k);
@@ -55,6 +59,19 @@ export default async function HqSalon({ params }: { params: Promise<{ id: string
           <div className={card}><p className="text-sm text-muted">Appointments, 30 days</p><p className="mt-1 text-2xl font-semibold tabular-nums">{appts.count ?? 0}</p></div>
           <div className={card}><p className="text-sm text-muted">Failed messages, 14 days</p><p className="mt-1 text-2xl font-semibold tabular-nums">{failed.count ?? 0}</p></div>
           <div className={card}><p className="text-sm text-muted">Setup</p><p className="mt-1 text-lg font-semibold">{onboarding.data?.launched_at ? "Launched" : onboarding.data?.completed_at ? "Finished, not launched" : onboarding.data ? `On step: ${onboarding.data.step}` : "No setup record"}</p><p className="text-xs text-muted">Joined {when(b.created_at)}</p></div>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="font-semibold">Support access</h2>
+          {canOpen && <OpenSalonButton businessId={b.id} />}
+          {(sessions ?? []).length > 0 && (
+            <ul className="divide-y divide-line rounded-2xl border border-line bg-surface text-sm">
+              {(sessions ?? []).map((x) => {
+                const who = x.hq_staff as unknown as { name: string; email: string } | null;
+                return <li key={x.id} className="p-3">{who?.name || who?.email || "Employee"} <span className="text-muted">· {when(x.started_at)} · {x.ended_at ? `ended ${when(x.ended_at)}` : new Date(x.expires_at) > new Date() ? "open now" : "expired"}</span><span className="block text-xs text-muted">{x.reason}</span></li>;
+              })}
+            </ul>
+          )}
         </section>
 
         <section className="space-y-2">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import HqShell from "@/components/hq/HqShell";
+import OpenSalonButton from "@/components/hq/OpenSalonButton";
 import { requireHq } from "@/lib/hq/auth";
 import { hasRole } from "@/lib/hq/roles";
 import { firstReplyDue, PRIORITIES, STATUSES, topicLabel } from "@/lib/support/tickets";
@@ -57,6 +58,7 @@ export default async function HqTicket({ params }: { params: Promise<{ id: strin
             <p className="text-muted">{[b?.city, b?.state].filter(Boolean).join(", ")}{b?.phone ? ` · ${b.phone}` : ""}</p>
             <p>From {who?.display_name ?? "a team member"}{who?.role ? ` (${who.role.replace("_", " ")})` : ""}{t.opener_email ? <> · <a className="underline" href={`mailto:${t.opener_email}`}>{t.opener_email}</a></> : null}{who?.phone ? <> · <a className="underline" href={`tel:${who.phone}`}>{who.phone}</a></> : null}</p>
             {b && <Link href={`/hq/salons/${b.id}`} className="inline-block font-semibold underline">Salon details</Link>}
+            {b && canChange && <div className="pt-2"><OpenSalonButton businessId={b.id} ticketId={t.id} defaultReason={`Ticket #${t.number}: ${t.subject}`.slice(0, 300)} /></div>}
           </section>
           <section className="space-y-1 rounded-2xl border border-line bg-surface p-3 text-xs text-muted">
             <h2 className="text-sm font-semibold text-foreground">Where they were</h2>

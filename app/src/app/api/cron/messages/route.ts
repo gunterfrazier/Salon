@@ -7,6 +7,7 @@ import { runLicenseReminders } from "@/lib/licenses/server";
 import { runWalkinNotices } from "@/lib/walkins/server";
 import { reconcileExpiredStorePayments } from "@/lib/store/stripe";
 import { runRentReminders } from "@/lib/pay/rent-server";
+import { closeExpiredSessions } from "@/lib/hq/support-access";
 
 /** Run by the 5-minute timer: send due reminders, release unpaid holds, send day previews, license renewal reminders. */
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export async function POST(request: NextRequest) {
       console.error(`[walkins] ${(e as Error).message}`);
       return { sent: 0 };
     });
+    await closeExpiredSessions(db, now).catch((e) => console.error(`[support] ${(e as Error).message}`));
     const rent = await runRentReminders(db, now).catch((e) => {
       console.error(`[rent] ${(e as Error).message}`);
       return { sent: 0 };

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function TeamPage() {
   const ctx = await requirePermission("team.manage");
   const [{ data }, { data: services }, { data: requests }, { data: codes }, { data: biz }] = await Promise.all([
-    ctx.supabase.from("staff").select("id,display_name,email,phone,role,active,auth_user_id,invited_at,created_at,bookable,title,bio,specialties,profile_public,color,hours,service_ids,sort,permissions,suspended_at,suspended_note,clients_copied_at").eq("business_id", ctx.business.id).order("created_at"),
+    ctx.supabase.from("staff").select("id,display_name,email,phone,role,active,auth_user_id,invited_at,created_at,bookable,title,bio,specialties,profile_public,color,hours,service_ids,sort,permissions,suspended_at,suspended_note,clients_copied_at").eq("business_id", ctx.business.id).or(`support_until.is.null,support_until.gt.${new Date().toISOString()}`).order("created_at"),
     ctx.supabase.from("services").select("id,name,sort,service_categories(name,sort)").eq("business_id", ctx.business.id).eq("archived", false),
     ctx.supabase.from("salon_join_requests").select("id,name,email,phone,message,code_id,created_at").eq("business_id", ctx.business.id).eq("status", "pending").order("created_at"),
     ctx.supabase.from("salon_join_codes").select("id,code,role,auto_approve,max_uses,uses,expires_at,note,created_at").eq("business_id", ctx.business.id).is("revoked_at", null).order("created_at", { ascending: false }),
