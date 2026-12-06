@@ -110,7 +110,7 @@ export async function payOrder(id: string): Promise<{ ok: true; url: string } | 
   const no = denied(ctx, "inventory.order");
   if (no) return no;
   const db = createAdminClient();
-  const { data: o } = await db.from("hv_orders").select("id,number,total_cents,placed_by_email,status,shipping_cents,tax_cents,credit_cents,hv_order_lines(name,qty,unit_cents)").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: o } = await db.from("hv_orders").select("id,number,total_cents,placed_by_email,status,shipping_cents,tax_cents,credit_cents,hv_order_lines(name,qty,unit_cents)").eq("id", id).eq("business_id", ctx.business.id).eq("channel", "supply").maybeSingle();
   if (!o || o.status !== "awaiting_payment") return { ok: false, error: "This order doesn't need a payment." };
   try {
     const pay = await openSupplyCheckout({ ...o, id: `${o.id}`, number: o.number, total_cents: o.total_cents, placed_by_email: o.placed_by_email }, (o.hv_order_lines as { name: string; qty: number; unit_cents: number }[]), { shipping: o.shipping_cents, tax: o.tax_cents, credit: o.credit_cents }, site());
@@ -125,7 +125,7 @@ export async function payOrder(id: string): Promise<{ ok: true; url: string } | 
 export async function checkPayment(id: string): Promise<void> {
   const ctx = await getContext();
   const db = createAdminClient();
-  const { data: before } = await db.from("hv_orders").select("status,number,total_cents").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: before } = await db.from("hv_orders").select("status,number,total_cents").eq("id", id).eq("business_id", ctx.business.id).eq("channel", "supply").maybeSingle();
   if (!before || before.status !== "awaiting_payment") return;
   await syncSupplyPayment(db, id).catch(() => undefined);
   const { data: after } = await db.from("hv_orders").select("status").eq("id", id).single();
@@ -138,7 +138,7 @@ export async function cancelSupplyOrder(id: string): Promise<{ ok: true } | { ok
   if (no) return no;
   const db = createAdminClient();
   const now = new Date().toISOString();
-  const { data } = await db.from("hv_orders").update({ status: "cancelled", cancelled_at: now, updated_at: now }).eq("id", id).eq("business_id", ctx.business.id).in("status", ["awaiting_payment", "placed"]).neq("payment_status", "paid").select("id");
+  const { data } = await db.from("hv_orders").update({ status: "cancelled", cancelled_at: now, updated_at: now }).eq("id", id).eq("business_id", ctx.business.id).eq("channel", "supply").in("status", ["awaiting_payment", "placed"]).neq("payment_status", "paid").select("id");
   if (!data?.length) return { ok: false, error: "This order is already being packed or was paid. Contact Hairvana to change it." };
   await orderEvent(db, id, "cancelled", "Cancelled by the salon.", ctx.staff.display_name);
   revalidatePath(`/app/supplies/orders/${id}`);
@@ -150,7 +150,7 @@ export async function receiveSupplyOrder(id: string): Promise<{ ok: true; note: 
   const ctx = await getContext();
   if (!ctx.can("inventory.count") && !ctx.can("inventory.order")) return { ok: false, error: "Your role doesn't include receiving stock." };
   const db = createAdminClient();
-  const { data: o } = await db.from("hv_orders").select("id,status,received_at,hv_order_lines(sku,upc,name,size_label,qty,unit_cents,variant_id)").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: o } = await db.from("hv_orders").select("id,status,received_at,hv_order_lines(sku,upc,name,size_label,qty,unit_cents,variant_id)").eq("id", id).eq("business_id", ctx.business.id).eq("channel", "supply").maybeSingle();
   if (!o) return { ok: false, error: "Order not found." };
   if (o.received_at) return { ok: false, error: "This order was already added to inventory." };
   if (!["shipped", "delivered", "ready_for_pickup"].includes(o.status as string)) return { ok: false, error: "You can add it once it's on its way or delivered." };

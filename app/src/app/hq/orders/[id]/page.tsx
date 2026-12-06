@@ -10,6 +10,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import HqOrderActions from "./HqOrderActions";
 import ShipLabel from "./ShipLabel";
 import VendorShipments from "./VendorShipments";
+import StoreSalePanel from "./StoreSalePanel";
 
 export const metadata = { title: "Order" };
 export const dynamic = "force-dynamic";
@@ -43,7 +44,7 @@ export default async function HqOrder({ params }: { params: Promise<{ id: string
         <div className="min-w-0 space-y-4">
           <nav className="print:hidden"><Link href="/hq/orders" className="text-sm font-semibold underline">Orders</Link></nav>
           <header>
-            <h1 className="text-2xl font-semibold">Order #{o.number}</h1>
+            <h1 className="text-2xl font-semibold">Order #{o.number}{o.channel === "store" ? <span className="ml-2 align-middle text-sm font-semibold text-violet-700 dark:text-violet-300">store sale {o.store_code}</span> : null}</h1>
             <p className="text-sm text-muted">{b?.name} · placed {when(o.created_at)} by {o.placed_by_name} · <strong className="text-foreground">{orderStatus(o.status).hq}</strong></p>
           </header>
           {o.salon_note && <p className="rounded-xl border border-line bg-surface p-3 text-sm"><strong>Salon note:</strong> {o.salon_note}</p>}
@@ -70,6 +71,7 @@ export default async function HqOrder({ params }: { params: Promise<{ id: string
             {o.label_url && <a href={o.label_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-4 py-2 font-semibold">Print label</a>}
           </div>
           {canMove && o.status === "processing" && o.fulfillment === "ship" && !o.label_url && <section className="rounded-2xl border border-line bg-surface p-3"><ShipLabel orderId={o.id} /></section>}
+          {o.channel === "store" && <StoreSalePanel id={o.id} canEdit={canMove || canPay} salon={b?.name ?? "the salon"} customer={o.customer as { name: string; email: string; phone?: string } | null} money={{ subtotal: o.subtotal_cents, shipping: o.shipping_cents, tax: o.tax_cents, wholesale: o.wholesale_cents ?? 0, freight: o.freight_cents, label: o.label_cost_cents, payableOn: o.payable_on, payout: o.payout_id, refunded: o.payment_status === "refunded" }} />}
           <HqOrderActions id={o.id} steps={canMove ? nextSteps(o.status, o.fulfillment) : []} fulfillment={o.fulfillment} canPay={canPay} paymentMethod={o.payment_method} paymentStatus={o.payment_status} note={o.hq_note} />
           <section className="space-y-1 rounded-2xl border border-line bg-surface p-3">
             <h2 className="font-semibold">{o.fulfillment === "pickup" ? "Pickup" : o.fulfillment === "delivery" ? "Local delivery to" : "Ship to"}</h2>

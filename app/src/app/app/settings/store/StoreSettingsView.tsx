@@ -150,9 +150,9 @@ export default function StoreSettingsView({ slug, catalog, merchandising, links,
       </section>
 
       <section aria-labelledby="program-h" className={card}>
-        <h2 id="program-h" className="text-lg font-semibold">Supplier program</h2>
+        <h2 id="program-h" className="text-lg font-semibold">Hairvana products</h2>
         {program === null ? (
-          <p className="text-sm text-muted">Coming later: offer approved supplier products in your shop, shipped by the supplier, with your share paid to you. It starts once supplier agreements, tax handling and fees are final.</p>
+          <p className="text-sm text-muted">Sell Hairvana products in your shop with no inventory. Hairvana ships to your client and pays you the difference monthly. <Link href="/app/settings/store/hairvana" className="font-semibold text-foreground underline">Choose products and prices</Link></p>
         ) : program.length === 0 ? <p className="text-sm text-muted">No program products yet.</p> : (
           <ul className="divide-y divide-line text-sm">
             {program.map((p) => (

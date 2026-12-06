@@ -5,7 +5,7 @@ import { saveSupplySettings } from "../actions";
 
 const field = "mt-1 w-full rounded-xl border border-line bg-background px-3 py-2";
 
-export default function SupplySettingsForm({ initial }: { initial: { freeShipOver: string; flatShip: string; delivery: string; pickupAddress: string; pickupHours: string; orderEmail: string; shipFrom: Record<string, string>; boxOz: string } }) {
+export default function SupplySettingsForm({ initial }: { initial: { freeShipOver: string; flatShip: string; delivery: string; pickupAddress: string; pickupHours: string; orderEmail: string; shipFrom: Record<string, string>; boxOz: string; storeShip: string; storeFreeOver: string } }) {
   const [v, setV] = useState(initial);
   const [msg, setMsg] = useState("");
   const [busy, start] = useTransition();
@@ -16,6 +16,11 @@ export default function SupplySettingsForm({ initial }: { initial: { freeShipOve
         <label>Free shipping over ($)<input className={field} inputMode="decimal" value={v.freeShipOver} onChange={(e) => setV({ ...v, freeShipOver: e.target.value })} /></label>
         <label>Local delivery fee ($)<input className={field} inputMode="decimal" value={v.delivery} onChange={(e) => setV({ ...v, delivery: e.target.value })} /></label>
       </div>
+      <fieldset className="grid gap-3 sm:grid-cols-3">
+        <legend className="mb-1 font-semibold">Salon online stores (what clients pay to ship)</legend>
+        <label>Client shipping ($)<input className={field} inputMode="decimal" value={v.storeShip} onChange={(e) => setV({ ...v, storeShip: e.target.value })} /></label>
+        <label>Free over ($, 0 for never)<input className={field} inputMode="decimal" value={v.storeFreeOver} onChange={(e) => setV({ ...v, storeFreeOver: e.target.value })} /></label>
+      </fieldset>
       <label className="block">Pickup address<input className={field} value={v.pickupAddress} onChange={(e) => setV({ ...v, pickupAddress: e.target.value })} /></label>
       <label className="block">Pickup hours<input className={field} value={v.pickupHours} onChange={(e) => setV({ ...v, pickupHours: e.target.value })} placeholder="Mon–Fri 9–5" /></label>
       <fieldset className="grid gap-2 sm:grid-cols-6">

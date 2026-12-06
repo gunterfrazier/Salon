@@ -31,9 +31,9 @@ export async function loadAccount(db: SupabaseClient, businessId: string): Promi
   };
 }
 
-export async function loadSettings(db: SupabaseClient): Promise<Settings & { pickupAddress: string; pickupHours: string; orderEmail: string }> {
+export async function loadSettings(db: SupabaseClient): Promise<Settings & { pickupAddress: string; pickupHours: string; orderEmail: string; storeShipCents: number; storeFreeOverCents: number }> {
   const { data } = await db.from("hv_settings").select("*").maybeSingle();
-  return { freeShipOverCents: data?.free_ship_over_cents ?? 15000, flatShipCents: data?.flat_ship_cents ?? 1295, deliveryCents: data?.delivery_cents ?? 0, pickupAddress: data?.pickup_address ?? "", pickupHours: data?.pickup_hours ?? "", orderEmail: data?.order_email ?? "" };
+  return { freeShipOverCents: data?.free_ship_over_cents ?? 15000, flatShipCents: data?.flat_ship_cents ?? 1295, deliveryCents: data?.delivery_cents ?? 0, pickupAddress: data?.pickup_address ?? "", pickupHours: data?.pickup_hours ?? "", orderEmail: data?.order_email ?? "", storeShipCents: data?.store_ship_cents ?? 795, storeFreeOverCents: data?.store_free_over_cents ?? 7500 };
 }
 
 type Row = { id: string; sku: string; upc: string | null; size_label: string; color_label: string; case_pack: number; wholesale_cents: number; case_cents: number | null; sale_cents: number | null; sale_starts: string | null; sale_ends: string | null; msrp_cents: number | null; cost_cents: number | null; active: boolean; sort: number; hv_products: { id: string; name: string; active: boolean; professional: boolean; retail: boolean; hv_brands: { name: string; active: boolean; licensed_only: boolean } | null } | null };

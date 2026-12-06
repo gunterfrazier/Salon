@@ -28,7 +28,7 @@ export default async function SupplyOrder({ params, searchParams }: { params: Pr
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   if (sp.paid) await checkPayment(id);
   const db = createAdminClient();
-  const { data: o } = await db.from("hv_orders").select("id,number,status,payment_method,payment_status,fulfillment,ship_to,subtotal_cents,tax_cents,shipping_cents,total_cents,due_on,salon_note,carrier,tracking,created_at,received_at,placed_by_name,credit_cents,delivery_on,delivered_at,shipped_at,delivered_to,hv_order_lines(sku,name,qty,unit_cents,line_cents,taxable),hv_order_events(kind,note,at)").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: o } = await db.from("hv_orders").select("id,number,status,payment_method,payment_status,fulfillment,ship_to,subtotal_cents,tax_cents,shipping_cents,total_cents,due_on,salon_note,carrier,tracking,created_at,received_at,placed_by_name,credit_cents,delivery_on,delivered_at,shipped_at,delivered_to,hv_order_lines(sku,name,qty,unit_cents,line_cents,taxable),hv_order_events(kind,note,at)").eq("id", id).eq("business_id", ctx.business.id).eq("channel", "supply").maybeSingle();
   if (!o) notFound();
   const [{ data: parts }, { data: rets }] = await Promise.all([
     db.from("hv_vendor_shipments").select("id,status,carrier,tracking,hv_vendors(name)").eq("order_id", id).neq("status", "cancelled"),

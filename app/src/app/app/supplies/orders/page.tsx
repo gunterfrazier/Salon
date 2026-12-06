@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SupplyOrders() {
   const ctx = await requirePermission("inventory.order");
-  const { data } = await createAdminClient().from("hv_orders").select("id,number,status,payment_status,payment_method,total_cents,created_at,placed_by_name,due_on").eq("business_id", ctx.business.id).order("created_at", { ascending: false }).limit(200);
+  const { data } = await createAdminClient().from("hv_orders").select("id,number,status,payment_status,payment_method,total_cents,created_at,placed_by_name,due_on").eq("business_id", ctx.business.id).eq("channel", "supply").order("created_at", { ascending: false }).limit(200);
   return (
     <StaffShell current="/app/supplies">
       <main className="mx-auto max-w-4xl space-y-4 px-4 py-5">

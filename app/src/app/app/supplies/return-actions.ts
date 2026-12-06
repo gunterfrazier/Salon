@@ -17,7 +17,7 @@ export async function reportProblem(form: FormData): Promise<{ ok: true; id: str
   const orderId = String(form.get("orderId") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(orderId)) return { ok: false, error: "Order not found." };
   const db = createAdminClient();
-  const { data: o } = await db.from("hv_orders").select("id,number,status,delivered_at,shipped_at,business_id,hv_order_lines(id,qty)").eq("id", orderId).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: o } = await db.from("hv_orders").select("id,number,status,delivered_at,shipped_at,business_id,hv_order_lines(id,qty)").eq("id", orderId).eq("business_id", ctx.business.id).eq("channel", "supply").maybeSingle();
   if (!o) return { ok: false, error: "Order not found." };
   if (!canReport(o)) return { ok: false, error: "This order can't be reported anymore (it's been more than 30 days). Open a help ticket instead." };
   const { data: prior } = await db.from("hv_return_lines").select("order_line_id,qty,hv_returns!inner(order_id,status)").eq("hv_returns.order_id", orderId).neq("hv_returns.status", "rejected");

@@ -15,7 +15,7 @@ export default async function PickList({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = createAdminClient();
-  const { data: o } = await db.from("hv_orders").select("id,number,created_at,fulfillment,ship_to,salon_note,placed_by_name,businesses(name),hv_order_lines(variant_id,sku,name,qty)").eq("id", id).maybeSingle();
+  const { data: o } = await db.from("hv_orders").select("id,number,created_at,fulfillment,ship_to,salon_note,placed_by_name,channel,store_code,businesses(name),hv_order_lines(variant_id,sku,name,qty)").eq("id", id).maybeSingle();
   if (!o) notFound();
   const lines = (o.hv_order_lines as { variant_id: string | null; sku: string; name: string; qty: number }[]);
   const lots = await lotsBy(db, lines.map((l) => l.variant_id).filter(Boolean) as string[]);
@@ -35,12 +35,21 @@ export default async function PickList({ params }: { params: Promise<{ id: strin
         {(plan.short ?? []).length > 0 && <p className="font-semibold text-red-700">Not enough stock: {(plan.short ?? []).map((s) => `${s.sku} short ${s.qty}`).join(", ")}.</p>}
       </section>
       <section className="space-y-2 break-before-page border-t-2 border-dashed border-line pt-6">
-        <h2 className="text-xl font-semibold">Hairvana · packing slip</h2>
-        <p>Order #{o.number} · {new Date(o.created_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p>
-        <p><strong>{salon}</strong>{to ? <><br />{[to.name, to.line1, to.line2, `${to.city}, ${to.state} ${to.postal_code}`].filter(Boolean).join(", ")}</> : null}</p>
-        <table className="w-full border-collapse"><thead className="text-left"><tr className="border-b border-foreground"><th className="py-1">Item</th><th className="py-1">SKU</th><th className="py-1 text-right">Qty</th></tr></thead><tbody>{lines.map((l) => <tr key={l.sku} className="border-b border-line"><td className="py-1.5">{l.name}</td><td className="py-1.5 font-mono">{l.sku}</td><td className="py-1.5 text-right">{l.qty}</td></tr>)}</tbody></table>
-        {o.salon_note && <p>Note: {o.salon_note}</p>}
-        <p className="text-muted">Something missing or damaged? Tell us from Supplies → Orders in Chairvana within 7 days.</p>
+        {o.channel === "store" ? <>
+          <h2 className="text-xl font-semibold">{salon} · packing slip</h2>
+          <p>Order {o.store_code} · {new Date(o.created_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p>
+          {to ? <p><strong>{to.name}</strong><br />{[to.line1, to.line2, `${to.city}, ${to.state} ${to.postal_code}`].filter(Boolean).join(", ")}</p> : null}
+          <table className="w-full border-collapse"><thead className="text-left"><tr className="border-b border-foreground"><th className="py-1">Item</th><th className="py-1 text-right">Qty</th></tr></thead><tbody>{lines.map((l) => <tr key={l.sku} className="border-b border-line"><td className="py-1.5">{l.name}</td><td className="py-1.5 text-right">{l.qty}</td></tr>)}</tbody></table>
+          <p>Thank you for shopping with {salon}! Questions about your order? Contact {salon}.</p>
+          <p className="text-muted">Shipped by Hairvana.</p>
+        </> : <>
+          <h2 className="text-xl font-semibold">Hairvana · packing slip</h2>
+          <p>Order #{o.number} · {new Date(o.created_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p>
+          <p><strong>{salon}</strong>{to ? <><br />{[to.name, to.line1, to.line2, `${to.city}, ${to.state} ${to.postal_code}`].filter(Boolean).join(", ")}</> : null}</p>
+          <table className="w-full border-collapse"><thead className="text-left"><tr className="border-b border-foreground"><th className="py-1">Item</th><th className="py-1">SKU</th><th className="py-1 text-right">Qty</th></tr></thead><tbody>{lines.map((l) => <tr key={l.sku} className="border-b border-line"><td className="py-1.5">{l.name}</td><td className="py-1.5 font-mono">{l.sku}</td><td className="py-1.5 text-right">{l.qty}</td></tr>)}</tbody></table>
+          {o.salon_note && <p>Note: {o.salon_note}</p>}
+          <p className="text-muted">Something missing or damaged? Tell us from Supplies → Orders in Chairvana within 7 days.</p>
+        </>}
       </section>
     </main>
   );

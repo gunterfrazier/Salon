@@ -74,7 +74,7 @@ export default function ProductEditor(p: { id: string | null; canEdit: boolean; 
                 <label className="text-xs">Wholesale<input className={cell} inputMode="decimal" value={x.wholesale} onChange={(e) => setVar(i, { wholesale: e.target.value })} /></label>
                 <label className="text-xs">Case price<input className={cell} inputMode="decimal" value={x.casePrice} onChange={(e) => setVar(i, { casePrice: e.target.value })} /></label>
                 <label className="text-xs">Suggested retail<input className={cell} inputMode="decimal" value={x.msrp} onChange={(e) => setVar(i, { msrp: e.target.value })} /></label>
-                <label className="text-xs">Min. advertised<input className={cell} inputMode="decimal" value={x.map} onChange={(e) => setVar(i, { map: e.target.value })} /></label>
+                <label className="text-xs">Min. market price<input className={cell} inputMode="decimal" value={x.map} onChange={(e) => setVar(i, { map: e.target.value })} /></label>
                 <span className="self-end pb-1.5 text-xs text-muted">{p.seesCost ? (m !== null ? `${m}% margin` : "Margin: add our cost") : ""}</span>
                 <label className="text-xs">Sale price<input className={cell} inputMode="decimal" value={x.sale} onChange={(e) => setVar(i, { sale: e.target.value })} /></label>
                 <label className="text-xs">Sale starts<input type="date" className={cell} value={x.saleStarts} onChange={(e) => setVar(i, { saleStarts: e.target.value })} /></label>
