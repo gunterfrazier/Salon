@@ -69,15 +69,17 @@ export async function savePo(id: string, v: { expected: string; note: string; li
   const db = createAdminClient();
   const { data: po } = await db.from("hv_pos").select("status").eq("id", id).maybeSingle();
   if (po?.status !== "draft") return { ok: false, error: "Only a draft can be changed." };
-  const rows = v.lines.map((l) => ({ sku: l.sku.trim().toUpperCase(), qty: Math.round(Number(l.qty)), cost: money(l.cost) })).filter((l) => l.sku);
-  if (rows.some((r) => !Number.isFinite(r.qty) || r.qty < 1 || r.cost === "invalid")) return { ok: false, error: "Each line needs a SKU, a quantity of 1 or more, and a cost." };
-  const { data: vs } = rows.length ? await db.from("hv_variants").select("id,sku").in("sku", rows.map((r) => r.sku)) : { data: [] };
+  if (!Array.isArray(v.lines) || v.lines.length > 1000) return { ok: false, error: "Invalid purchase order lines." };
+  const rows = v.lines.map((l) => ({ sku: l.sku.trim().toUpperCase(), qty: Number(l.qty), cost: money(l.cost) })).filter((l) => l.sku);
+  if (rows.some((r) => !Number.isSafeInteger(r.qty) || r.qty < 1 || r.qty > 100000 || r.cost === "invalid" || (typeof r.cost === "number" && (!Number.isSafeInteger(r.cost) || r.cost > 2147483647)))) return { ok: false, error: "Each line needs a SKU, a quantity of 1 or more, and a cost." };
+  if (new Set(rows.map(r => r.sku)).size !== rows.length) return { ok: false, error: "Each SKU may appear only once." };
+  const { data: vs, error: lookupError } = rows.length ? await db.from("hv_variants").select("id,sku").in("sku", rows.map((r) => r.sku)) : { data: [], error: null };
+  if (lookupError) return { ok: false, error: "Could not look up products." };
   const by = new Map((vs ?? []).map((x) => [x.sku as string, x.id as string]));
   const missing = rows.find((r) => !by.has(r.sku));
   if (missing) return { ok: false, error: `No product has SKU ${missing.sku}.` };
-  await db.from("hv_po_lines").delete().eq("po_id", id);
-  if (rows.length) await db.from("hv_po_lines").insert(rows.map((r) => ({ po_id: id, variant_id: by.get(r.sku)!, qty: r.qty, cost_cents: (r.cost as number | null) ?? 0 })));
-  await db.from("hv_pos").update({ expected_on: /^\d{4}-\d{2}-\d{2}$/.test(v.expected) ? v.expected : null, note: v.note.trim().slice(0, 1000), updated_at: new Date().toISOString() }).eq("id", id);
+  const { error } = await db.rpc("hv_save_po_draft", { p_order: id, p_expected: /^\d{4}-\d{2}-\d{2}$/.test(v.expected) ? v.expected : null, p_note: v.note.trim().slice(0, 1000), p_rows: rows.map(r => ({ variant_id: by.get(r.sku)!, qty: r.qty, cost_cents: (r.cost as number | null) ?? 0 })) });
+  if (error) return { ok: false, error: "Draft not saved. Reload the purchase order and check the lines." };
   revalidatePath(`/hq/warehouse/pos/${id}`);
   return { ok: true };
 }
