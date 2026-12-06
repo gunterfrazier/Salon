@@ -1,54 +1,25 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { audit, hqActor } from "@/lib/hq/auth";
 import { money } from "@/lib/hairvana/catalog";
-import { cleanAddress, nextSteps, orderStatus } from "@/lib/hairvana/orders";
-import { orderEvent } from "@/lib/hairvana/server";
+import { cleanAddress } from "@/lib/hairvana/orders";
+import { moveOrder, vendorTokenHash } from "@/lib/hairvana/order-flow";
 import { configuredSender } from "@/lib/notify/provider";
+import { creditBalance, orderEvent } from "@/lib/hairvana/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Result = { ok: true } | { ok: false; error: string };
 const NOPE = { ok: false as const, error: "Your role doesn't include orders." };
-const SITE = () => process.env.SITE_URL ?? "https://chairvana.app";
-
-async function tellSalon(order: { id: string; number: number; placed_by_email: string | null }, subject: string, body: string) {
-  const send = configuredSender().email;
-  if (!send || !order.placed_by_email) return;
-  try { await send(order.placed_by_email, `Hairvana order #${order.number}: ${subject}`, `${body}\n\nSee your order: ${SITE()}/app/supplies/orders/${order.id}`, { fromName: "Hairvana" }); } catch { /* status still changes */ }
-}
 
 /** Moves an order to its next step (with carrier and tracking when it ships). */
 export async function advanceOrder(id: string, to: string, extra: { carrier?: string; tracking?: string; note?: string } = {}): Promise<Result> {
   const me = await hqActor(["orders", "warehouse"]);
   if (!me) return NOPE;
-  const db = createAdminClient();
-  const { data: o } = await db.from("hv_orders").select("id,number,status,fulfillment,placed_by_email,payment_status,payment_method").eq("id", id).maybeSingle();
-  if (!o) return { ok: false, error: "Order not found." };
-  if (!nextSteps(o.status, o.fulfillment).includes(to as never)) return { ok: false, error: `It can't go from ${orderStatus(o.status).hq.toLowerCase()} to ${orderStatus(to).hq.toLowerCase()}.` };
-  if (to === "cancelled" && o.payment_status === "paid") return { ok: false, error: "This order was paid online. Refund it in Stripe first, then mark it refunded." };
-  const now = new Date().toISOString();
-  const patch: Record<string, unknown> = { status: to, updated_at: now };
-  if (to === "shipped") { patch.shipped_at = now; patch.carrier = (extra.carrier ?? "").trim().slice(0, 20); patch.tracking = (extra.tracking ?? "").trim().replace(/\s/g, "").slice(0, 60); }
-  if (to === "delivered") patch.delivered_at = now;
-  if (to === "cancelled") patch.cancelled_at = now;
-  const { data: moved } = await db.from("hv_orders").update(patch).eq("id", id).eq("status", o.status).select("id");
-  if (!moved?.length) return { ok: false, error: "Someone else just changed this order. Reload it." };
-  // The stock leaves the warehouse when the order goes out (oldest-expiring lots first).
-  let shortNote = "";
-  if (["shipped", "ready_for_pickup", "delivered"].includes(to)) {
-    const { data: short } = await db.rpc("hv_take_order_stock", { p_order: id, p_by: me.name });
-    const list = (short ?? []) as { sku: string; short: number }[];
-    if (list.length) shortNote = ` Warehouse stock was short: ${list.map((x) => `${x.sku} by ${x.short}`).join(", ")}. Fix the counts under Warehouse.`;
-  }
-  const label = orderStatus(to).hq;
-  await orderEvent(db, id, to, extra.note?.trim() || (to === "shipped" && patch.tracking ? `Shipped${patch.carrier ? ` by ${String(patch.carrier).toUpperCase()}` : ""}, tracking ${patch.tracking}.` : `${label}.`), me.name);
-  if (shortNote) await orderEvent(db, id, "stock_short", shortNote.trim(), me.name);
+  const r = await moveOrder(createAdminClient(), id, to, me.name, extra);
+  if (!r.ok) return r;
   await audit(me, "order.status", { type: "hv_order", id }, { to });
-  if (to === "shipped") await tellSalon(o, "on the way", `Your order shipped${patch.tracking ? `. Tracking: ${patch.carrier ? `${String(patch.carrier).toUpperCase()} ` : ""}${patch.tracking}` : "."}`);
-  if (to === "ready_for_pickup") await tellSalon(o, "ready for pickup", "Your order is packed and ready to pick up.");
-  if (to === "delivered") await tellSalon(o, "delivered", "Your order was delivered. Tap \"It arrived\" on the order to add it to your inventory.");
-  if (to === "cancelled") await tellSalon(o, "cancelled", `Your order was cancelled.${extra.note ? ` ${extra.note}` : ""}`);
   revalidatePath(`/hq/orders/${id}`);
   revalidatePath("/hq/orders");
   return { ok: true };
@@ -131,3 +102,43 @@ export async function certLink(id: string): Promise<{ ok: true; url: string } | 
   await audit(me, "resale_cert.view", { type: "business", id: data.business_id as string }, { cert: id });
   return { ok: true, url: s.signedUrl };
 }
+
+/** Makes a fresh no-login link for a vendor's part of an order and emails it (the old link stops working). */
+export async function resendVendorLink(shipmentId: string): Promise<{ ok: true; emailed: boolean; link: string } | { ok: false; error: string }> {
+  const me = await hqActor(["orders", "warehouse"]);
+  if (!me) return NOPE;
+  const db = createAdminClient();
+  const { data: s } = await db.from("hv_vendor_shipments").select("id,order_id,status,due_by,hv_vendors(name,email),hv_orders(number)").eq("id", shipmentId).maybeSingle();
+  if (!s || s.status !== "sent") return { ok: false, error: "This part isn't waiting on the vendor." };
+  const token = randomBytes(32).toString("hex");
+  await db.from("hv_vendor_shipments").update({ token_hash: vendorTokenHash(token) }).eq("id", s.id);
+  const link = `${process.env.SITE_URL ?? "https://chairvana.app"}/v/${token}`;
+  const v = s.hv_vendors as unknown as { name: string; email: string } | null;
+  const n = (s.hv_orders as unknown as { number: number } | null)?.number;
+  const send = configuredSender().email;
+  let emailed = false;
+  if (send && v?.email) {
+    try { await send(v.email, `Reminder: Hairvana drop-ship order #${n}`, `Please ship Hairvana order #${n}${s.due_by ? ` by ${s.due_by}` : ""}. The items, address and a box for the tracking number are here (no login needed):\n${link}\n\nThank you!`, { fromName: "Hairvana" }); emailed = true; } catch { /* shown below */ }
+  }
+  await orderEvent(db, s.order_id, "vendor_sent", `Resent the drop-ship link to ${v?.name ?? "the vendor"}.`, me.name);
+  await audit(me, "order.vendor_link", { type: "hv_order", id: s.order_id }, {});
+  return { ok: true, emailed, link };
+}
+
+/** A manual credit (goodwill) or correction on a salon's supply account. */
+export async function adjustCredit(businessId: string, cents: number, reason: string): Promise<{ ok: true; balance: string } | { ok: false; error: string }> {
+  const me = await hqActor(["orders", "finance"]);
+  if (!me) return NOPE;
+  const change = Math.round(Number(cents));
+  const why = String(reason ?? "").trim().slice(0, 200);
+  if (!/^[0-9a-f-]{36}$/i.test(businessId) || !change || Math.abs(change) > 10_000_00) return { ok: false, error: "Enter an amount (up to $10,000)." };
+  if (!why) return { ok: false, error: "Add a reason; the salon sees it." };
+  const db = createAdminClient();
+  const now = await creditBalance(db, businessId);
+  if (now + change < 0) return { ok: false, error: `They only have ${fmtMoney(now)} in credit.` };
+  const { error } = await db.from("hv_credits").insert({ business_id: businessId, change_cents: change, reason: why, by_name: me.name });
+  if (error) return { ok: false, error: "Couldn't save." };
+  await audit(me, "credit.adjust", { type: "business", id: businessId }, { change, why });
+  return { ok: true, balance: fmtMoney(now + change) };
+}
+const fmtMoney = (c: number) => `$${(c / 100).toFixed(2)}`;

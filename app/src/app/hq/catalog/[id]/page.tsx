@@ -42,7 +42,7 @@ export default async function HqProduct({ params }: { params: Promise<{ id: stri
               brandId: s(p?.brand_id) || ((brands ?? []).find((b) => b.house)?.id as string) || (brands![0].id as string),
               name: s(p?.name), description: s(p?.description), category: s(p?.category) || "care",
               professional: p ? !!p.professional : true, retail: p ? !!p.retail : false, storeDropship: p ? !!p.store_dropship : false,
-              hazmat: s(p?.hazmat) || "none", ingredients: s(p?.ingredients), active: p ? !!p.active : true,
+              hazmat: s(p?.hazmat) || "none", ingredients: s(p?.ingredients), active: p ? !!p.active : true, fulfilledBy: p?.fulfilled_by === "vendor" ? "vendor" : "warehouse",
             }}
             variants={(p?.hv_variants ?? []).sort((a, b) => Number(a.sort) - Number(b.sort)).map((v) => ({
               id: v.id as string, sku: s(v.sku), upc: s(v.upc), size: s(v.size_label), color: s(v.color_label), casePack: s(v.case_pack), weightOz: s(v.weight_oz),

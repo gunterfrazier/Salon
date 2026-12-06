@@ -14,7 +14,7 @@ const TERMS: Record<string, string> = { none: "Pay as you order", net15: "Net 15
 export default async function SupplyAccount() {
   const ctx = await requirePermission("inventory.order");
   const db = createAdminClient();
-  const [acct, bal, { data: certs }] = await Promise.all([loadAccount(db, ctx.business.id), openBalance(db, ctx.business.id), db.from("hv_tax_certs").select("id,state,cert_number,status,note,expires_on,created_at").eq("business_id", ctx.business.id).order("created_at", { ascending: false })]);
+  const [acct, bal, { data: certs }, { data: ledger }] = await Promise.all([loadAccount(db, ctx.business.id), openBalance(db, ctx.business.id), db.from("hv_tax_certs").select("id,state,cert_number,status,note,expires_on,created_at").eq("business_id", ctx.business.id).order("created_at", { ascending: false }), db.from("hv_credits").select("id,change_cents,reason,at").eq("business_id", ctx.business.id).order("at", { ascending: false }).limit(20)]);
   const card = "rounded-2xl border border-line bg-surface p-4";
   return (
     <StaffShell current="/app/supplies">
@@ -26,6 +26,13 @@ export default async function SupplyAccount() {
           <div className={card}><p className="text-sm text-muted">Terms</p><p className="mt-1 font-semibold">{TERMS[acct.terms]}{acct.onHold ? " · on hold" : ""}</p></div>
           <div className={card}><p className="text-sm text-muted">Owed on account</p><p className="mt-1 font-semibold tabular-nums">{fmt(bal)}</p>{acct.terms !== "none" && <p className="text-xs text-muted">{fmt(Math.max(0, acct.creditLimitCents - bal))} of {fmt(acct.creditLimitCents)} available</p>}</div>
         </section>
+        {(acct.creditCents || ledger?.length) ? (
+          <section className={card}>
+            <h2 className="font-semibold">Credit: <span className="tabular-nums">{fmt(acct.creditCents ?? 0)}</span></h2>
+            <p className="text-xs text-muted">Credit from returns comes off your next order automatically{acct.route ? `. Local deliveries: ${acct.route.name}` : ""}.</p>
+            <ul className="mt-2 divide-y divide-line text-sm">{(ledger ?? []).map((l) => <li key={l.id} className="flex justify-between py-1.5"><span>{l.reason}<span className="block text-xs text-muted">{new Date(l.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span></span><span className="tabular-nums">{l.change_cents > 0 ? "+" : "−"}{fmt(Math.abs(l.change_cents))}</span></li>)}</ul>
+          </section>
+        ) : null}
         <section className={`${card} space-y-3`}>
           <div>
             <h2 className="font-semibold">Resale certificate</h2>

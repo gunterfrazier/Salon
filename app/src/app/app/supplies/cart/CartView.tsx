@@ -61,7 +61,7 @@ export default function CartView({ businessId, address, pickup, freeShipOver }: 
         <fieldset className="space-y-2 rounded-2xl border border-line bg-surface p-4 text-sm">
           <legend className="px-1 font-semibold">Delivery</legend>
           <label className="flex items-start gap-2"><input type="radio" name="how" className="mt-1" checked={how === "ship"} onChange={() => setHow("ship")} /><span>Ship to the salon<span className="block text-xs text-muted">Free over {fmt(freeShipOver)}.</span></span></label>
-          {q?.localDelivery && <label className="flex items-start gap-2"><input type="radio" name="how" className="mt-1" checked={how === "delivery"} onChange={() => setHow("delivery")} /><span>Local delivery by Hairvana</span></label>}
+          {q?.localDelivery && <label className="flex items-start gap-2"><input type="radio" name="how" className="mt-1" checked={how === "delivery"} onChange={() => setHow("delivery")} /><span>Local delivery by Hairvana{q.deliveryOn && <span className="block text-xs text-muted">Next delivery: {new Date(`${q.deliveryOn}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" })}</span>}</span></label>}
           <label className="flex items-start gap-2"><input type="radio" name="how" className="mt-1" checked={how === "pickup"} onChange={() => setHow("pickup")} /><span>Pick up from Hairvana<span className="block text-xs text-muted">{[pickup.address, pickup.hours].filter(Boolean).join(" · ") || "We'll text you when it's ready."}</span></span></label>
           {how !== "pickup" && (
             <div className="grid gap-2 pt-2 sm:grid-cols-6">
@@ -82,15 +82,18 @@ export default function CartView({ businessId, address, pickup, freeShipOver }: 
           <p className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">{fmt(q?.subtotal)}</span></p>
           <p className="flex justify-between"><span>{how === "pickup" ? "Pickup" : how === "delivery" ? "Delivery" : "Shipping"}</span><span className="tabular-nums">{q ? (q.shipping ? fmt(q.shipping) : "Free") : "—"}</span></p>
           <p className="flex justify-between"><span>Sales tax</span><span className="tabular-nums">{fmt(q?.tax)}</span></p>
-          <p className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>Total</span><span className="tabular-nums">{fmt(q?.total)}</span></p>
+          {!!q?.credit && <p className="flex justify-between text-emerald-700 dark:text-emerald-300"><span>Account credit</span><span className="tabular-nums">−{fmt(q.credit)}</span></p>}
+          <p className="flex justify-between border-t border-line pt-2 text-base font-semibold"><span>{q?.credit ? "To pay" : "Total"}</span><span className="tabular-nums">{fmt(q?.total)}</span></p>
         </div>
+        {q?.total === 0 ? <p className="rounded-2xl border border-line bg-surface p-4 text-sm">Your account credit covers this order.</p> : (
         <fieldset className="space-y-2 rounded-2xl border border-line bg-surface p-4 text-sm">
           <legend className="px-1 font-semibold">Payment</legend>
           <label className={`flex items-start gap-2 ${q && !q.card ? "opacity-50" : ""}`}><input type="radio" name="pay" className="mt-1" disabled={!!q && !q.card} checked={pay === "card"} onChange={() => setPay("card")} /><span>Card or bank account<span className="block text-xs text-muted">{q && !q.card ? "Not available yet." : "Pay securely with Stripe."}</span></span></label>
           <label className={`flex items-start gap-2 ${q && !q.terms.ok ? "opacity-60" : ""}`}><input type="radio" name="pay" className="mt-1" disabled={!q?.terms.ok} checked={pay === "terms"} onChange={() => setPay("terms")} /><span>On account{q?.dueOn ? `, due ${new Date(`${q.dueOn}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}` : ""}<span className="block text-xs text-muted">{q?.terms.ok ? "We'll invoice your salon." : q?.terms.reason}</span></span></label>
         </fieldset>
+        )}
         {err && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{err}</p>}
-        <button disabled={busy || !q?.lines.length || (pay === "card" ? !q?.card : !q?.terms.ok)} onClick={place} className="w-full rounded-full bg-foreground px-5 py-3 font-semibold text-background disabled:opacity-50">{busy ? "Working…" : pay === "card" ? "Continue to payment" : "Place order"}</button>
+        <button disabled={busy || !q?.lines.length || (q?.total !== 0 && (pay === "card" ? !q?.card : !q?.terms.ok))} onClick={place} className="w-full rounded-full bg-foreground px-5 py-3 font-semibold text-background disabled:opacity-50">{busy ? "Working…" : q?.total === 0 || pay !== "card" ? "Place order" : "Continue to payment"}</button>
       </aside>
     </div>
   );

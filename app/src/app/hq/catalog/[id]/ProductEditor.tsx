@@ -40,6 +40,7 @@ export default function ProductEditor(p: { id: string | null; canEdit: boolean; 
         <label className="text-sm sm:col-span-2">Name<input className={field} maxLength={160} value={v.name} onChange={(e) => set("name", e.target.value)} placeholder="Bond Repair Shampoo" /></label>
         <label className="text-sm">Brand<select className={field} value={v.brandId} onChange={(e) => set("brandId", e.target.value)}>{p.brands.map((b) => <option key={b.id} value={b.id}>{b.name}{b.house ? " (our brand)" : ""}</option>)}</select></label>
         <label className="text-sm">Category<select className={field} value={v.category} onChange={(e) => set("category", e.target.value)}>{CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></label>
+        <label className="text-sm sm:col-span-2">Shipped by<select className={field} value={v.fulfilledBy ?? "warehouse"} onChange={(e) => set("fulfilledBy", e.target.value as "warehouse" | "vendor")}><option value="warehouse">Our warehouse</option><option value="vendor">The vendor, straight to the salon</option></select></label>
         <label className="text-sm sm:col-span-2">Shipping safety<select className={field} value={v.hazmat} onChange={(e) => set("hazmat", e.target.value)}>{HAZMAT.map((h) => <option key={h.key} value={h.key}>{h.label}</option>)}</select></label>
         <fieldset className="text-sm sm:col-span-3">
           <legend>Where it&rsquo;s sold</legend>

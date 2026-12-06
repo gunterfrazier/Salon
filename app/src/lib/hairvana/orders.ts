@@ -21,6 +21,8 @@ export interface Account {
   creditLimitCents: number;
   onHold: boolean;
   localDelivery: boolean;
+  /** Credit on the account (from returns), used automatically. */
+  creditCents?: number;
 }
 
 export interface Settings { freeShipOverCents: number; flatShipCents: number; deliveryCents: number }
@@ -31,6 +33,9 @@ export interface Quote {
   subtotal: number;
   shipping: number;
   tax: number;
+  /** Credit used on this order. */
+  credit: number;
+  /** What's left to pay after credit. */
   total: number;
   problems: string[];
 }
@@ -53,7 +58,9 @@ export function quote(cart: { variantId: string; qty: number }[], variants: Map<
   const shipping = fulfillment === "pickup" ? 0 : fulfillment === "delivery" ? s.deliveryCents : subtotal >= s.freeShipOverCents ? 0 : lines.length ? s.flatShipCents : 0;
   const taxable = lines.filter((l) => l.taxable).reduce((a, l) => a + l.line_cents, 0);
   const tax = Math.round((taxable * acct.taxRateBp) / 10000);
-  return { lines, subtotal, shipping, tax, total: subtotal + shipping + tax, problems };
+  const gross = subtotal + shipping + tax;
+  const credit = Math.max(0, Math.min(acct.creditCents ?? 0, gross));
+  return { lines, subtotal, shipping, tax, credit, total: gross - credit, problems };
 }
 
 /** Can this order go on the salon's account (net terms)? */
