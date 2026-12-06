@@ -13,13 +13,17 @@ import { stockLabel } from "@/lib/store/rules";
 import { shopProducts } from "@/lib/store/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import ShopView from "./ShopView";
+import DirectShop from "./DirectShop";
+import { confirmDirectOrder } from "./direct-actions";
+import { directStorefront } from "@/lib/hairvana/store-server";
+import { loadSettings } from "@/lib/hairvana/server";
 import { intensityDemoProducts, intensityDemoDescriptions } from "@/lib/store/intensity-demo-catalog";
 
 import { retroRivieraDemoProducts, retroRivieraDemoDescriptions } from "@/lib/store/retro-riviera-demo-catalog";
 
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string; ordered?: string }> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ from?: string; ordered?: string; direct?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const s = await loadSalonProfile((await params).slug);
@@ -32,12 +36,15 @@ export default async function ShopPage({ params, searchParams }: Props) {
   const s = await loadSalonProfile(slug);
   if (!s || !s.shopOpen) notFound();
   const db = createAdminClient();
-  const [products, bookingOffer, paymentAccount] = await Promise.all([
+  const [products, bookingOffer, paymentAccount, direct, hv, directDone] = await Promise.all([
     shopProducts(db, s.id, s.slug === "intensity-salon"),
     s.bookingOpen && s.marketingEnabled && s.stylists.length
       ? featuredBookingOffer(db, s.id, todayIn(s.timezone), { showcase: true })
       : null,
     s.slug === "intensity-salon" ? null : getStorePaymentAccount(db, s.id),
+    s.slug === "intensity-salon" ? Promise.resolve([]) : directStorefront(db, s.id),
+    loadSettings(db),
+    typeof sp.direct === "string" ? confirmDirectOrder(s.slug, sp.direct) : Promise.resolve(null),
   ]);
   const demo = s.slug === "intensity-salon";
   const checkout = demo ? readCheckoutSettings({ pickupPayment: "choice", holdDays: 3, shippingEnabled: true, shippingBaseCents: 795, shippingExtraCents: 150 }) : s.checkout ?? readCheckoutSettings(null);
@@ -77,6 +84,7 @@ export default async function ShopPage({ params, searchParams }: Props) {
         source={typeof sp.from === "string" ? sp.from.replace(/[^a-z0-9:-]/gi, "").slice(0, 80) : null}
         products={catalog}
       />
+      <DirectShop slug={s.slug} salon={s.name} products={direct} shipCents={hv.storeShipCents} freeOverCents={hv.storeFreeOverCents} done={directDone && directDone.state !== "none" ? directDone : null} />
       {bookingOffer && <PublicOffer slug={s.slug} offer={bookingOffer} />}
       {s.shopLinks.length > 0 && (
         <p className="text-sm">Also from {s.name}: {s.shopLinks.map((l, i) => <span key={l.key}>{i > 0 && " · "}<a href={`/s/${s.slug}/go/${l.key}`} rel="noopener" className="underline">{l.label} ↗</a></span>)}</p>

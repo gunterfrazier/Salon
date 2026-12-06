@@ -14,7 +14,7 @@ export default async function ReportProblem({ params }: { params: Promise<{ id: 
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const db = createAdminClient();
-  const { data: o } = await db.from("hv_orders").select("id,number,status,delivered_at,shipped_at,hv_order_lines(id,sku,name,qty)").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: o } = await db.from("hv_orders").select("id,number,status,delivered_at,shipped_at,hv_order_lines(id,sku,name,qty)").eq("id", id).eq("business_id", ctx.business.id).eq("channel", "supply").maybeSingle();
   if (!o) notFound();
   const ok = canReport(o);
   return (

@@ -20,7 +20,7 @@ export default async function HqSupplySettings() {
         <nav><Link href="/hq/orders" className="text-sm font-semibold underline">Orders</Link></nav>
         <h1 className="text-2xl font-semibold">Shipping and pickup</h1>
         <p className="text-sm text-muted">What salons pay for delivery in the Supply portal, and where they pick up. The ship-from address is used for shipping labels.</p>
-        <SupplySettingsForm initial={{ freeShipOver: dollars(s.freeShipOverCents), flatShip: dollars(s.flatShipCents), delivery: dollars(s.deliveryCents), pickupAddress: s.pickupAddress, pickupHours: s.pickupHours, orderEmail: s.orderEmail, shipFrom: (extra?.ship_from as Record<string, string> | null) ?? { name: "Hairvana", line1: "", line2: "", city: "", state: "", postal_code: "", phone: "" }, boxOz: String(extra?.box_oz ?? 8) }} />
+        <SupplySettingsForm initial={{ freeShipOver: dollars(s.freeShipOverCents), flatShip: dollars(s.flatShipCents), delivery: dollars(s.deliveryCents), pickupAddress: s.pickupAddress, pickupHours: s.pickupHours, orderEmail: s.orderEmail, shipFrom: (extra?.ship_from as Record<string, string> | null) ?? { name: "Hairvana", line1: "", line2: "", city: "", state: "", postal_code: "", phone: "" }, boxOz: String(extra?.box_oz ?? 8), storeShip: dollars(s.storeShipCents), storeFreeOver: dollars(s.storeFreeOverCents) }} />
       </main>
     </HqShell>
   );

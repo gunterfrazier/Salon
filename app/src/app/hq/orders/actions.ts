@@ -47,15 +47,15 @@ export async function saveOrderNote(id: string, note: string): Promise<Result> {
   return { ok: true };
 }
 
-export async function saveSupplySettings(v: { freeShipOver: string; flatShip: string; delivery: string; pickupAddress: string; pickupHours: string; orderEmail: string; shipFrom?: Record<string, string>; boxOz?: string }): Promise<Result> {
+export async function saveSupplySettings(v: { freeShipOver: string; flatShip: string; delivery: string; pickupAddress: string; pickupHours: string; orderEmail: string; shipFrom?: Record<string, string>; boxOz?: string; storeShip?: string; storeFreeOver?: string }): Promise<Result> {
   const me = await hqActor(["orders", "finance"]);
   if (!me) return NOPE;
-  const a = money(v.freeShipOver), b = money(v.flatShip), c = money(v.delivery);
-  if (a === "invalid" || b === "invalid" || c === "invalid") return { ok: false, error: "Check the dollar amounts." };
+  const a = money(v.freeShipOver), b = money(v.flatShip), c = money(v.delivery), d = money(v.storeShip ?? "7.95"), e = money(v.storeFreeOver ?? "75");
+  if ([a, b, c, d, e].includes("invalid")) return { ok: false, error: "Check the dollar amounts." };
   const from = v.shipFrom && v.shipFrom.line1 ? cleanAddress(v.shipFrom) : null;
   if (v.shipFrom?.line1 && !from) return { ok: false, error: "Check the ship-from address (street, city, 2-letter state, ZIP)." };
   const box = Math.round(Number(v.boxOz ?? 8));
-  const row = { ship_from: from ? { ...from, phone: (v.shipFrom?.phone ?? "").trim().slice(0, 20) } : null, box_oz: Number.isFinite(box) && box >= 0 ? box : 8, free_ship_over_cents: a ?? 0, flat_ship_cents: b ?? 0, delivery_cents: c ?? 0, pickup_address: v.pickupAddress.trim().slice(0, 300), pickup_hours: v.pickupHours.trim().slice(0, 200), order_email: v.orderEmail.trim().slice(0, 200), updated_at: new Date().toISOString() };
+  const row = { ship_from: from ? { ...from, phone: (v.shipFrom?.phone ?? "").trim().slice(0, 20) } : null, box_oz: Number.isFinite(box) && box >= 0 ? box : 8, free_ship_over_cents: a ?? 0, flat_ship_cents: b ?? 0, delivery_cents: c ?? 0, store_ship_cents: (d as number | null) ?? 0, store_free_over_cents: (e as number | null) ?? 0, pickup_address: v.pickupAddress.trim().slice(0, 300), pickup_hours: v.pickupHours.trim().slice(0, 200), order_email: v.orderEmail.trim().slice(0, 200), updated_at: new Date().toISOString() };
   await createAdminClient().from("hv_settings").upsert({ id: true, ...row });
   await audit(me, "orders.settings", null, row);
   revalidatePath("/hq/orders/settings");
@@ -142,3 +142,17 @@ export async function adjustCredit(businessId: string, cents: number, reason: st
   return { ok: true, balance: fmtMoney(now + change) };
 }
 const fmtMoney = (c: number) => `$${(c / 100).toFixed(2)}`;
+
+/** The real freight on a store sale (when the label wasn't bought here, or to correct it). */
+export async function setFreight(id: string, dollars: string): Promise<Result> {
+  const me = await hqActor(["orders", "warehouse", "finance"]);
+  if (!me) return NOPE;
+  const c = money(dollars);
+  if (c === "invalid") return { ok: false, error: "Check the amount." };
+  const db = createAdminClient();
+  const { data } = await db.from("hv_orders").update({ freight_cents: c, updated_at: new Date().toISOString() }).eq("id", id).eq("channel", "store").is("payout_id", null).select("id");
+  if (!data?.length) return { ok: false, error: "This sale is already on a statement." };
+  await audit(me, "order.freight", { type: "hv_order", id }, { cents: c });
+  revalidatePath(`/hq/orders/${id}`);
+  return { ok: true };
+}
