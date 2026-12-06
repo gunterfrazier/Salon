@@ -59,8 +59,11 @@ export async function syncSupplyPayment(db: SupabaseClient, orderId: string, kno
   } else if (s.status === "complete") {
     if (s.amount_total !== o.total_cents) throw new Error("Payment total doesn't match the order.");
     const paid = s.payment_status === "paid";
-    const { data: moved } = await db.from("hv_orders").update({ status: o.status === "awaiting_payment" ? "placed" : o.status, payment_status: paid ? "paid" : "unpaid", paid_at: paid ? now : null, payment_intent: s.payment_intent, updated_at: now }).eq("id", o.id).neq("payment_status", "paid").select("id");
-    if (moved?.length) await orderEvent(db, o.id, paid ? "paid" : "payment_processing", paid ? "Paid online." : "Bank payment is clearing (usually 3 to 5 business days).");
+    const { data: moved } = await db.from("hv_orders").update({ status: o.status === "awaiting_payment" ? "placed" : o.status, payment_status: paid ? "paid" : "unpaid", paid_at: paid ? now : null, paid_cents: paid ? o.total_cents : 0, payment_intent: s.payment_intent, updated_at: now }).eq("id", o.id).neq("payment_status", "paid").select("id");
+    if (moved?.length) {
+      await orderEvent(db, o.id, paid ? "paid" : "payment_processing", paid ? "Paid online." : "Bank payment is clearing (usually 3 to 5 business days).");
+      if (paid) { const { awardPoints } = await import("./finance-server"); await awardPoints(db, o.id); }
+    }
   }
 }
 

@@ -77,8 +77,8 @@ export async function shopCatalog(db: SupabaseClient, acct: Account, today: stri
 
 /** What the salon owes on account: invoiced orders not yet paid. */
 export async function openBalance(db: SupabaseClient, businessId: string): Promise<number> {
-  const { data } = await db.from("hv_orders").select("total_cents").eq("business_id", businessId).eq("payment_method", "terms").eq("payment_status", "invoiced").neq("status", "cancelled");
-  return (data ?? []).reduce((a, o) => a + (o.total_cents as number), 0);
+  const { data } = await db.from("hv_orders").select("total_cents,paid_cents").eq("business_id", businessId).eq("payment_method", "terms").eq("payment_status", "invoiced").neq("status", "cancelled");
+  return (data ?? []).reduce((a, o) => a + (o.total_cents as number) - ((o.paid_cents as number) ?? 0), 0);
 }
 
 export async function orderEvent(db: SupabaseClient, orderId: string, kind: string, note = "", by = "") {

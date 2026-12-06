@@ -8,6 +8,8 @@ import { dollars, fmt } from "@/lib/hairvana/catalog";
 import { creditBalance, openBalance } from "@/lib/hairvana/server";
 import { audit, requireHq } from "@/lib/hq/auth";
 import { hasRole } from "@/lib/hq/roles";
+import { healthFor } from "@/lib/hairvana/finance-server";
+import { todayIn } from "@/lib/time/zone";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const metadata = { title: "Salon" };
@@ -27,6 +29,7 @@ export default async function HqSalon({ params }: { params: Promise<{ id: string
   const db = createAdminClient();
   const { data: b } = await db.from("businesses").select("id,name,slug,status,listed,kind,street,city,state,zip,phone,timezone,created_at,features,stripe_store_account_id,survey_settings").eq("id", id).maybeSingle();
   if (!b) notFound();
+  const [health] = await healthFor(db, todayIn(process.env.HQ_TIMEZONE ?? "America/Chicago"), [id]);
   const [team, clients, appts, failed, failedList, kiosks, stations, onboarding, log] = await Promise.all([
     db.from("staff").select("id,display_name,role,email,phone,active,auth_user_id").eq("business_id", id).is("support_until", null).order("role").order("display_name"),
     db.from("clients").select("id", { count: "exact", head: true }).eq("business_id", id),
@@ -81,6 +84,13 @@ export default async function HqSalon({ params }: { params: Promise<{ id: string
           prices={(special ?? []).map((x) => { const v = x.hv_variants as unknown as { sku: string; size_label: string; hv_products: { name: string } | null } | null; return { sku: v?.sku ?? "", price: ((x.price_cents as number) / 100).toFixed(2), name: [v?.hv_products?.name, v?.size_label].filter(Boolean).join(" ") }; })}
         />
 
+        {health && (
+          <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-sm">
+            <span className={`rounded-full px-3 py-1 text-lg font-semibold tabular-nums ${health.band === "good" ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100" : health.band === "watch" ? "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100" : "bg-red-100 text-red-900 dark:bg-red-900/40 dark:text-red-100"}`}>{health.score}</span>
+            <span className="flex-1"><strong>Account health</strong><span className="block text-muted">{health.reasons.join(" · ") || "All good"}</span></span>
+            {hasRole(staff.roles, ["finance"]) && <Link className="font-semibold underline" href={`/hq/finance/statement/${id}`}>Statement and payments</Link>}
+          </section>
+        )}
         <SupplyAccount
           businessId={b.id}
           canEdit={hasRole(staff.roles, ["finance", "orders"])}
