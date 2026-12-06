@@ -33,15 +33,9 @@ export async function moveOrder(db: SupabaseClient, id: string, to: string, by: 
   if (to === "cancelled") patch.cancelled_at = now;
   // Store sales: the salon's share comes due 30 days after delivery.
   if (o.channel === "store" && (to === "shipped" || to === "delivered")) patch.payable_on = payableOn(to === "shipped" ? now : (o.shipped_at as string | null) ?? now, to === "delivered" ? now : null);
-  const { data: moved } = await db.from("hv_orders").update(patch).eq("id", id).eq("status", o.status).select("id");
-  if (!moved?.length) return { ok: false, error: "Someone else just changed this order. Reload it." };
+  const { error: moveError } = await db.rpc("hv_move_order_stock", { p_order: id, p_from: o.status, p_to: to, p_by: by, p_patch: patch });
+  if (moveError) return { ok: false, error: moveError.message.includes("Warehouse stock is short") ? "Warehouse stock is short. No inventory or order status was changed." : "Order not changed. Reload and check its status." };
 
-  let shortNote = "";
-  if (["shipped", "ready_for_pickup", "delivered"].includes(to)) {
-    const { data: short } = await db.rpc("hv_take_order_stock", { p_order: id, p_by: by });
-    const list = (short ?? []) as { sku: string; short: number }[];
-    if (list.length) shortNote = `Warehouse stock was short: ${list.map((x) => `${x.sku} by ${x.short}`).join(", ")}. Fix the counts under Warehouse.`;
-  }
   if (to === "processing") await sendVendorShipments(db, o as { id: string; number: number; ship_to: Record<string, string> | null });
   if (to === "cancelled") {
     if (o.credit_cents > 0) await db.from("hv_credits").insert({ business_id: o.business_id, change_cents: o.credit_cents, reason: `Order #${o.number} cancelled`, order_id: id, by_name: by });
@@ -52,7 +46,6 @@ export async function moveOrder(db: SupabaseClient, id: string, to: string, by: 
   const label = orderStatus(to).hq;
   const deliveredNote = to === "delivered" && extra.delivered?.to ? `Delivered, received by ${extra.delivered.to}.` : "";
   await orderEvent(db, id, to, extra.note?.trim() || deliveredNote || (to === "shipped" && patch.tracking ? `Shipped${patch.carrier ? ` by ${String(patch.carrier).toUpperCase()}` : ""}, tracking ${patch.tracking}.` : `${label}.`), by);
-  if (shortNote) await orderEvent(db, id, "stock_short", shortNote, by);
   if (o.channel === "store") await tellClient(o as unknown as StoreOrder, to, patch);
   else {
     if (to === "shipped") await tellSalonAboutOrder(o, o.fulfillment === "delivery" ? "out for delivery" : "on the way", o.fulfillment === "delivery" ? "Your order is out for delivery today." : `Your order shipped${patch.tracking ? `. Tracking: ${patch.carrier ? `${String(patch.carrier).toUpperCase()} ` : ""}${patch.tracking}` : "."}`);
