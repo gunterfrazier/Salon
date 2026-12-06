@@ -11,6 +11,7 @@ export const KIOSK_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 export const KIOSK_MODES = {
   check_in: { label: "Client check-in", hint: "Clients check in for appointments, fill in forms and join the walk-in line." },
   staff_clock: { label: "Staff time clock", hint: "Team members clock in and out and take breaks with their own PIN." },
+  shop: { label: "Product display", hint: "Clients browse your retail products and Hairvana products, and scan to buy on their own phone." },
 } as const;
 export type KioskMode = keyof typeof KIOSK_MODES;
 export const isKioskMode = (m: string): m is KioskMode => m in KIOSK_MODES;
