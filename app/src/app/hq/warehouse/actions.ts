@@ -105,32 +105,26 @@ export async function sendPo(id: string): Promise<Result> {
 }
 
 /** Receives what arrived: each row adds a lot (lot number, expiration, bin) and updates our cost. */
-export async function receivePo(id: string, rows: { lineId: string; qty: string; lot: string; expires: string; bin: string }[]): Promise<Result> {
+export async function receivePo(id: string, rows: { lineId: string; qty: string; lot: string; expires: string; bin: string; expectedReceived: number }[]): Promise<Result> {
   const me = await hqActor(["warehouse"]);
   if (!me) return NOPE;
-  const db = createAdminClient();
-  const { data: po } = await db.from("hv_pos").select("id,status,hv_po_lines(id,variant_id,qty,cost_cents,received_qty)").eq("id", id).maybeSingle();
-  if (!po || !["sent", "partial"].includes(po.status as string)) return { ok: false, error: "Only a sent purchase order can be received." };
-  const lines = new Map((po.hv_po_lines as { id: string; variant_id: string; qty: number; cost_cents: number; received_qty: number }[]).map((l) => [l.id, l]));
-  let count = 0;
+  if (!Array.isArray(rows) || rows.length > 1000) return { ok: false, error: "Invalid receipt." };
+  const clean = [];
   for (const r of rows) {
-    const l = lines.get(r.lineId);
+    if (r.qty.trim() === "" || r.qty.trim() === "0") continue;
+    if (!/^\d+$/.test(r.qty.trim()) || !Number.isSafeInteger(Number(r.qty)) || !Number.isSafeInteger(r.expectedReceived) || r.expectedReceived < 0) return { ok: false, error: "Enter whole, positive quantities." };
     const c = cleanLotInput(r);
-    if (!l || !c || !c.qty) continue;
-    const { data: lot } = await db.from("hv_lots").insert({ variant_id: l.variant_id, on_hand: c.qty, lot: c.lot, expires_on: c.expires, bin: c.bin }).select("id").single();
-    await db.from("hv_stock_moves").insert({ variant_id: l.variant_id, lot_id: lot?.id, change: c.qty, reason: "receive", po_id: id, by_name: me.name });
-    await db.from("hv_po_lines").update({ received_qty: l.received_qty + c.qty }).eq("id", l.id);
-    if (l.cost_cents) await db.from("hv_variants").update({ cost_cents: l.cost_cents, ...(c.bin ? { default_bin: c.bin } : {}) }).eq("id", l.variant_id);
-    l.received_qty += c.qty;
-    count += c.qty;
+    if (!c || !c.qty || c.qty !== Number(r.qty)) return { ok: false, error: "Check receipt quantities." };
+    clean.push({ line_id: r.lineId, qty: c.qty, expected_received: r.expectedReceived, lot: c.lot, expires: c.expires, bin: c.bin });
   }
-  if (!count) return { ok: false, error: "Enter how many arrived on at least one line." };
-  const done = [...lines.values()].every((l) => l.received_qty >= l.qty);
-  await db.from("hv_pos").update({ status: done ? "received" : "partial", received_at: done ? new Date().toISOString() : null, updated_at: new Date().toISOString() }).eq("id", id);
-  await audit(me, "po.receive", { type: "hv_po", id }, { units: count });
+  if (!clean.length) return { ok: false, error: "Enter how many arrived on at least one line." };
+  if (new Set(clean.map(r => r.line_id)).size !== clean.length) return { ok: false, error: "Duplicate receipt line." };
+  const { data, error } = await createAdminClient().rpc("hv_receive_po", { p_order: id, p_rows: clean, p_by: me.name });
+  if (error || !data) return { ok: false, error: "Receipt not confirmed. Reload the purchase order before retrying; check quantities." };
+  await audit(me, "po.receive", { type: "hv_po", id }, { units: data.units });
   revalidatePath(`/hq/warehouse/pos/${id}`);
   revalidatePath("/hq/warehouse");
-  return { ok: true, note: `Received ${count} unit${count === 1 ? "" : "s"}${done ? "; the order is complete" : ""}.` };
+  return { ok: true, note: `Received ${data.units} unit(s)${data.complete ? "; the order is complete" : ""}.` };
 }
 
 export async function cancelPo(id: string): Promise<Result> {

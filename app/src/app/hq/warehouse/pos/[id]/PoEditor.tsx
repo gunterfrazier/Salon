@@ -14,6 +14,7 @@ export default function PoEditor(p: { id: string; status: string; canEdit: boole
   const [expected, setExpected] = useState(p.expected);
   const [note, setNote] = useState(p.note);
   const [rec, setRec] = useState<Record<string, { qty: string; lot: string; expires: string; bin: string }>>(() => Object.fromEntries(p.lines.map((l) => [l.id!, { qty: String(Math.max(0, Number(l.qty) - l.received)), lot: "", expires: "", bin: l.bin }])));
+  const [receiptBaseline] = useState(() => Object.fromEntries(p.lines.map(l => [l.id!, l.received])));
   const [msg, setMsg] = useState("");
   const [busy, start] = useTransition();
   const draft = p.status === "draft" && p.canEdit;
@@ -67,7 +68,7 @@ export default function PoEditor(p: { id: string; status: string; canEdit: boole
               <label className="text-xs">Bin<input className={cell} value={rec[l.id!]?.bin ?? ""} onChange={(e) => setRec({ ...rec, [l.id!]: { ...rec[l.id!], bin: e.target.value } })} /></label>
             </div>
           ))}
-          <button disabled={busy} onClick={() => run(() => receivePo(p.id, Object.entries(rec).map(([lineId, x]) => ({ lineId, ...x }))), "Received.")} className="rounded-full bg-foreground px-4 py-2 font-semibold text-background">Receive into stock</button>
+          <button disabled={busy} onClick={() => run(() => receivePo(p.id, Object.entries(rec).map(([lineId, x]) => ({ lineId, ...x, expectedReceived: receiptBaseline[lineId] ?? -1 }))), "Received.")} className="rounded-full bg-foreground px-4 py-2 font-semibold text-background">Receive into stock</button>
         </section>
       )}
       <div className="flex gap-2 print:hidden"><button onClick={() => window.print()} className="rounded-full border border-line px-4 py-2 text-sm font-semibold">Print</button></div>
