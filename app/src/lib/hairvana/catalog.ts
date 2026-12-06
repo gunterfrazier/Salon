@@ -107,6 +107,8 @@ export interface ProductInput {
   hazmat: string;
   ingredients: string;
   active: boolean;
+  /** Who ships it: our warehouse, or the vendor straight to the salon. */
+  fulfilledBy?: "warehouse" | "vendor";
 }
 
 export function cleanProduct(p: Partial<ProductInput>) {
@@ -122,6 +124,7 @@ export function cleanProduct(p: Partial<ProductInput>) {
       professional: !!p.professional, retail: !!p.retail, store_dropship: !!p.storeDropship,
       hazmat: HAZMAT.some((h) => h.key === p.hazmat) ? p.hazmat! : "none",
       ingredients: clip(p.ingredients, 5000), active: p.active !== false,
+      fulfilled_by: p.fulfilledBy === "vendor" ? "vendor" : "warehouse",
     },
   };
 }

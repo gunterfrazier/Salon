@@ -33,6 +33,8 @@ export const HQ_NAV: { href: string; label: string; need: readonly HqRole[] | "a
   { href: "/hq/support", label: "Support", need: ["support"] },
   { href: "/hq/salons", label: "Salons", need: ["support", "finance", "orders"] },
   { href: "/hq/orders", label: "Orders", need: ["orders", "warehouse", "finance"] },
+  { href: "/hq/returns", label: "Returns", need: ["orders", "warehouse", "finance"] },
+  { href: "/hq/delivery", label: "Delivery", need: ["driver", "orders", "warehouse"] },
   { href: "/hq/warehouse", label: "Warehouse", need: ["warehouse", "orders", "catalog", "finance"] },
   { href: "/hq/catalog", label: "Catalog", need: ["catalog", "orders", "warehouse", "finance"] },
   { href: "/hq/announcements", label: "Announcements", need: ["support"] },

@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element -- delivery photos and signatures from private storage */
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import HqShell from "@/components/hq/HqShell";
@@ -8,6 +9,7 @@ import { nextSteps, orderStatus } from "@/lib/hairvana/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
 import HqOrderActions from "./HqOrderActions";
 import ShipLabel from "./ShipLabel";
+import VendorShipments from "./VendorShipments";
 
 export const metadata = { title: "Order" };
 export const dynamic = "force-dynamic";
@@ -21,6 +23,12 @@ export default async function HqOrder({ params }: { params: Promise<{ id: string
   const db = createAdminClient();
   const { data: o } = await db.from("hv_orders").select("*,businesses(id,name,phone),hv_order_lines(sku,name,qty,unit_cents,line_cents,taxable,cost_cents,upc),hv_order_events(kind,note,by_name,at)").eq("id", id).maybeSingle();
   if (!o) notFound();
+  const [{ data: vs }, { data: rets }, proof] = await Promise.all([
+    db.from("hv_vendor_shipments").select("id,status,carrier,tracking,due_by,shipped_at,vendor_note,hv_vendors(name,email)").eq("order_id", id).order("sent_at"),
+    db.from("hv_returns").select("id,number,status").eq("order_id", id).order("created_at"),
+    o.delivery_photo || o.delivery_signature ? Promise.all([o.delivery_photo, o.delivery_signature].map(async (p) => (p ? (await db.storage.from("hairvana-private").createSignedUrl(p, 3600)).data?.signedUrl ?? null : null))) : Promise.resolve([null, null]),
+  ]);
+  const today = new Date().toISOString().slice(0, 10);
   const lines = o.hv_order_lines as { sku: string; name: string; qty: number; unit_cents: number; line_cents: number; taxable: boolean; cost_cents: number | null; upc: string | null }[];
   const events = [...(o.hv_order_events as { kind: string; note: string; by_name: string; at: string }[])].sort((a, b) => a.at.localeCompare(b.at));
   const b = o.businesses as { id: string; name: string; phone: string | null } | null;
@@ -47,10 +55,13 @@ export default async function HqOrder({ params }: { params: Promise<{ id: string
                 <tr><td colSpan={3} className="p-2.5 text-right">Subtotal</td><td className="p-2.5 text-right tabular-nums">{fmt(o.subtotal_cents)}</td>{seesCost && <td className="p-2.5 text-right text-xs tabular-nums">{margin(cost, o.subtotal_cents) ?? "—"}%</td>}</tr>
                 <tr><td colSpan={3} className="p-2.5 text-right">Shipping</td><td className="p-2.5 text-right tabular-nums">{fmt(o.shipping_cents)}</td></tr>
                 <tr><td colSpan={3} className="p-2.5 text-right">Tax</td><td className="p-2.5 text-right tabular-nums">{fmt(o.tax_cents)}</td></tr>
-                <tr className="font-semibold"><td colSpan={3} className="p-2.5 text-right">Total</td><td className="p-2.5 text-right tabular-nums">{fmt(o.total_cents)}</td></tr>
+                {o.credit_cents > 0 && <tr><td colSpan={3} className="p-2.5 text-right">Account credit</td><td className="p-2.5 text-right tabular-nums">−{fmt(o.credit_cents)}</td></tr>}
+                <tr className="font-semibold"><td colSpan={3} className="p-2.5 text-right">{o.credit_cents > 0 ? "To pay" : "Total"}</td><td className="p-2.5 text-right tabular-nums">{fmt(o.total_cents)}</td></tr>
               </tfoot>
             </table>
           </div>
+          {!!vs?.length && <VendorShipments canSend={canMove} today={today} rows={vs.map((v) => ({ id: v.id, status: v.status, carrier: v.carrier, tracking: v.tracking, dueBy: v.due_by, shippedAt: v.shipped_at, note: v.vendor_note, vendor: (v.hv_vendors as unknown as { name: string; email: string } | null)?.name ?? "Vendor", email: (v.hv_vendors as unknown as { email: string } | null)?.email ?? "" }))} />}
+          {!!rets?.length && <p className="text-sm">Returns: {rets.map((r, i) => <span key={r.id}>{i ? ", " : ""}<Link className="font-semibold underline" href={`/hq/returns/${r.id}`}>#{r.number}</Link> ({r.status})</span>)}</p>}
           <ol className="space-y-1 text-xs text-muted">{events.map((e, i) => <li key={i}>{when(e.at)} · {e.note || e.kind}{e.by_name ? ` · ${e.by_name}` : ""}</li>)}</ol>
         </div>
         <aside className="space-y-3 text-sm">
@@ -63,6 +74,9 @@ export default async function HqOrder({ params }: { params: Promise<{ id: string
           <section className="space-y-1 rounded-2xl border border-line bg-surface p-3">
             <h2 className="font-semibold">{o.fulfillment === "pickup" ? "Pickup" : o.fulfillment === "delivery" ? "Local delivery to" : "Ship to"}</h2>
             {to ? <p>{[to.name, to.line1, to.line2, `${to.city}, ${to.state} ${to.postal_code}`].filter(Boolean).map((x) => <span key={x} className="block">{x}</span>)}</p> : <p className="text-muted">Salon picks up.</p>}
+            {o.delivery_on && <p className="pt-1">Delivery day: <strong>{new Date(`${o.delivery_on}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })}</strong></p>}
+            {o.delivered_to && <p className="pt-1">Received by <strong>{o.delivered_to}</strong>{o.delivery_note ? ` · ${o.delivery_note}` : ""}</p>}
+            {(proof[0] || proof[1]) && <div className="flex gap-2 pt-1">{proof[0] && <a href={proof[0]} target="_blank" rel="noreferrer"><img src={proof[0]} alt="Delivery photo" className="h-20 w-20 rounded-lg border border-line object-cover" /></a>}{proof[1] && <img src={proof[1]} alt="Signature" className="h-20 rounded-lg border border-line bg-white object-contain" />}</div>}
             {o.tracking && <p className="pt-1">Tracking: <strong>{o.carrier ? `${o.carrier.toUpperCase()} ` : ""}{o.tracking}</strong></p>}
           </section>
           <section className="space-y-1 rounded-2xl border border-line bg-surface p-3">

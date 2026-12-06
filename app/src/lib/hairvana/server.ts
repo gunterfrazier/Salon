@@ -3,13 +3,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { salonPrice } from "./catalog";
 import type { Account, CartVariant, Settings } from "./orders";
 
-export async function loadAccount(db: SupabaseClient, businessId: string): Promise<Account & { shipTo: Record<string, string> | null; tierName: string }> {
-  const [{ data: a }, { data: def }, { data: special }, { data: certs }] = await Promise.all([
-    db.from("hv_accounts").select("tier_id,terms,credit_limit_cents,tax_rate_bp,on_hold,local_delivery,ship_to,hv_price_tiers(name,discount_bp)").eq("business_id", businessId).maybeSingle(),
+export async function loadAccount(db: SupabaseClient, businessId: string): Promise<Account & { shipTo: Record<string, string> | null; tierName: string; route: { id: string; name: string; weekdays: number[]; cutoff: string } | null }> {
+  const [{ data: a }, { data: def }, { data: special }, { data: certs }, credit] = await Promise.all([
+    db.from("hv_accounts").select("tier_id,terms,credit_limit_cents,tax_rate_bp,on_hold,local_delivery,ship_to,hv_price_tiers(name,discount_bp),hv_routes(id,name,weekdays,cutoff,active)").eq("business_id", businessId).maybeSingle(),
     db.from("hv_price_tiers").select("name,discount_bp").eq("is_default", true).maybeSingle(),
     db.from("hv_salon_prices").select("variant_id,price_cents").eq("business_id", businessId),
     db.from("hv_tax_certs").select("expires_on").eq("business_id", businessId).eq("status", "approved"),
+    creditBalance(db, businessId),
   ]);
+  const r = a?.hv_routes as unknown as { id: string; name: string; weekdays: number[]; cutoff: string; active: boolean } | null;
+  const route = r?.active && r.weekdays.length ? { id: r.id, name: r.name, weekdays: r.weekdays, cutoff: r.cutoff } : null;
   const tier = (a?.hv_price_tiers as unknown as { name: string; discount_bp: number } | null) ?? def;
   const today = new Date().toISOString().slice(0, 10);
   return {
@@ -21,7 +24,9 @@ export async function loadAccount(db: SupabaseClient, businessId: string): Promi
     terms: ((a?.terms as Account["terms"]) ?? "none"),
     creditLimitCents: (a?.credit_limit_cents as number) ?? 0,
     onHold: !!a?.on_hold,
-    localDelivery: !!a?.local_delivery,
+    localDelivery: !!a?.local_delivery || !!route,
+    route,
+    creditCents: credit,
     shipTo: (a?.ship_to as Record<string, string> | null) ?? null,
   };
 }
@@ -78,4 +83,10 @@ export async function openBalance(db: SupabaseClient, businessId: string): Promi
 
 export async function orderEvent(db: SupabaseClient, orderId: string, kind: string, note = "", by = "") {
   await db.from("hv_order_events").insert({ order_id: orderId, kind, note: note.slice(0, 500), by_name: by.slice(0, 80) });
+}
+
+/** Credit on a salon's supply account (from returns), never below zero. */
+export async function creditBalance(db: SupabaseClient, businessId: string): Promise<number> {
+  const { data } = await db.from("hv_credits").select("change_cents").eq("business_id", businessId);
+  return Math.max(0, (data ?? []).reduce((a, r) => a + (r.change_cents as number), 0));
 }

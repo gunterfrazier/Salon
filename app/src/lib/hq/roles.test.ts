@@ -11,7 +11,7 @@ describe("HQ roles", () => {
   });
 
   it("shows each employee only their sections", () => {
-    expect(navFor(["driver"]).map((n) => n.label)).toEqual(["Home"]);
+    expect(navFor(["driver"]).map((n) => n.label)).toEqual(["Home", "Delivery"]);
     expect(navFor(["support"]).map((n) => n.label)).toEqual(["Home", "Support", "Salons", "Announcements", "Help center", "Rollouts", "App feedback"]);
     expect(navFor(["owner"]).map((n) => n.label)).toContain("Employees");
   });

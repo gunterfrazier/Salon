@@ -5,7 +5,7 @@ import OpenSalonButton from "@/components/hq/OpenSalonButton";
 import SalonPricing from "@/components/hq/SalonPricing";
 import SupplyAccount from "@/components/hq/SupplyAccount";
 import { dollars, fmt } from "@/lib/hairvana/catalog";
-import { openBalance } from "@/lib/hairvana/server";
+import { creditBalance, openBalance } from "@/lib/hairvana/server";
 import { audit, requireHq } from "@/lib/hq/auth";
 import { hasRole } from "@/lib/hq/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -40,12 +40,13 @@ export default async function HqSalon({ params }: { params: Promise<{ id: string
   ]);
   const { data: sessions } = await db.from("support_sessions").select("id,reason,started_at,expires_at,ended_at,hq_staff(name,email)").eq("business_id", id).order("started_at", { ascending: false }).limit(10);
   const canOpen = hasRole(staff.roles, ["support"]);
-  const [{ data: tiers }, { data: acct }, { data: special }, { data: certs }, balance] = await Promise.all([
+  const [{ data: tiers }, { data: acct }, { data: special }, { data: certs }, balance, credit] = await Promise.all([
     db.from("hv_price_tiers").select("id,name,discount_bp,is_default").order("discount_bp"),
     db.from("hv_accounts").select("tier_id,terms,credit_limit_cents,tax_rate_bp,on_hold,hold_note,local_delivery").eq("business_id", id).maybeSingle(),
     db.from("hv_salon_prices").select("price_cents,hv_variants(sku,size_label,hv_products(name))").eq("business_id", id),
     db.from("hv_tax_certs").select("id,state,cert_number,status,note,expires_on,created_at").eq("business_id", id).order("created_at", { ascending: false }),
     openBalance(db, id),
+    creditBalance(db, id),
   ]);
   await audit(staff, "salon.view", { type: "business", id });
   const card = "rounded-2xl border border-line bg-surface p-4";
@@ -84,6 +85,7 @@ export default async function HqSalon({ params }: { params: Promise<{ id: string
           businessId={b.id}
           canEdit={hasRole(staff.roles, ["finance", "orders"])}
           balance={fmt(balance)}
+          credit={fmt(credit)}
           initial={{ terms: (acct?.terms as string) ?? "none", creditLimit: dollars((acct?.credit_limit_cents as number) ?? 0), taxRate: String(((acct?.tax_rate_bp as number) ?? 0) / 100), onHold: !!acct?.on_hold, holdNote: (acct?.hold_note as string) ?? "", localDelivery: !!acct?.local_delivery }}
           certs={(certs ?? []).map((c) => ({ id: c.id as string, state: c.state as string, number: c.cert_number as string, status: c.status as string, note: c.note as string, expiresOn: (c.expires_on as string) ?? "", created: new Date(c.created_at as string).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) }))}
         />

@@ -20,7 +20,7 @@ async function stripe<T>(path: string, values?: URLSearchParams, idempotency?: s
   return (await r.json()) as T;
 }
 
-export async function openSupplyCheckout(order: { id: string; number: number; total_cents: number; placed_by_email: string | null }, lines: { name: string; qty: number; unit_cents: number }[], extras: { shipping: number; tax: number }, site: string): Promise<{ url: string; session: string }> {
+export async function openSupplyCheckout(order: { id: string; number: number; total_cents: number; placed_by_email: string | null }, lines: { name: string; qty: number; unit_cents: number }[], extras: { shipping: number; tax: number; credit?: number }, site: string): Promise<{ url: string; session: string }> {
   const back = `${site}/app/supplies/orders/${order.id}`;
   const f = new URLSearchParams({
     mode: "payment", success_url: `${back}?paid=1`, cancel_url: `${back}?back=1`,
@@ -30,7 +30,9 @@ export async function openSupplyCheckout(order: { id: string; number: number; to
   });
   if (order.placed_by_email) f.set("customer_email", order.placed_by_email);
   const all = [...lines.map((l) => ({ name: l.name, qty: l.qty, cents: l.unit_cents })), ...(extras.shipping ? [{ name: "Shipping", qty: 1, cents: extras.shipping }] : []), ...(extras.tax ? [{ name: "Sales tax", qty: 1, cents: extras.tax }] : [])];
-  all.forEach((l, i) => {
+  // Stripe has no negative lines: with account credit, charge one line for what's left.
+  const items = extras.credit ? [{ name: `Hairvana order #${order.number} (after ${(extras.credit / 100).toFixed(2)} credit)`, qty: 1, cents: order.total_cents }] : all;
+  items.forEach((l, i) => {
     f.set(`line_items[${i}][quantity]`, String(l.qty));
     f.set(`line_items[${i}][price_data][currency]`, "usd");
     f.set(`line_items[${i}][price_data][unit_amount]`, String(l.cents));
@@ -43,14 +45,17 @@ export async function openSupplyCheckout(order: { id: string; number: number; to
 
 /** Brings an order up to date with its Stripe checkout (on return, and from the webhook). */
 export async function syncSupplyPayment(db: SupabaseClient, orderId: string, known?: Session): Promise<void> {
-  const { data: o } = await db.from("hv_orders").select("id,status,payment_status,checkout_session_id,total_cents").eq("id", orderId).maybeSingle();
+  const { data: o } = await db.from("hv_orders").select("id,number,business_id,status,payment_status,checkout_session_id,total_cents,credit_cents").eq("id", orderId).maybeSingle();
   if (!o?.checkout_session_id || o.payment_status === "paid") return;
   const s = known ?? (await stripe<Session>(`checkout/sessions/${encodeURIComponent(o.checkout_session_id as string)}`));
   if (s.id !== o.checkout_session_id || s.metadata?.chairvana_supply_order !== o.id) throw new Error("Payment doesn't match the order.");
   const now = new Date().toISOString();
   if (s.status === "expired" && o.status === "awaiting_payment") {
-    await db.from("hv_orders").update({ status: "cancelled", cancelled_at: now, updated_at: now }).eq("id", o.id).eq("status", "awaiting_payment");
-    await orderEvent(db, o.id, "cancelled", "Payment wasn't finished in time.");
+    const { data: gone } = await db.from("hv_orders").update({ status: "cancelled", cancelled_at: now, updated_at: now }).eq("id", o.id).eq("status", "awaiting_payment").select("id");
+    if (gone?.length) {
+      await orderEvent(db, o.id, "cancelled", "Payment wasn't finished in time.");
+      if (o.credit_cents > 0) await db.from("hv_credits").insert({ business_id: o.business_id, change_cents: o.credit_cents, reason: `Order #${o.number} not paid`, order_id: o.id, by_name: "" });
+    }
   } else if (s.status === "complete") {
     if (s.amount_total !== o.total_cents) throw new Error("Payment total doesn't match the order.");
     const paid = s.payment_status === "paid";

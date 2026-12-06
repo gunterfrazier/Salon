@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { denied, getContext } from "@/lib/context";
+import { nextDeliveryDay } from "@/lib/hairvana/delivery";
 import { cleanAddress, dueOn, quote, termsCheck, type Fulfillment } from "@/lib/hairvana/orders";
 import { loadAccount, loadCartVariants, loadSettings, openBalance, orderEvent } from "@/lib/hairvana/server";
 import { openSupplyCheckout, supplyPaymentsReady, syncSupplyPayment } from "@/lib/hairvana/stripe";
@@ -9,16 +10,19 @@ import { configuredSender } from "@/lib/notify/provider";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIn } from "@/lib/time/zone";
 
+const nowIn = (tz: string) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+
 type Cart = { variantId: string; qty: number }[];
 const UUID = /^[0-9a-f-]{36}$/i;
 const cleanCart = (c: unknown): Cart => (Array.isArray(c) ? c : []).filter((x) => x && UUID.test(String(x.variantId))).map((x) => ({ variantId: String(x.variantId), qty: Number(x.qty) || 0 })).slice(0, 200);
 const ff = (f: unknown): Fulfillment => (f === "pickup" || f === "delivery" ? f : "ship");
+const fmtCents = (c: number) => `$${(c / 100).toFixed(2)}`;
 const site = () => process.env.SITE_URL ?? "https://chairvana.app";
 
 export interface CartQuote {
   lines: { variantId: string; name: string; sku: string; qty: number; unit: number; line: number; taxable: boolean }[];
-  subtotal: number; shipping: number; tax: number; total: number; problems: string[];
-  card: boolean; terms: { ok: boolean; reason?: string }; localDelivery: boolean; dueOn: string | null;
+  subtotal: number; shipping: number; tax: number; credit: number; total: number; problems: string[];
+  card: boolean; deliveryOn: string | null; terms: { ok: boolean; reason?: string }; localDelivery: boolean; dueOn: string | null;
 }
 
 /** Prices the cart for this salon (no costs leave the server). */
@@ -33,8 +37,8 @@ export async function quoteCart(cart: unknown, fulfillment: unknown): Promise<Ca
   const t = termsCheck(acct, bal, q.total);
   return {
     lines: q.lines.map((l) => ({ variantId: l.variantId, name: l.name, sku: l.sku, qty: l.qty, unit: l.unit_cents, line: l.line_cents, taxable: l.taxable })),
-    subtotal: q.subtotal, shipping: q.shipping, tax: q.tax, total: q.total, problems: q.problems,
-    card: supplyPaymentsReady(), terms: t.ok ? { ok: true } : { ok: false, reason: t.reason }, localDelivery: acct.localDelivery, dueOn: dueOn(acct.terms, today),
+    subtotal: q.subtotal, shipping: q.shipping, tax: q.tax, credit: q.credit, total: q.total, problems: q.problems,
+    card: supplyPaymentsReady(), deliveryOn: acct.route ? nextDeliveryDay(acct.route.weekdays, acct.route.cutoff, today, nowIn(ctx.business.timezone)) : null, terms: t.ok ? { ok: true } : { ok: false, reason: t.reason }, localDelivery: acct.localDelivery, dueOn: dueOn(acct.terms, today),
   };
 }
 
@@ -56,25 +60,30 @@ export async function placeSupplyOrder(input: { cart: unknown; fulfillment: unkn
     shipTo = cleanAddress(input.address ?? {});
     if (!shipTo) return { ok: false, error: "Add a full delivery address (street, city, 2-letter state, ZIP)." };
   }
-  if (input.pay === "terms") {
+  const covered = q.total === 0;
+  if (covered) { /* account credit covers it all */ }
+  else if (input.pay === "terms") {
     const t = termsCheck(acct, bal, q.total);
     if (!t.ok) return { ok: false, error: t.reason };
   } else if (!supplyPaymentsReady()) return { ok: false, error: "Card payments aren't available yet. Pay on account or contact Hairvana." };
+  const pay = covered ? "terms" : input.pay;
+  const deliveryOn = fulfillment === "delivery" && acct.route ? nextDeliveryDay(acct.route.weekdays, acct.route.cutoff, today, nowIn(ctx.business.timezone)) : null;
   const { data: order, error } = await db.from("hv_orders").insert({
     business_id: ctx.business.id, placed_by: ctx.staff.id, placed_by_name: ctx.staff.display_name, placed_by_email: ctx.user.email ?? null,
-    status: input.pay === "terms" ? "placed" : "awaiting_payment", payment_method: input.pay, payment_status: input.pay === "terms" ? "invoiced" : "unpaid",
-    fulfillment, ship_to: shipTo, subtotal_cents: q.subtotal, tax_cents: q.tax, shipping_cents: q.shipping, total_cents: q.total,
-    due_on: input.pay === "terms" ? dueOn(acct.terms, today) : null, salon_note: String(input.note ?? "").trim().slice(0, 1000),
+    status: pay === "terms" ? "placed" : "awaiting_payment", payment_method: pay, payment_status: covered ? "paid" : pay === "terms" ? "invoiced" : "unpaid", paid_at: covered ? new Date().toISOString() : null,
+    fulfillment, ship_to: shipTo, subtotal_cents: q.subtotal, tax_cents: q.tax, shipping_cents: q.shipping, total_cents: q.total, credit_cents: q.credit, delivery_on: deliveryOn,
+    due_on: pay === "terms" && !covered ? dueOn(acct.terms, today) : null, salon_note: String(input.note ?? "").trim().slice(0, 1000),
   }).select("id,number,total_cents,placed_by_email").single();
   if (error || !order) return { ok: false, error: "Couldn't place the order. Try again." };
   await db.from("hv_order_lines").insert(q.lines.map((l) => ({ order_id: order.id, variant_id: l.variantId, sku: l.sku, name: l.name, size_label: l.size_label, upc: l.upc, qty: l.qty, unit_cents: l.unit_cents, line_cents: l.line_cents, taxable: l.taxable, cost_cents: l.cost_cents })));
   if (shipTo) await db.from("hv_accounts").upsert({ business_id: ctx.business.id, ship_to: shipTo, updated_at: new Date().toISOString() }, { onConflict: "business_id" });
-  await orderEvent(db, order.id, "placed", input.pay === "terms" ? "Placed on account." : "Waiting for payment.", ctx.staff.display_name);
-  if (input.pay === "card") {
+  if (q.credit) await db.from("hv_credits").insert({ business_id: ctx.business.id, change_cents: -q.credit, reason: `Used on order #${order.number}`, order_id: order.id, by_name: ctx.staff.display_name });
+  await orderEvent(db, order.id, "placed", covered ? "Placed, paid with account credit." : pay === "terms" ? `Placed on account${q.credit ? ` after ${fmtCents(q.credit)} credit` : ""}.` : "Waiting for payment.", ctx.staff.display_name);
+  if (pay === "card") {
     try {
-      const pay = await openSupplyCheckout(order, q.lines.map((l) => ({ name: l.name, qty: l.qty, unit_cents: l.unit_cents })), { shipping: q.shipping, tax: q.tax }, site());
-      await db.from("hv_orders").update({ checkout_session_id: pay.session }).eq("id", order.id);
-      return { ok: true, id: order.id, payUrl: pay.url };
+      const checkout = await openSupplyCheckout(order, q.lines.map((l) => ({ name: l.name, qty: l.qty, unit_cents: l.unit_cents })), { shipping: q.shipping, tax: q.tax, credit: q.credit }, site());
+      await db.from("hv_orders").update({ checkout_session_id: checkout.session }).eq("id", order.id);
+      return { ok: true, id: order.id, payUrl: checkout.url };
     } catch {
       return { ok: false, error: "Couldn't open payment. Your order is saved; try paying again from Orders." };
     }
@@ -101,10 +110,10 @@ export async function payOrder(id: string): Promise<{ ok: true; url: string } | 
   const no = denied(ctx, "inventory.order");
   if (no) return no;
   const db = createAdminClient();
-  const { data: o } = await db.from("hv_orders").select("id,number,total_cents,placed_by_email,status,shipping_cents,tax_cents,hv_order_lines(name,qty,unit_cents)").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: o } = await db.from("hv_orders").select("id,number,total_cents,placed_by_email,status,shipping_cents,tax_cents,credit_cents,hv_order_lines(name,qty,unit_cents)").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
   if (!o || o.status !== "awaiting_payment") return { ok: false, error: "This order doesn't need a payment." };
   try {
-    const pay = await openSupplyCheckout({ ...o, id: `${o.id}`, number: o.number, total_cents: o.total_cents, placed_by_email: o.placed_by_email }, (o.hv_order_lines as { name: string; qty: number; unit_cents: number }[]), { shipping: o.shipping_cents, tax: o.tax_cents }, site());
+    const pay = await openSupplyCheckout({ ...o, id: `${o.id}`, number: o.number, total_cents: o.total_cents, placed_by_email: o.placed_by_email }, (o.hv_order_lines as { name: string; qty: number; unit_cents: number }[]), { shipping: o.shipping_cents, tax: o.tax_cents, credit: o.credit_cents }, site());
     await db.from("hv_orders").update({ checkout_session_id: pay.session }).eq("id", o.id);
     return { ok: true, url: pay.url };
   } catch {
