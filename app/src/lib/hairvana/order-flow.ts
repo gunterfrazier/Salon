@@ -28,6 +28,7 @@ export async function moveOrder(db: SupabaseClient, id: string, to: string, by: 
   const now = new Date().toISOString();
   const patch: Record<string, unknown> = { status: to, updated_at: now };
   if (to === "shipped") { patch.shipped_at = now; patch.carrier = (extra.carrier ?? "").trim().slice(0, 20); patch.tracking = (extra.tracking ?? "").trim().replace(/\s/g, "").slice(0, 60); }
+  if (to === "delivered" && o.status === "ready_for_pickup") patch.picked_up_at = now;
   if (to === "delivered") { patch.delivered_at = now; if (extra.delivered) { patch.delivered_to = extra.delivered.to.slice(0, 80); patch.delivery_photo = extra.delivered.photo ?? null; patch.delivery_signature = extra.delivered.signature ?? null; } }
   if (to === "cancelled") patch.cancelled_at = now;
   // Store sales: the salon's share comes due 30 days after delivery.
@@ -55,7 +56,11 @@ export async function moveOrder(db: SupabaseClient, id: string, to: string, by: 
   if (o.channel === "store") await tellClient(o as unknown as StoreOrder, to, patch);
   else {
     if (to === "shipped") await tellSalonAboutOrder(o, o.fulfillment === "delivery" ? "out for delivery" : "on the way", o.fulfillment === "delivery" ? "Your order is out for delivery today." : `Your order shipped${patch.tracking ? `. Tracking: ${patch.carrier ? `${String(patch.carrier).toUpperCase()} ` : ""}${patch.tracking}` : "."}`);
-    if (to === "ready_for_pickup") await tellSalonAboutOrder(o, "ready for pickup", "Your order is packed and ready to pick up.");
+    if (to === "ready_for_pickup") {
+      const { setPickupCode } = await import("./kiosk");
+      const code = await setPickupCode(db, id);
+      await tellSalonAboutOrder(o, "ready for pickup", `Your order is packed and ready to pick up.${code ? `\n\nPickup code: ${code}\nEnter it at the Hairvana kiosk or show it at the counter.` : ""}`);
+    }
     if (to === "delivered") await tellSalonAboutOrder(o, "delivered", `Your order was delivered${extra.delivered?.to ? ` (received by ${extra.delivered.to})` : ""}. Tap "It arrived" on the order to add it to your inventory.`);
     if (to === "cancelled") await tellSalonAboutOrder(o, "cancelled", `Your order was cancelled.${extra.note ? ` ${extra.note}` : ""}${o.credit_cents ? " The credit you used is back on your account." : ""}`);
   }

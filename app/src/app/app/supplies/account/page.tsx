@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import SuppliesNav from "../SuppliesNav";
 import ResaleCertForm from "./ResaleCertForm";
 import RedeemPoints from "./RedeemPoints";
+import KioskPin from "./KioskPin";
 import { loyaltyRules, openInvoices, pointsBalance } from "@/lib/hairvana/finance-server";
 
 export const metadata = { title: "Supply account" };
@@ -18,7 +19,8 @@ const TERMS: Record<string, string> = { none: "Pay as you order", net15: "Net 15
 export default async function SupplyAccount() {
   const ctx = await requirePermission("inventory.order");
   const db = createAdminClient();
-  const [acct, bal, { data: certs }, { data: ledger }, invoices, rules, points] = await Promise.all([loadAccount(db, ctx.business.id), openBalance(db, ctx.business.id), db.from("hv_tax_certs").select("id,state,cert_number,status,note,expires_on,created_at").eq("business_id", ctx.business.id).order("created_at", { ascending: false }), db.from("hv_credits").select("id,change_cents,reason,at").eq("business_id", ctx.business.id).order("at", { ascending: false }).limit(20), openInvoices(db, ctx.business.id), loyaltyRules(db), pointsBalance(db, ctx.business.id)]);
+  const [acct, bal, { data: certs }, { data: ledger }, invoices, rules, points, { data: kioskRow }] = await Promise.all([loadAccount(db, ctx.business.id), openBalance(db, ctx.business.id), db.from("hv_tax_certs").select("id,state,cert_number,status,note,expires_on,created_at").eq("business_id", ctx.business.id).order("created_at", { ascending: false }), db.from("hv_credits").select("id,change_cents,reason,at").eq("business_id", ctx.business.id).order("at", { ascending: false }).limit(20), openInvoices(db, ctx.business.id), loyaltyRules(db), pointsBalance(db, ctx.business.id), db.from("hv_accounts").select("kiosk_pin_hash").eq("business_id", ctx.business.id).maybeSingle()]);
+  const kioskPin = kioskRow?.kiosk_pin_hash;
   const card = "rounded-2xl border border-line bg-surface p-4";
   const today = todayIn(ctx.business.timezone);
   return (
@@ -38,6 +40,11 @@ export default async function SupplyAccount() {
             <p className="mt-2 text-xs text-muted">Pay by check or ACH to Hairvana. Payments go to the oldest invoice first.</p>
           </section>
         )}
+        <section className={card}>
+          <h2 className="font-semibold">Hairvana kiosk</h2>
+          <p className="text-xs text-muted">Order supplies on the tablet at Hairvana with your salon&apos;s phone number and this PIN. Share it only with staff who can order.</p>
+          <KioskPin hasPin={!!kioskPin} />
+        </section>
         {rules.on && (
           <section className={card}>
             <h2 className="font-semibold">Loyalty: <span className="tabular-nums">{points.toLocaleString()}</span> points</h2>

@@ -4,6 +4,7 @@ const TABS = [
   { href: "/hq/warehouse", label: "Stock" },
   { href: "/hq/warehouse/pos", label: "Purchase orders" },
   { href: "/hq/warehouse/lots", label: "Lot lookup" },
+  { href: "/hq/warehouse/kiosk", label: "Kiosks and lockers" },
 ];
 
 export default function WarehouseNav({ current }: { current: string }) {
