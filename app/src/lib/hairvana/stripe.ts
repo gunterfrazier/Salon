@@ -20,8 +20,8 @@ async function stripe<T>(path: string, values?: URLSearchParams, idempotency?: s
   return (await r.json()) as T;
 }
 
-export async function openSupplyCheckout(order: { id: string; number: number; total_cents: number; placed_by_email: string | null }, lines: { name: string; qty: number; unit_cents: number }[], extras: { shipping: number; tax: number; credit?: number }, site: string): Promise<{ url: string; session: string }> {
-  const back = `${site}/app/supplies/orders/${order.id}`;
+export async function openSupplyCheckout(order: { id: string; number: number; total_cents: number; placed_by_email: string | null }, lines: { name: string; qty: number; unit_cents: number }[], extras: { shipping: number; tax: number; credit?: number; back?: string }, site: string): Promise<{ url: string; session: string }> {
+  const back = extras.back ?? `${site}/app/supplies/orders/${order.id}`;
   const f = new URLSearchParams({
     mode: "payment", success_url: `${back}?paid=1`, cancel_url: `${back}?back=1`,
     "payment_method_types[0]": "card", "payment_method_types[1]": "us_bank_account",
