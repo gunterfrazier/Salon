@@ -45,6 +45,8 @@ export async function moveOrder(db: SupabaseClient, id: string, to: string, by: 
   if (to === "cancelled") {
     if (o.credit_cents > 0) await db.from("hv_credits").insert({ business_id: o.business_id, change_cents: o.credit_cents, reason: `Order #${o.number} cancelled`, order_id: id, by_name: by });
     await db.from("hv_vendor_shipments").update({ status: "cancelled" }).eq("order_id", id).eq("status", "sent");
+    const { revokePoints } = await import("./finance-server");
+    await revokePoints(db, id, by);
   }
   const label = orderStatus(to).hq;
   const deliveredNote = to === "delivered" && extra.delivered?.to ? `Delivered, received by ${extra.delivered.to}.` : "";

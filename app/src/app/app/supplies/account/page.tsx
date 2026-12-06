@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { todayIn } from "@/lib/time/zone";
 import { StaffShell } from "@/components/StaffShell";
 import { requirePermission } from "@/lib/context";
 import { fmt } from "@/lib/hairvana/catalog";
@@ -5,6 +7,8 @@ import { loadAccount, openBalance } from "@/lib/hairvana/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import SuppliesNav from "../SuppliesNav";
 import ResaleCertForm from "./ResaleCertForm";
+import RedeemPoints from "./RedeemPoints";
+import { loyaltyRules, openInvoices, pointsBalance } from "@/lib/hairvana/finance-server";
 
 export const metadata = { title: "Supply account" };
 export const dynamic = "force-dynamic";
@@ -14,8 +18,9 @@ const TERMS: Record<string, string> = { none: "Pay as you order", net15: "Net 15
 export default async function SupplyAccount() {
   const ctx = await requirePermission("inventory.order");
   const db = createAdminClient();
-  const [acct, bal, { data: certs }, { data: ledger }] = await Promise.all([loadAccount(db, ctx.business.id), openBalance(db, ctx.business.id), db.from("hv_tax_certs").select("id,state,cert_number,status,note,expires_on,created_at").eq("business_id", ctx.business.id).order("created_at", { ascending: false }), db.from("hv_credits").select("id,change_cents,reason,at").eq("business_id", ctx.business.id).order("at", { ascending: false }).limit(20)]);
+  const [acct, bal, { data: certs }, { data: ledger }, invoices, rules, points] = await Promise.all([loadAccount(db, ctx.business.id), openBalance(db, ctx.business.id), db.from("hv_tax_certs").select("id,state,cert_number,status,note,expires_on,created_at").eq("business_id", ctx.business.id).order("created_at", { ascending: false }), db.from("hv_credits").select("id,change_cents,reason,at").eq("business_id", ctx.business.id).order("at", { ascending: false }).limit(20), openInvoices(db, ctx.business.id), loyaltyRules(db), pointsBalance(db, ctx.business.id)]);
   const card = "rounded-2xl border border-line bg-surface p-4";
+  const today = todayIn(ctx.business.timezone);
   return (
     <StaffShell current="/app/supplies">
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-5">
@@ -26,6 +31,20 @@ export default async function SupplyAccount() {
           <div className={card}><p className="text-sm text-muted">Terms</p><p className="mt-1 font-semibold">{TERMS[acct.terms]}{acct.onHold ? " · on hold" : ""}</p></div>
           <div className={card}><p className="text-sm text-muted">Owed on account</p><p className="mt-1 font-semibold tabular-nums">{fmt(bal)}</p>{acct.terms !== "none" && <p className="text-xs text-muted">{fmt(Math.max(0, acct.creditLimitCents - bal))} of {fmt(acct.creditLimitCents)} available</p>}</div>
         </section>
+        {invoices.length > 0 && (
+          <section className={card}>
+            <h2 className="font-semibold">Open invoices</h2>
+            <ul className="mt-2 divide-y divide-line text-sm">{invoices.map((i) => <li key={i.id} className="flex justify-between py-1.5"><span><Link className="underline" href={`/app/supplies/orders/${i.id}`}>Order #{i.number}</Link><span className={`block text-xs ${i.due_on && i.due_on < today ? "font-semibold text-red-700 dark:text-red-300" : "text-muted"}`}>{i.due_on ? `Due ${i.due_on}${i.due_on < today ? " (past due)" : ""}` : "Due now"}</span></span><span className="tabular-nums">{fmt(i.total - i.paid)}{i.paid ? <span className="block text-right text-xs text-muted">of {fmt(i.total)}</span> : null}</span></li>)}</ul>
+            <p className="mt-2 text-xs text-muted">Pay by check or ACH to Hairvana. Payments go to the oldest invoice first.</p>
+          </section>
+        )}
+        {rules.on && (
+          <section className={card}>
+            <h2 className="font-semibold">Loyalty: <span className="tabular-nums">{points.toLocaleString()}</span> points</h2>
+            <p className="text-xs text-muted">Earn {rules.perDollar} point{rules.perDollar === 1 ? "" : "s"} per $1 of products on paid orders. {rules.redeemPoints.toLocaleString()} points = {fmt(rules.redeemCents)} credit.</p>
+            <RedeemPoints ready={points >= rules.redeemPoints} />
+          </section>
+        )}
         {(acct.creditCents || ledger?.length) ? (
           <section className={card}>
             <h2 className="font-semibold">Credit: <span className="tabular-nums">{fmt(acct.creditCents ?? 0)}</span></h2>

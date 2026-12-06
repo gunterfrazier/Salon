@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { denied, getContext } from "@/lib/context";
 import { nextDeliveryDay } from "@/lib/hairvana/delivery";
+import { redeemable } from "@/lib/hairvana/finance";
+import { awardPoints, loyaltyRules, pointsBalance } from "@/lib/hairvana/finance-server";
 import { cleanAddress, dueOn, quote, termsCheck, type Fulfillment } from "@/lib/hairvana/orders";
 import { loadAccount, loadCartVariants, loadSettings, openBalance, orderEvent } from "@/lib/hairvana/server";
 import { openSupplyCheckout, supplyPaymentsReady, syncSupplyPayment } from "@/lib/hairvana/stripe";
@@ -77,6 +79,7 @@ export async function placeSupplyOrder(input: { cart: unknown; fulfillment: unkn
   if (error || !order) return { ok: false, error: "Couldn't place the order. Try again." };
   await db.from("hv_order_lines").insert(q.lines.map((l) => ({ order_id: order.id, variant_id: l.variantId, sku: l.sku, name: l.name, size_label: l.size_label, upc: l.upc, qty: l.qty, unit_cents: l.unit_cents, line_cents: l.line_cents, taxable: l.taxable, cost_cents: l.cost_cents })));
   if (shipTo) await db.from("hv_accounts").upsert({ business_id: ctx.business.id, ship_to: shipTo, updated_at: new Date().toISOString() }, { onConflict: "business_id" });
+  if (covered) await awardPoints(db, order.id);
   if (q.credit) await db.from("hv_credits").insert({ business_id: ctx.business.id, change_cents: -q.credit, reason: `Used on order #${order.number}`, order_id: order.id, by_name: ctx.staff.display_name });
   await orderEvent(db, order.id, "placed", covered ? "Placed, paid with account credit." : pay === "terms" ? `Placed on account${q.credit ? ` after ${fmtCents(q.credit)} credit` : ""}.` : "Waiting for payment.", ctx.staff.display_name);
   if (pay === "card") {
@@ -197,4 +200,20 @@ export async function uploadResaleCert(form: FormData): Promise<{ ok: true } | {
   await db.from("hv_tax_certs").insert({ business_id: ctx.business.id, state, cert_number: number, path, uploaded_by: ctx.staff.id });
   revalidatePath("/app/supplies/account");
   return { ok: true };
+}
+
+/** Turns loyalty points into supply credit, in whole steps. */
+export async function redeemPoints(): Promise<{ ok: true; cents: number } | { ok: false; error: string }> {
+  const ctx = await getContext();
+  const no = denied(ctx, "inventory.order");
+  if (no) return no;
+  const db = createAdminClient();
+  const [rules, bal] = await Promise.all([loyaltyRules(db), pointsBalance(db, ctx.business.id)]);
+  const r = redeemable(bal, rules);
+  if (!rules.on || !r.points) return { ok: false, error: `You need ${rules.redeemPoints} points to redeem.` };
+  const { error } = await db.from("hv_loyalty").insert({ business_id: ctx.business.id, change: -r.points, reason: `Redeemed for $${(r.cents / 100).toFixed(2)} credit`, by_name: ctx.staff.display_name });
+  if (error) return { ok: false, error: "Couldn't redeem. Try again." };
+  await db.from("hv_credits").insert({ business_id: ctx.business.id, change_cents: r.cents, reason: `Loyalty points (${r.points.toLocaleString()})`, by_name: ctx.staff.display_name });
+  revalidatePath("/app/supplies/account");
+  return { ok: true, cents: r.cents };
 }
