@@ -36,3 +36,35 @@ describe.skipIf(!url)("warehouse stock", () => {
     }
   });
 });
+
+describe.skipIf(!url)("atomic PO receiving", () => {
+  it("rolls back invalid receipts and rejects stale replay", async () => {
+    const db = new pg.Client({ connectionString: url });
+    await db.connect();
+    const q = async (sql: string, v: unknown[] = []) => (await db.query(sql, v)).rows;
+    try {
+      await db.query("begin");
+      const [vendor] = await q("insert into hv_vendors(name) values ('Receipt test') returning id");
+      const [brand] = await q("insert into hv_brands(name) values ('Receipt test') returning id");
+      const [product] = await q("insert into hv_products(brand_id,name) values ($1,'Receipt test') returning id", [brand.id]);
+      const [variant] = await q("insert into hv_variants(product_id,sku,wholesale_cents) values ($1,'RECEIPT-TEST',100) returning id", [product.id]);
+      const [po] = await q("insert into hv_pos(vendor_id,status) values ($1,'sent') returning id", [vendor.id]);
+      const [line] = await q("insert into hv_po_lines(po_id,variant_id,qty) values ($1,$2,5) returning id", [po.id,variant.id]);
+      const receipt = (qty: number, expected_received: number) => ({ line_id: line.id, qty, expected_received });
+      const receive = (rows: unknown[]) => q("select hv_receive_po($1,$2::jsonb,'Test') as result",[po.id,JSON.stringify(rows)]);
+      await db.query("savepoint invalid");
+      await expect(receive([receipt(2,0),receipt(4,2)])).rejects.toThrow();
+      await db.query("rollback to savepoint invalid");
+      expect((await q("select count(*)::int as n from hv_stock_moves where po_id=$1",[po.id]))[0].n).toBe(0);
+      expect((await receive([receipt(2,0)]))[0].result).toEqual({units:2,complete:false});
+      await db.query("savepoint replay");
+      await expect(receive([receipt(2,0)])).rejects.toThrow();
+      await db.query("rollback to savepoint replay");
+      expect((await receive([receipt(3,2)]))[0].result).toEqual({units:3,complete:true});
+      expect((await q("select sum(change)::int as n from hv_stock_moves where po_id=$1",[po.id]))[0].n).toBe(5);
+    } finally {
+      await db.query("rollback");
+      await db.end();
+    }
+  });
+});
