@@ -40,3 +40,24 @@ end $$;
 
 grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema public to anon, authenticated, service_role;
+
+-- Minimal storage metadata for catalog/bucket migrations and policy creation.
+-- This is not a Storage API emulator; never use it as a staging substitute.
+create schema if not exists storage;
+create table if not exists storage.buckets (
+  id text primary key,
+  name text not null,
+  public boolean,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+create table if not exists storage.objects (
+  id uuid primary key default gen_random_uuid(),
+  bucket_id text references storage.buckets(id),
+  name text not null
+);
+alter table storage.objects enable row level security;
+create or replace function storage.foldername(text) returns text[]
+language sql immutable as $$
+  select (string_to_array($1, '/'))[1:greatest(cardinality(string_to_array($1, '/'))-1,0)]
+$$;
