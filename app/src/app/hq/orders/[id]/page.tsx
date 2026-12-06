@@ -7,6 +7,7 @@ import { fmt, margin } from "@/lib/hairvana/catalog";
 import { nextSteps, orderStatus } from "@/lib/hairvana/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
 import HqOrderActions from "./HqOrderActions";
+import ShipLabel from "./ShipLabel";
 
 export const metadata = { title: "Order" };
 export const dynamic = "force-dynamic";
@@ -53,6 +54,11 @@ export default async function HqOrder({ params }: { params: Promise<{ id: string
           <ol className="space-y-1 text-xs text-muted">{events.map((e, i) => <li key={i}>{when(e.at)} · {e.note || e.kind}{e.by_name ? ` · ${e.by_name}` : ""}</li>)}</ol>
         </div>
         <aside className="space-y-3 text-sm">
+          <div className="flex flex-wrap gap-2 print:hidden">
+            <Link href={`/hq/orders/${o.id}/pick`} className="rounded-full border border-line px-4 py-2 font-semibold">Pick list and packing slip</Link>
+            {o.label_url && <a href={o.label_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-4 py-2 font-semibold">Print label</a>}
+          </div>
+          {canMove && o.status === "processing" && o.fulfillment === "ship" && !o.label_url && <section className="rounded-2xl border border-line bg-surface p-3"><ShipLabel orderId={o.id} /></section>}
           <HqOrderActions id={o.id} steps={canMove ? nextSteps(o.status, o.fulfillment) : []} fulfillment={o.fulfillment} canPay={canPay} paymentMethod={o.payment_method} paymentStatus={o.payment_status} note={o.hq_note} />
           <section className="space-y-1 rounded-2xl border border-line bg-surface p-3">
             <h2 className="font-semibold">{o.fulfillment === "pickup" ? "Pickup" : o.fulfillment === "delivery" ? "Local delivery to" : "Ship to"}</h2>
