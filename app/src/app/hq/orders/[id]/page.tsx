@@ -11,6 +11,7 @@ import HqOrderActions from "./HqOrderActions";
 import ShipLabel from "./ShipLabel";
 import VendorShipments from "./VendorShipments";
 import StoreSalePanel from "./StoreSalePanel";
+import PickupPanel from "./PickupPanel";
 
 export const metadata = { title: "Order" };
 export const dynamic = "force-dynamic";
@@ -30,6 +31,11 @@ export default async function HqOrder({ params }: { params: Promise<{ id: string
     o.delivery_photo || o.delivery_signature ? Promise.all([o.delivery_photo, o.delivery_signature].map(async (p) => (p ? (await db.storage.from("hairvana-private").createSignedUrl(p, 3600)).data?.signedUrl ?? null : null))) : Promise.resolve([null, null]),
   ]);
   const today = new Date().toISOString().slice(0, 10);
+  const lockers = o.status === "ready_for_pickup" ? await (async () => {
+    const [{ data: ls }, { data: used }] = await Promise.all([db.from("hv_lockers").select("id,label").eq("active", true).order("label"), db.from("hv_orders").select("locker_id").eq("status", "ready_for_pickup").not("locker_id", "is", null)]);
+    const taken = new Set((used ?? []).map((u) => u.locker_id));
+    return (ls ?? []).map((l) => ({ id: l.id as string, label: l.label as string, free: !taken.has(l.id) }));
+  })() : [];
   const lines = o.hv_order_lines as { sku: string; name: string; qty: number; unit_cents: number; line_cents: number; taxable: boolean; cost_cents: number | null; upc: string | null }[];
   const events = [...(o.hv_order_events as { kind: string; note: string; by_name: string; at: string }[])].sort((a, b) => a.at.localeCompare(b.at));
   const b = o.businesses as { id: string; name: string; phone: string | null } | null;
@@ -71,6 +77,7 @@ export default async function HqOrder({ params }: { params: Promise<{ id: string
             {o.label_url && <a href={o.label_url} target="_blank" rel="noreferrer" className="rounded-full border border-line px-4 py-2 font-semibold">Print label</a>}
           </div>
           {canMove && o.status === "processing" && o.fulfillment === "ship" && !o.label_url && <section className="rounded-2xl border border-line bg-surface p-3"><ShipLabel orderId={o.id} /></section>}
+          {o.status === "ready_for_pickup" && <PickupPanel orderId={o.id} code={o.pickup_code} lockerId={o.locker_id} lockers={lockers} canEdit={canMove} />}
           {o.channel === "store" && <StoreSalePanel id={o.id} canEdit={canMove || canPay} salon={b?.name ?? "the salon"} customer={o.customer as { name: string; email: string; phone?: string } | null} money={{ subtotal: o.subtotal_cents, shipping: o.shipping_cents, tax: o.tax_cents, wholesale: o.wholesale_cents ?? 0, freight: o.freight_cents, label: o.label_cost_cents, payableOn: o.payable_on, payout: o.payout_id, refunded: o.payment_status === "refunded" }} />}
           <HqOrderActions id={o.id} steps={canMove ? nextSteps(o.status, o.fulfillment) : []} fulfillment={o.fulfillment} canPay={canPay} paymentMethod={o.payment_method} paymentStatus={o.payment_status} note={o.hq_note} />
           <section className="space-y-1 rounded-2xl border border-line bg-surface p-3">

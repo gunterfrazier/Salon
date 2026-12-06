@@ -1,22 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cleanCart, ff, nowIn, placeOrderFor, tellHqAboutOrder } from "@/lib/hairvana/place";
+import { pinHash } from "@/lib/hairvana/kiosk";
+import { cleanKioskPin, weakPin } from "@/lib/kiosk/device";
 import { denied, getContext } from "@/lib/context";
 import { nextDeliveryDay } from "@/lib/hairvana/delivery";
-import { cleanAddress, dueOn, quote, termsCheck, type Fulfillment } from "@/lib/hairvana/orders";
+import { redeemable } from "@/lib/hairvana/finance";
+import { loyaltyRules, pointsBalance } from "@/lib/hairvana/finance-server";
+import { dueOn, quote, termsCheck } from "@/lib/hairvana/orders";
 import { loadAccount, loadCartVariants, loadSettings, openBalance, orderEvent } from "@/lib/hairvana/server";
 import { openSupplyCheckout, supplyPaymentsReady, syncSupplyPayment } from "@/lib/hairvana/stripe";
-import { configuredSender } from "@/lib/notify/provider";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { todayIn } from "@/lib/time/zone";
 
-const nowIn = (tz: string) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
 
-type Cart = { variantId: string; qty: number }[];
-const UUID = /^[0-9a-f-]{36}$/i;
-const cleanCart = (c: unknown): Cart => (Array.isArray(c) ? c : []).filter((x) => x && UUID.test(String(x.variantId))).map((x) => ({ variantId: String(x.variantId), qty: Number(x.qty) || 0 })).slice(0, 200);
-const ff = (f: unknown): Fulfillment => (f === "pickup" || f === "delivery" ? f : "ship");
-const fmtCents = (c: number) => `$${(c / 100).toFixed(2)}`;
 const site = () => process.env.SITE_URL ?? "https://chairvana.app";
 
 export interface CartQuote {
@@ -47,62 +45,12 @@ export async function placeSupplyOrder(input: { cart: unknown; fulfillment: unkn
   const ctx = await getContext();
   const no = denied(ctx, "inventory.order");
   if (no) return no;
-  const db = createAdminClient();
-  const c = cleanCart(input.cart);
-  const fulfillment = ff(input.fulfillment);
-  const [acct, s, vars, bal] = await Promise.all([loadAccount(db, ctx.business.id), loadSettings(db), loadCartVariants(db, c.map((x) => x.variantId)), openBalance(db, ctx.business.id)]);
-  const today = todayIn(ctx.business.timezone);
-  const q = quote(c, vars, acct, s, fulfillment, today);
-  if (!q.lines.length) return { ok: false, error: "Your cart is empty." };
-  if (q.problems.length) return { ok: false, error: q.problems[0] };
-  let shipTo = null;
-  if (fulfillment !== "pickup") {
-    shipTo = cleanAddress(input.address ?? {});
-    if (!shipTo) return { ok: false, error: "Add a full delivery address (street, city, 2-letter state, ZIP)." };
-  }
-  const covered = q.total === 0;
-  if (covered) { /* account credit covers it all */ }
-  else if (input.pay === "terms") {
-    const t = termsCheck(acct, bal, q.total);
-    if (!t.ok) return { ok: false, error: t.reason };
-  } else if (!supplyPaymentsReady()) return { ok: false, error: "Card payments aren't available yet. Pay on account or contact Hairvana." };
-  const pay = covered ? "terms" : input.pay;
-  const deliveryOn = fulfillment === "delivery" && acct.route ? nextDeliveryDay(acct.route.weekdays, acct.route.cutoff, today, nowIn(ctx.business.timezone)) : null;
-  const { data: order, error } = await db.from("hv_orders").insert({
-    business_id: ctx.business.id, placed_by: ctx.staff.id, placed_by_name: ctx.staff.display_name, placed_by_email: ctx.user.email ?? null,
-    status: pay === "terms" ? "placed" : "awaiting_payment", payment_method: pay, payment_status: covered ? "paid" : pay === "terms" ? "invoiced" : "unpaid", paid_at: covered ? new Date().toISOString() : null,
-    fulfillment, ship_to: shipTo, subtotal_cents: q.subtotal, tax_cents: q.tax, shipping_cents: q.shipping, total_cents: q.total, credit_cents: q.credit, delivery_on: deliveryOn,
-    due_on: pay === "terms" && !covered ? dueOn(acct.terms, today) : null, salon_note: String(input.note ?? "").trim().slice(0, 1000),
-  }).select("id,number,total_cents,placed_by_email").single();
-  if (error || !order) return { ok: false, error: "Couldn't place the order. Try again." };
-  await db.from("hv_order_lines").insert(q.lines.map((l) => ({ order_id: order.id, variant_id: l.variantId, sku: l.sku, name: l.name, size_label: l.size_label, upc: l.upc, qty: l.qty, unit_cents: l.unit_cents, line_cents: l.line_cents, taxable: l.taxable, cost_cents: l.cost_cents })));
-  if (shipTo) await db.from("hv_accounts").upsert({ business_id: ctx.business.id, ship_to: shipTo, updated_at: new Date().toISOString() }, { onConflict: "business_id" });
-  if (q.credit) await db.from("hv_credits").insert({ business_id: ctx.business.id, change_cents: -q.credit, reason: `Used on order #${order.number}`, order_id: order.id, by_name: ctx.staff.display_name });
-  await orderEvent(db, order.id, "placed", covered ? "Placed, paid with account credit." : pay === "terms" ? `Placed on account${q.credit ? ` after ${fmtCents(q.credit)} credit` : ""}.` : "Waiting for payment.", ctx.staff.display_name);
-  if (pay === "card") {
-    try {
-      const checkout = await openSupplyCheckout(order, q.lines.map((l) => ({ name: l.name, qty: l.qty, unit_cents: l.unit_cents })), { shipping: q.shipping, tax: q.tax, credit: q.credit }, site());
-      await db.from("hv_orders").update({ checkout_session_id: checkout.session }).eq("id", order.id);
-      return { ok: true, id: order.id, payUrl: checkout.url };
-    } catch {
-      return { ok: false, error: "Couldn't open payment. Your order is saved; try paying again from Orders." };
-    }
-  }
-  await tellHqAboutOrder(order.number, ctx.business.name, q.total, order.id);
-  revalidatePath("/app/supplies/orders");
-  return { ok: true, id: order.id };
+  const r = await placeOrderFor(createAdminClient(), { businessId: ctx.business.id, businessName: ctx.business.name, timezone: ctx.business.timezone, staffId: ctx.staff.id, staffName: ctx.staff.display_name, email: ctx.user.email ?? null, via: "portal" }, input);
+  if (!r.ok) return r;
+  if (!r.payUrl) revalidatePath("/app/supplies/orders");
+  return { ok: true, id: r.id, payUrl: r.payUrl };
 }
 
-async function tellHqAboutOrder(number: number, salon: string, total: number, id: string) {
-  const send = configuredSender().email;
-  if (!send) return;
-  const db = createAdminClient();
-  const [{ data: people }, s] = await Promise.all([db.from("hq_staff").select("email").eq("active", true).overlaps("roles", ["orders", "owner"]), loadSettings(db)]);
-  const to = new Set([...(people ?? []).map((p) => p.email as string), ...(s.orderEmail ? [s.orderEmail] : [])]);
-  for (const e of to) {
-    try { await send(e, `New Hairvana order #${number} from ${salon}`, `${salon} placed order #${number} for $${(total / 100).toFixed(2)}.\n\nOpen it in HQ: ${process.env.HQ_URL ?? "https://hq.chairvana.app"}/hq/orders/${id}`, { fromName: "Chairvana HQ" }); } catch { /* the order stands */ }
-  }
-}
 
 /** Pay (again) for an order waiting for payment. */
 export async function payOrder(id: string): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
@@ -196,5 +144,40 @@ export async function uploadResaleCert(form: FormData): Promise<{ ok: true } | {
   if (error) return { ok: false, error: "Upload failed. Try again." };
   await db.from("hv_tax_certs").insert({ business_id: ctx.business.id, state, cert_number: number, path, uploaded_by: ctx.staff.id });
   revalidatePath("/app/supplies/account");
+  return { ok: true };
+}
+
+/** Turns loyalty points into supply credit, in whole steps. */
+export async function redeemPoints(): Promise<{ ok: true; cents: number } | { ok: false; error: string }> {
+  const ctx = await getContext();
+  const no = denied(ctx, "inventory.order");
+  if (no) return no;
+  const db = createAdminClient();
+  const [rules, bal] = await Promise.all([loyaltyRules(db), pointsBalance(db, ctx.business.id)]);
+  const r = redeemable(bal, rules);
+  if (!rules.on || !r.points) return { ok: false, error: `You need ${rules.redeemPoints} points to redeem.` };
+  const { error } = await db.from("hv_loyalty").insert({ business_id: ctx.business.id, change: -r.points, reason: `Redeemed for $${(r.cents / 100).toFixed(2)} credit`, by_name: ctx.staff.display_name });
+  if (error) return { ok: false, error: "Couldn't redeem. Try again." };
+  await db.from("hv_credits").insert({ business_id: ctx.business.id, change_cents: r.cents, reason: `Loyalty points (${r.points.toLocaleString()})`, by_name: ctx.staff.display_name });
+  revalidatePath("/app/supplies/account");
+  return { ok: true, cents: r.cents };
+}
+
+/** Sets (or clears) the PIN your salon uses to sign in at the Hairvana kiosk. */
+export async function setKioskPin(pin: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const ctx = await getContext();
+  const no = denied(ctx, "inventory.order");
+  if (no) return no;
+  const db = createAdminClient();
+  if (!pin) {
+    await db.from("hv_accounts").upsert({ business_id: ctx.business.id, kiosk_pin_hash: null }, { onConflict: "business_id" });
+    return { ok: true };
+  }
+  const clean = cleanKioskPin(pin);
+  if (!clean) return { ok: false, error: "Use 4 to 6 digits." };
+  if (weakPin(clean)) return { ok: false, error: "That PIN is too easy to guess." };
+  const { data: b } = await db.from("businesses").select("phone").eq("id", ctx.business.id).single();
+  if (!String(b?.phone ?? "").replace(/\D/g, "")) return { ok: false, error: "Add your salon's phone number in Settings first; it's how you sign in at the kiosk." };
+  await db.from("hv_accounts").upsert({ business_id: ctx.business.id, kiosk_pin_hash: pinHash(ctx.business.id, clean), kiosk_failed: 0, kiosk_locked_until: null }, { onConflict: "business_id" });
   return { ok: true };
 }

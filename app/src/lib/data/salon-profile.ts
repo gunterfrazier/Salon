@@ -58,12 +58,13 @@ export async function loadSalonProfile(slug: string): Promise<SalonProfile | nul
   if (!b) return null;
   const { data: group } = b.group_id ? await db.from("salon_groups").select("feature_defaults").eq("id", b.group_id).maybeSingle() : { data: null };
   const features = resolveFeatures(group?.feature_defaults ?? null, b.features);
-  const [{ data: staff }, services, { data: photoRows }, { data: storyRows }, { count: listed }] = await Promise.all([
+  const [{ data: staff }, services, { data: photoRows }, { data: storyRows }, { count: listed }, { count: hvListed }] = await Promise.all([
     db.from("staff").select(`${STAFF_COLS},bio,specialties,profile_public`).eq("business_id", b.id),
     loadPublicServices(b.id),
     db.from("salon_photos").select("id,path,caption,staff_id").eq("business_id", b.id).order("sort").order("created_at", { ascending: false }).limit(48),
     db.from("portfolio_stories").select("slug,title,subtitle,staff_id,after_path").eq("business_id", b.id).not("published_at", "is", null).order("published_at", { ascending: false }).limit(24),
     db.from("products").select("id", { count: "exact", head: true }).eq("business_id", b.id).eq("storefront_listed", true).eq("archived", false).not("price_cents", "is", null).or("catalog_type.is.null,catalog_type.neq.professional"),
+    db.from("hv_store_listings").select("id", { count: "exact", head: true }).eq("business_id", b.id).eq("active", true),
   ]);
   const look = branding(b.branding);
   const rows = (staff ?? []) as unknown as (StaffRow & { bio: string | null; specialties: string[] | null; profile_public: boolean | null })[];
@@ -76,7 +77,7 @@ export async function loadSalonProfile(slug: string): Promise<SalonProfile | nul
     street: b.street, city: b.city, state: b.state, zip: b.zip, phone: b.phone, about: b.about, social: (b.social ?? {}) as Record<string, string>, branding: look, logoUrl: mediaUrl(look.logoPath), coverUrl: mediaUrl(look.coverPath), photos: (photoRows ?? []).map((p) => ({ id: p.id, url: mediaUrl(p.path)!, caption: p.caption, staffId: p.staff_id })), lat: b.lat, lng: b.lng,
     stylists, services,
     stories: (storyRows ?? []).map((r) => ({ slug: r.slug as string, title: r.title as string, subtitle: r.subtitle as string | null, staffId: r.staff_id as string | null, afterUrl: mediaUrl(r.after_path as string)! })),
-    shopOpen: features.has("storefront") && (listed ?? 0) > 0,
+    shopOpen: features.has("storefront") && ((listed ?? 0) > 0 || (hvListed ?? 0) > 0),
     checkout: readCheckoutSettings((b.store_settings as { checkout?: unknown } | null)?.checkout),
     merchandising: cleanMerchandising((b.store_settings as { merchandising?: unknown } | null)?.merchandising),
     bookingOpen: features.has("online_booking"),

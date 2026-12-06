@@ -8,6 +8,9 @@ import { featuresOf } from "@/lib/features/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { clockPunch, clockStatus, deviceCheckIn, deviceJoin, deviceLookup } from "./actions";
 import { ClockPad, ExitKiosk } from "./KioskParts";
+import ShopKiosk, { type KioskItem } from "./ShopKiosk";
+import { shopProducts } from "@/lib/store/server";
+import { directStorefront } from "@/lib/hairvana/store-server";
 
 export const metadata = { title: "Kiosk", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -25,7 +28,7 @@ export default async function LockedKioskPage() {
       </main>
     );
   }
-  const { data: b } = await db.from("businesses").select("name,walkin_settings").eq("id", device.businessId).single();
+  const { data: b } = await db.from("businesses").select("name,slug,walkin_settings").eq("id", device.businessId).single();
   const salon = (b?.name as string) ?? "Salon";
   const exit = <ExitKiosk />;
   if (!(await featuresOf(device.businessId, db)).has("kiosk")) {
@@ -36,6 +39,15 @@ export default async function LockedKioskPage() {
         {exit}
       </main>
     );
+  }
+  if (device.mode === "shop") {
+    const [own, hv] = await Promise.all([shopProducts(db, device.businessId), directStorefront(db, device.businessId)]);
+    const items: KioskItem[] = [
+      ...own.map((p) => ({ id: p.id, name: p.name, brand: p.brand, size: [p.variant, p.size].filter(Boolean).join(" · "), priceCents: p.priceCents, photo: p.photo, description: "", source: "salon" as const, inStock: p.available > 0 })),
+      ...hv.filter((p) => p.inStock).map((p) => ({ id: p.variantId, name: p.name, brand: p.brand, size: p.size, priceCents: p.priceCents, photo: p.photo, description: p.description, source: "hairvana" as const, inStock: true })),
+    ];
+    const site = (process.env.SITE_URL ?? "https://chairvana.app").replace(/\/$/, "");
+    return <ShopKiosk salon={salon} shopUrl={`${site}/s/${b?.slug}/shop`} items={items} footer={exit} />;
   }
   if (device.mode === "staff_clock") return <ClockPad salon={salon} status={clockStatus} punch={clockPunch} footer={exit} />;
   return (
